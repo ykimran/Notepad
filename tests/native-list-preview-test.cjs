@@ -17,13 +17,31 @@ const server=http.createServer((req,res)=>{
   const page=await browser.newPage({viewport:{width:412,height:892},serviceWorkers:'block'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
-   window.previewLists=[];window.previewHidden=0;
+   window.previewLists=[];window.previewHidden=0;window.mockLockDelay='1min';
    window.MementoNative={configuration:()=>JSON.stringify({nativeListPreview:true,google:true}),setAppearance:()=>{},
     nativeList:x=>window.previewLists.push(JSON.parse(x)),hideNativeList:()=>window.previewHidden++,
-    hasStoredAuthorization:()=>false,disconnect:()=>{}};
+    hasStoredAuthorization:()=>false,disconnect:()=>{},appLockEnabled:()=>true,appLockDelay:()=>window.mockLockDelay,setAppLockDelay:value=>{window.mockLockDelay=value;window.mementoAppLockStatus(true,'App lock timing updated');},checkForUpdates:()=>{},appLocked:()=>false};
   });
   await page.goto('http://127.0.0.1:'+server.address().port);
   await page.locator('#localAccount').click();
+  await page.evaluate(()=>window.mementoNativeListAction('folders','',''));
+  await page.locator('#settingsBtn').waitFor({state:'visible'});
+  assert.equal(await page.locator('#settingsBtn').innerText(),'');
+  await page.locator('#settingsBtn').click();
+  await page.locator('#settings[open]').waitFor();
+  assert.equal(await page.locator('#modeChoices [aria-pressed=true]').innerText(),'System');
+  await page.locator('#modeChoices').getByRole('button',{name:'AMOLED',exact:true}).click();
+  assert.equal(await page.locator('body').evaluate(b=>b.classList.contains('amoled')),true);
+  await page.locator('#modeChoices').getByRole('button',{name:'Light',exact:true}).click();
+  assert.equal(await page.locator('body').evaluate(b=>b.classList.contains('dark')),false);
+  await page.locator('#colorChoices').getByRole('button',{name:'Rose',exact:true}).click();
+  assert.equal(await page.locator('body').getAttribute('data-color'),'rose');
+  await page.locator('#lockChoices').getByRole('button',{name:'5 minutes',exact:true}).click();
+  assert.equal(await page.locator('#lockChoices [aria-pressed=true]').innerText(),'5 minutes');
+  assert.equal(await page.locator('#provider').inputValue(),'none');
+  await page.locator('#settings .settings-back').click();
+  await page.locator('.folder-row').first().click();
+
   await page.evaluate(()=>window.mementoNativeListAction('create','',''));
   await page.locator('#title').fill('Native preview test');
   await page.locator('#body').fill('Search needle');

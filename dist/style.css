@@ -159,3 +159,58 @@ body.dark #body span:is([style*="background-color: rgb(255, 226, 154)"],[style*=
 #editor .topbar #back svg,#foldersBack svg{width:28px;height:28px}
 .tool-config-row.drop-before{box-shadow:inset 0 2px var(--accent)}
 .tool-config-row.drop-after{box-shadow:inset 0 -2px var(--accent)}
+
+
+/* Settings is a calm, scrolling page with the notebook's existing palette. */
+#settings{
+  --settings-outline:var(--line);
+  --settings-outline:color-mix(in srgb,var(--line) 78%,var(--accent) 22%);
+  width:min(620px,calc(100% - 32px));max-width:none;max-height:min(92dvh,880px);
+  margin:auto;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:22px;
+  background:var(--bg);color:var(--ink)
+}
+#settings[open]{display:flex;flex-direction:column}
+.settings-header{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 18px;flex-shrink:0;background:var(--bg)}
+.settings-header h2{font-size:23px;font-weight:650;letter-spacing:-.5px;margin:0;line-height:1.25}
+#settings .settings-back{color:var(--accent);width:48px;min-width:48px;min-height:44px;padding:5px;border-radius:12px}
+#settings .settings-back svg{width:28px;height:28px}
+.settings-content{overflow:auto;min-height:0;overscroll-behavior:contain;padding:0 22px 26px;scrollbar-width:thin}
+.settings-section{padding:21px 0 24px;border-bottom:1px solid var(--settings-outline);display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+.settings-section:first-child{padding-top:9px}
+.settings-section:last-child{border-bottom:0;padding-bottom:12px}
+#settings h3{font-size:21px;font-weight:500;line-height:1.25;letter-spacing:-.4px;margin:0}
+#settings .settings-description{font-size:16px;line-height:1.5;margin:0;color:var(--ink)}
+.settings-choices{display:flex;flex-wrap:wrap;align-items:center;gap:9px;width:100%}
+.settings-choices.color-choices{margin-top:9px}
+#settings .settings-chip{min-height:39px;padding:8px 15px;border:1px solid var(--settings-outline);border-radius:10px;background:transparent;font-size:14px;line-height:1.25;color:var(--ink);font-weight:500;white-space:nowrap}
+#settings .settings-chip[aria-pressed=true]{background:var(--tint);border-color:var(--tint);color:var(--on-tint)}
+#settings .settings-chip:disabled,#settings .settings-pill:disabled{opacity:.5}
+#settings .settings-pill{display:inline-flex;align-items:center;justify-content:center;text-align:center;align-self:flex-start;min-height:46px;padding:10px 23px;border:1px solid var(--settings-outline);border-radius:999px;background:transparent;color:var(--ink);font-weight:500;font-size:15px;line-height:1.35;max-width:100%}
+#settings .settings-pill.settings-primary{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+.settings-button-stack{display:flex;flex-direction:column;gap:16px;align-items:flex-start;width:100%}
+#settings label{width:100%;margin:0;min-height:44px;gap:12px;font-size:15px}
+#settings label select,#settings label input:not([type=checkbox]){min-height:40px;border-radius:10px;border-color:var(--settings-outline);background:var(--paper);padding:8px 12px}
+#settings #cloudConfig{width:100%;display:flex;flex-direction:column;gap:13px}
+#settings .muted{margin:0;line-height:1.5;font-size:13px}
+#settings .settings-field-label{font-size:14px;color:var(--muted);margin:0 0 8px}
+#settings #appLockTiming{width:100%}
+#settings .switch-label{justify-content:space-between}
+#settings .switch-label input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;flex-shrink:0;width:44px;height:26px;border-radius:20px;border:1px solid var(--settings-outline);background:var(--line);margin:0;cursor:pointer}
+#settings .switch-label input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--paper);box-shadow:0 1px 3px #0002}
+#settings .switch-label input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+#settings .switch-label input[type=checkbox]:checked::after{transform:translateX(18px)}
+#settings .switch-label input[type=checkbox]:disabled{opacity:.5}
+#settings .settings-details{color:var(--muted);font-size:13px;width:100%;line-height:1.5}
+#settings .settings-details summary{cursor:pointer;padding:4px 0;color:var(--accent)}
+#settings .settings-details p{margin-top:8px}
+@media(max-width:850px){
+ #settings{position:fixed;inset:0;width:100%;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;box-shadow:none}
+ #settings .settings-header{padding:8px 16px;min-height:64px}
+ #settings .settings-content{padding:0 18px calc(24px + env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:no-preference){
+ #settings[open]{animation:settings-in 150ms ease-out both}
+ #settings .settings-chip,#settings .settings-pill{transition:background-color 100ms ease,color 100ms ease,border-color 100ms ease}
+ #settings .switch-label input[type=checkbox]::after{transition:transform 120ms ease}
+ @keyframes settings-in{from{opacity:.7;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+}

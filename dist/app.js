@@ -747,11 +747,28 @@ function applyTheme(){
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>state&&applyTheme());
 window.mementoUpdateStatus=(message,busy)=>{$('updateStatus').textContent=message;$('checkUpdate').disabled=!!busy;};
 $('checkUpdate').onclick=()=>{if(!nativeAvailable()||typeof window.MementoNative.checkForUpdates!=='function')return;window.mementoUpdateStatus('Checking GitHub…',true);try{window.MementoNative.checkForUpdates();}catch{window.mementoUpdateStatus('Could not check for updates.',false);}};
-function showSettings(){if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').textContent='Native Android app · files are saved using Android storage.';}const p=state.prefs;$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();settings.showModal();}
-window.mementoAppLockStatus=(enabled,message)=>{$('appLockToggle').checked=!!enabled;$('appLockToggle').disabled=false;$('appLockTiming').hidden=!enabled;$('appLockDelay').disabled=false;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';$('appLockStatus').textContent=message||'Require device authentication when opening Notepad.';};
+// Keep the existing settings inputs as the canonical state; visible chips simply
+// use the same change handlers. No account or preference migration is necessary.
+function renderSettingsChoices(){
+ for(const [selectId,groupId] of [['mode','modeChoices'],['color','colorChoices'],['appLockDelay','lockChoices']]){
+  const select=$(selectId),group=$(groupId);const available=[...select.options].filter(o=>!o.hidden);
+  // Reuse buttons when only the selected value changes, preserving keyboard focus.
+  if(group.children.length!==available.length||available.some((o,i)=>group.children[i]?.dataset.value!==o.value)){
+   group.replaceChildren();
+   for(const option of available){
+    const b=el('button','settings-chip',option.textContent);b.type='button';b.dataset.value=option.value;
+    b.onclick=()=>{if(select.disabled||select.value===option.value)return;select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));renderSettingsChoices();};
+    group.append(b);
+   }
+  }
+  for(const b of group.children){b.setAttribute('aria-pressed',String(b.dataset.value===select.value));b.disabled=select.disabled;}
+ }
+}
+function showSettings(){if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();}}
+window.mementoAppLockStatus=(enabled,message)=>{$('appLockToggle').checked=!!enabled;$('appLockToggle').disabled=false;$('appLockTiming').hidden=!enabled;$('appLockDelay').disabled=false;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';$('appLockStatus').textContent=message||'Require device authentication when opening Notepad.';renderSettingsChoices();};
 $('appLockToggle').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLock)return;$('appLockToggle').disabled=true;window.MementoNative.setAppLock($('appLockToggle').checked);};
 $('appLockDelay').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLockDelay)return;$('appLockDelay').disabled=true;window.MementoNative.setAppLockDelay($('appLockDelay').value);};
-$('color').onchange=()=>{state.prefs.color=$('color').value;applyTheme();save();};$('mode').onchange=()=>{state.prefs.mode=$('mode').value;applyTheme();save();};
+$('color').onchange=()=>{state.prefs.color=$('color').value;applyTheme();save();renderSettingsChoices();};$('mode').onchange=()=>{state.prefs.mode=$('mode').value;applyTheme();save();renderSettingsChoices();};
 $('provider').onchange=()=>{clearAuth();state.prefs.provider=$('provider').value;save();updateCloudPanel();};
 $('clientKey').onchange=()=>{const p=state.prefs.provider;if(p==='none')return;clearAuth();state.prefs[p]=$('clientKey').value.trim();save();syncUI();};
 $('autoSync').onchange=()=>{state.prefs.autoSync=$('autoSync').checked;save();};
