@@ -21,6 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -74,9 +77,9 @@ class MainActivity : NotesHostActivity() {
         web?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
 
-    private fun action(name: String, id: String = "", rev: String = "") {
+    private fun action(name: String, id: String = "", rev: String = "", anchorTop: Float? = null) {
         val args = listOf(name, id, rev).joinToString(",") { JSONObject.quote(it) }
-        web.evaluateJavascript("window.mementoNativeListAction?.($args)", null)
+        web.evaluateJavascript("window.mementoNativeListAction?.($args,${anchorTop?.takeIf{it.isFinite()} ?: "null"})", null)
     }
 
     override fun onDestroy() {
@@ -139,7 +142,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
     }
 }
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun NativeNoteList(model: NativeListModel, action: (String,String,String)->Unit) {
+@Composable private fun NativeNoteList(model: NativeListModel, action: (String,String,String,Float?)->Unit) {
     var search by remember(model.folder) { mutableStateOf(model.search) }
     val scroll=rememberLazyListState()
     val trash=model.folder=="trash"
@@ -148,14 +151,14 @@ private data class NativeListModel(val folder: String,val heading: String,val se
         listOf("Pinned" to model.rows.filter { it.pinned }, "Notes" to model.rows.filterNot { it.pinned })
     Column(Modifier.fillMaxSize().background(model.bg).padding(start=16.dp,end=16.dp,top=9.dp)) {
         Row(Modifier.height(42.dp).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role=Role.Button){action("folders","","")}
+            Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role=Role.Button){action("folders","","",null)}
                 .padding(9.dp),verticalAlignment=Alignment.CenterVertically) {
                 NotebookIcon("chevron",model.accent,Modifier.size(24.dp))
                 Label("Folders",model.accent,16)
             }
             Spacer(Modifier.weight(1f))
             Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription="Folder options" }
-                .clickable(role=Role.Button){action("menu","","")},contentAlignment=Alignment.Center) {
+                .clickable(role=Role.Button){action("menu","","",null)},contentAlignment=Alignment.Center) {
                 NotebookIcon("more",model.accent)
             }
         }
@@ -164,7 +167,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
         Row(Modifier.fillMaxWidth().heightIn(min=44.dp).border(1.dp,model.line,RoundedCornerShape(13.dp))
             .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             NotebookIcon("search",model.muted,Modifier.size(18.dp))
-            BasicTextField(search,{search=it;action("search",it,"")},Modifier.weight(1f),singleLine=true,
+            BasicTextField(search,{search=it;action("search",it,"",null)},Modifier.weight(1f),singleLine=true,
                 textStyle=TextStyle(color=model.ink,fontSize=16.sp),cursorBrush=SolidColor(model.accent),
                 decorationBox={inner->Box(Modifier.padding(vertical=10.dp)){if(search.isEmpty())Label("Search notes",model.muted,16);inner()}})
         }
@@ -181,10 +184,11 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                         Label(title,model.muted,13,Modifier.padding(top=if(i==0)4.dp else 16.dp,start=8.dp,bottom=8.dp),FontWeight.SemiBold)
                     }
                     items(rows,key={if(counts[it.id]==1)it.id else it.id+":"+it.rev}){row->
-                        Row(Modifier.animateItem(fadeInSpec=tween(140),placementSpec=tween(180),fadeOutSpec=tween(120)).fillMaxWidth().heightIn(min=78.dp).padding(end=6.dp,bottom=3.dp),
+                        val bounds=remember { arrayOfNulls<Rect>(1) }
+                        Row(Modifier.animateItem(fadeInSpec=tween(140),placementSpec=tween(180),fadeOutSpec=tween(120)).fillMaxWidth().heightIn(min=78.dp).onGloballyPositioned{bounds[0]=it.boundsInRoot()}.padding(end=6.dp,bottom=3.dp),
                             verticalAlignment=Alignment.CenterVertically){
                             Row(Modifier.weight(1f).heightIn(min=78.dp).clip(RoundedCornerShape(12.dp))
-                                .combinedClickable(onClick={action("open",row.id,row.rev)},onLongClick={action("actions",row.id,row.rev)})
+                                .combinedClickable(onClick={action("open",row.id,row.rev,null)},onLongClick={action("actions",row.id,row.rev,bounds[0]?.top)})
                                 .padding(horizontal=12.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
                                 if(row.pinned)NotebookIcon("pin",model.accent,Modifier.size(17.dp))
                                 if(row.locked)NotebookIcon("lock",model.accent,Modifier.size(17.dp))
@@ -194,7 +198,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                                 }
                             }
                             Box(Modifier.size(36.dp,40.dp).clip(RoundedCornerShape(9.dp)).semantics { contentDescription="Actions for "+row.title }
-                                .clickable(role=Role.Button){action("actions",row.id,row.rev)},contentAlignment=Alignment.Center){
+                                .clickable(role=Role.Button){action("actions",row.id,row.rev,bounds[0]?.top)},contentAlignment=Alignment.Center){
                                 NotebookIcon("more",model.muted,Modifier.size(19.dp))
                             }
                         }
@@ -205,7 +209,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
         Row(Modifier.fillMaxWidth().heightIn(min=70.dp).padding(start=3.dp,end=3.dp,top=5.dp,bottom=12.dp),verticalAlignment=Alignment.CenterVertically){
             Label(model.rows.size.toString()+if(model.rows.size==1)" note" else " notes",model.muted,13,Modifier.weight(1f))
             Box(Modifier.size(52.dp).clip(RoundedCornerShape(17.dp)).background(model.tint)
-                .semantics { contentDescription="Create note" }.clickable(enabled=!trash,role=Role.Button){action("create","","")},contentAlignment=Alignment.Center){
+                .semantics { contentDescription="Create note" }.clickable(enabled=!trash,role=Role.Button){action("create","","",null)},contentAlignment=Alignment.Center){
                 NotebookIcon("edit",model.onTint,Modifier.size(24.dp))
             }
         }

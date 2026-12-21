@@ -1,0 +1,182 @@
+package com.memento.notes;
+
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import androidx.core.content.FileProvider;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.*;
+import java.net.URL;
+import java.security.MessageDigest;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+import javax.net.ssl.HttpsURLConnection;
+
+/** Manual public release updater. No scheduler, service, GitHub credentials or background polling. */
+final class AppUpdater {
+    static final int INSTALL_PERMISSION_REQUEST=307;
+    private static final String API="https://api.github.com/repos/ykimran/Notepad/releases?per_page=30";
+    private static final String DOWNLOAD="https://github.com/ykimran/Notepad/releases/download/";
+    private static final long MAX_APK=100L*1024*1024;
+    private final NotesHostActivity activity;
+    private volatile Thread worker;
+    private volatile HttpsURLConnection connection;
+    private volatile boolean cancelled;
+    private File verified;
+    private boolean awaitingPermission;
+    AppUpdater(NotesHostActivity activity){this.activity=activity;}
+    private void status(String message,boolean busy){
+        activity.runOnUiThread(()->activity.updateStatus(message,busy));
+    }
+    void check(){
+        if(worker!=null||awaitingPermission)return;
+        cancelled=false;
+        worker=new Thread(this::run,"notepad-manual-update");
+        status("Checking GitHub…",true);worker.start();
+    }
+    void cancelDownload(){
+        Thread t=worker;if(t==null)return;
+        cancelled=true;HttpsURLConnection c=connection;if(c!=null)c.disconnect();t.interrupt();
+    }
+    private void active() throws IOException{
+        if(cancelled||Thread.currentThread().isInterrupted())throw new IOException("Update canceled");
+    }
+    private HttpsURLConnection get(URL url,boolean api) throws Exception{
+        for(int redirects=0;redirects<6;redirects++){
+            active();String host=url.getHost().toLowerCase(Locale.ROOT);
+            if(!"https".equals(url.getProtocol())||url.getUserInfo()!=null||url.getPort()!=-1&&url.getPort()!=443||
+                !(api?"api.github.com".equals(host):
+                 "github.com".equals(host)||"release-assets.githubusercontent.com".equals(host)||
+                 "objects.githubusercontent.com".equals(host)||"github-releases.githubusercontent.com".equals(host)))
+                throw new IOException("Unexpected download host");
+            HttpsURLConnection c=(HttpsURLConnection)url.openConnection();connection=c;
+            c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(20000);
+            c.setRequestProperty("User-Agent","Notepad-Android/"+BuildConfig.VERSION_NAME);
+            if(api)c.setRequestProperty("Accept","application/vnd.github+json");
+            int code=c.getResponseCode();
+            if(code>=300&&code<400){
+                String location=c.getHeaderField("Location");c.disconnect();
+                if(location==null)throw new IOException("Invalid redirect");url=new URL(url,location);continue;
+            }
+            if(code!=200){c.disconnect();throw new IOException("GitHub request failed ("+code+")");}
+            return c;
+        }
+        throw new IOException("Too many redirects");
+    }
+    private static final class Release{
+        final String version,url,digest;final long bytes;
+        Release(String version,String url,String digest,long bytes){this.version=version;this.url=url;this.digest=digest;this.bytes=bytes;}
+    }
+    private static String version(String tag){
+        if(tag==null||!tag.matches("v?[0-9]{1,5}(\\.[0-9]{1,5}){1,3}"))return null;
+        return tag.startsWith("v")?tag.substring(1):tag;
+    }
+    static int compareVersion(String a,String b){
+        String[] x=a.split("\\."),y=b.split("\\.");
+        for(int i=0;i<Math.max(x.length,y.length);i++){
+            int n=i<x.length?Integer.parseInt(x[i]):0,m=i<y.length?Integer.parseInt(y[i]):0;
+            if(n!=m)return Integer.compare(n,m);
+        }
+        return 0;
+    }
+    private Release latest() throws Exception{
+        HttpsURLConnection c=get(new URL(API),true);
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        try(InputStream in=c.getInputStream()){
+            byte[] buffer=new byte[8192];int n;
+            while((n=in.read(buffer))!=-1){active();if(out.size()+n>2_000_000)throw new IOException("Release list too big");out.write(buffer,0,n);}
+        }finally{c.disconnect();connection=null;}
+        JSONArray releases=new JSONArray(out.toString("UTF-8"));Release best=null;
+        for(int i=0;i<releases.length();i++){
+            JSONObject r=releases.getJSONObject(i);
+            if(r.optBoolean("draft"))continue;String tag=r.optString("tag_name"),v=version(tag);
+            if(v==null||compareVersion(v,BuildConfig.VERSION_NAME)<=0||best!=null&&compareVersion(v,best.version)<=0)continue;
+            JSONArray assets=r.optJSONArray("assets");if(assets==null)continue;
+            for(int j=0;j<assets.length();j++){
+                JSONObject a=assets.getJSONObject(j);String name="Notepad-v"+v+".apk",url=DOWNLOAD+tag+"/"+name;
+                long size=a.optLong("size",-1);String digest=a.optString("digest","");
+                if(name.equals(a.optString("name"))&&url.equals(a.optString("browser_download_url"))&&size>0&&size<=MAX_APK){
+                    best=new Release(v,url,digest,size);break;
+                }
+            }
+        }
+        return best;
+    }
+    private void run(){
+        File part=null;
+        try{
+            if(verified==null)verified=new File(new File(activity.getCacheDir(),"updates"),"Notepad-update.apk");
+            if(verified.isFile()){
+                try{verify(verified);finishDownload(verified);return;}catch(Exception e){verified.delete();verified=null;}
+            }
+            Release update=latest();active();
+            if(update==null){status("You're up to date (v"+BuildConfig.VERSION_NAME+").",false);return;}
+            status("Downloading v"+update.version+"…",true);
+            File dir=new File(activity.getCacheDir(),"updates");if(!dir.exists()&&!dir.mkdirs())throw new IOException("Could not create update folder");
+            // Retain only one staged package, and never use a user-controlled path.
+            part=new File(dir,"update-part.apk");if(part.exists())part.delete();
+            MessageDigest sha=MessageDigest.getInstance("SHA-256");long bytes=0;
+            HttpsURLConnection c=get(new URL(update.url),false);
+            try(InputStream in=c.getInputStream();OutputStream out=new FileOutputStream(part)){
+                byte[] buffer=new byte[65536];int n,last=-1;
+                while((n=in.read(buffer))!=-1){
+                    active();bytes+=n;if(bytes>MAX_APK||bytes>update.bytes)throw new IOException("Unexpected APK size");
+                    sha.update(buffer,0,n);out.write(buffer,0,n);
+                    int progress=(int)(bytes*100/update.bytes);if(progress/10!=last){last=progress/10;status("Downloading v"+update.version+" · "+progress+"%",true);}
+                }
+            }finally{c.disconnect();connection=null;}
+            active();if(bytes!=update.bytes)throw new IOException("Incomplete APK download");
+            if(update.digest.startsWith("sha256:")&&!update.digest.equalsIgnoreCase("sha256:"+hex(sha.digest())))throw new IOException("APK checksum mismatch");
+            status("Verifying APK…",true);verify(part);active();
+            File apk=new File(dir,"Notepad-update.apk");if(apk.exists()&&!apk.delete())throw new IOException("Could not replace old update");
+            if(!part.renameTo(apk))throw new IOException("Could not prepare update");part=null;verified=apk;finishDownload(apk);
+        }catch(Exception e){
+            status(cancelled?"Update canceled. Tap to retry.":"Update failed: "+(e.getMessage()==null?"Try again.":e.getMessage()),false);
+        }finally{if(part!=null)part.delete();connection=null;worker=null;}
+    }
+    private void finishDownload(File apk){
+        activity.runOnUiThread(()->{
+            if(cancelled||activity.isFinishing()||activity.isDestroyed()){status("Update ready. Tap to install.",false);return;}
+            status("Update ready to install.",false);requestInstall(apk);
+        });
+    }
+    private void verify(File apk) throws Exception{
+        PackageManager pm=activity.getPackageManager();
+        int flag=Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
+        PackageInfo installed=pm.getPackageInfo(activity.getPackageName(),flag),candidate=pm.getPackageArchiveInfo(apk.getAbsolutePath(),flag);
+        if(candidate==null||!activity.getPackageName().equals(candidate.packageName))throw new IOException("APK is not Notepad");
+        long old=Build.VERSION.SDK_INT>=28?installed.getLongVersionCode():installed.versionCode;
+        long newer=Build.VERSION.SDK_INT>=28?candidate.getLongVersionCode():candidate.versionCode;
+        if(newer<=old)throw new IOException("APK is not a newer version");
+        Set<String> signers=signers(installed);if(signers.isEmpty()||!signers.equals(signers(candidate)))throw new IOException("APK signature does not match this app");
+    }
+    private static Set<String> signers(PackageInfo info)throws Exception{
+        Signature[] signatures=Build.VERSION.SDK_INT>=28?(info.signingInfo==null?null:info.signingInfo.getApkContentsSigners()):info.signatures;
+        Set<String> out=new HashSet<>();if(signatures!=null)for(Signature s:signatures)out.add(hex(MessageDigest.getInstance("SHA-256").digest(s.toByteArray())));
+        return out;
+    }
+    private static String hex(byte[] bytes){StringBuilder out=new StringBuilder();for(byte b:bytes)out.append(String.format(Locale.ROOT,"%02x",b&255));return out.toString();}
+    private void requestInstall(File apk){
+        try{
+            if(!activity.getPackageManager().canRequestPackageInstalls()){
+                awaitingPermission=true;status("Allow Notepad to install updates, then return.",false);
+                activity.startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName())),INSTALL_PERMISSION_REQUEST);
+                return;
+            }
+            Uri uri=FileProvider.getUriForFile(activity,activity.getPackageName()+".updates",apk);
+            Intent install=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            activity.startActivity(install);
+        }catch(Exception e){awaitingPermission=false;status("Could not open Android installer. Tap to retry.",false);}
+    }
+    void permissionResult(){
+        if(!awaitingPermission)return;awaitingPermission=false;
+        if(activity.getPackageManager().canRequestPackageInstalls()&&verified!=null&&verified.isFile())requestInstall(verified);
+        else status("Installation permission not granted. Tap to retry.",false);
+    }
+}

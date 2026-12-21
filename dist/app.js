@@ -1,3 +1,4 @@
+import {continueChecklist} from './checklist.js';
 import {createHistory} from './history.js';
 import {createAccountNoteKey,createNoteKey,sealNote,openSealedNote,openWithRecoveryKey,isRecoveryKey,recoveryKeyFromPassword} from './lock.js';
 import {createMarkdownArchive,snapshotFromZip} from './backup.js';
@@ -59,11 +60,11 @@ function renderFolders(){const nav=$('folderRows');nav.replaceChildren();let tot
 function holdMenu(button,n){
  let timer=null,start=null,held=false;
  const cancel=()=>{clearTimeout(timer);timer=null;start=null;};
- button.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;cancel();held=false;start=[e.clientX,e.clientY];timer=setTimeout(()=>{held=true;cancel();showNoteMenu(n);},500);});
+ button.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;cancel();held=false;start=[e.clientX,e.clientY];timer=setTimeout(()=>{held=true;cancel();showNoteMenu(n,button.closest('.note-row'));},500);});
  button.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>10)cancel();});
  for(const event of ['pointerup','pointercancel','pointerleave','lostpointercapture'])button.addEventListener(event,cancel);
- button.addEventListener('contextmenu',e=>{e.preventDefault();cancel();held=true;if(!menu.open)showNoteMenu(n);});
- button.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();showNoteMenu(n);}});
+ button.addEventListener('contextmenu',e=>{e.preventDefault();cancel();held=true;if(!menu.open)showNoteMenu(n,button.closest('.note-row'));});
+ button.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();showNoteMenu(n,button.closest('.note-row'));}});
  button.onclick=e=>{if(held&&e.detail!==0){held=false;e.preventDefault();return;}held=false;openNote(n);};
 }
 let lastRenderedList=[],renderFrame=0;
@@ -92,7 +93,7 @@ if(nativeListPreview){
  observer.observe($('toast'),{attributes:true,attributeFilter:['hidden']});
  smallScreen.addEventListener('change',publishNativeList);
 }
-window.mementoNativeListAction=(action,id,rev)=>{
+window.mementoNativeListAction=(action,id,rev,anchorTop)=>{
  if(!nativeListPreview||$('main').dataset.view!=='list'||document.querySelector('dialog[open]'))return;
  if(action==='search'){$('search').value=id;queueListRender();return;}
  if(action==='folders'){leaveEditor('folders');return;}
@@ -100,7 +101,7 @@ window.mementoNativeListAction=(action,id,rev)=>{
  if(action==='create'){if(folder!=='trash')createNote();return;}
  const n=lastRenderedList.find(n=>n.id===id&&n.rev===rev);
  if(n&&action==='open')openNote(n);
- if(n&&action==='actions')showNoteMenu(n);
+ if(n&&action==='actions'){const row=document.getElementById('note-'+n.id+'-'+n.rev);if(row){if(Number.isFinite(anchorTop))$('notes').scrollTop+=row.getBoundingClientRect().top-anchorTop/(window.devicePixelRatio||1);else row.scrollIntoView({block:'nearest'});}showNoteMenu(n,row);}
 };
 function queueListRender(){if(!renderFrame)renderFrame=requestAnimationFrame(()=>{renderFrame=0;renderList()});}
 function renderList(){
@@ -119,8 +120,8 @@ function renderList(){
    const summary=notePresentation(v).summary;
    w.append(el('strong','',noteTitle(v)+(n.conflict?' · version '+n.version:'')),el('small','',new Date(n.updated).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'  '+summary));b.append(w);
    const a=notePresentation(v).thumbnail;if(a){const img=el('img','thumbnail');img.loading='lazy';img.decoding='async';img.src=a.data;img.alt='';b.append(img);}
-   holdMenu(b,n);const actions=el('button','note-action');actions.innerHTML=icon('more');actions.setAttribute('aria-label','Actions for '+noteTitle(v));actions.onclick=()=>showNoteMenu(n);
-   row.append(b,actions);g.append(row);
+   holdMenu(b,n);const actions=el('button','note-action');actions.innerHTML=icon('more');actions.setAttribute('aria-label','Actions for '+noteTitle(v));actions.onclick=()=>showNoteMenu(n,row);
+   row.id='note-'+n.id+'-'+n.rev;row.append(b,actions);g.append(row);
   }list.append(g);
  }
  if(!ns.length){const empty=el('div','empty-list');empty.innerHTML=icon('notes');empty.append(el('div','',search?'No matching notes':folder==='trash'?'No deleted notes':'No notes yet'));list.append(empty);}
@@ -415,9 +416,11 @@ function bindIconHold(button,label,action){
  button.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();menuLabel(label);}});
  button.onclick=e=>{if(held&&e.detail!==0){held=false;e.preventDefault();return;}held=false;action();};
 }
-function showMenu(title,items,icons=false){
+function showMenu(title,items,icons=false,anchor=null){
  if(menuClosing||menu.open)return;
  clearMenuTip();$('menuTitle').textContent=title;menu.classList.toggle('icon-menu',icons);
+ const surface=$('menuSurface'),preview=$('menuPreview');preview.replaceChildren();preview.hidden=true;surface.style.cssText='';
+ const rect=anchor?.getBoundingClientRect();const anchored=!!(rect&&rect.width&&rect.height);menu.classList.toggle('context-menu',anchored);
  const m=$('menuItems');m.replaceChildren();
  for(const [label,fn,danger,iconName] of items){
   const b=el('button',danger?'danger':'',icons?undefined:label);b.type='button';
@@ -425,9 +428,23 @@ function showMenu(title,items,icons=false){
   if(icons){b.innerHTML=icon(iconName);b.setAttribute('aria-label',label);bindIconHold(b,label,action);}else b.onclick=action;
   m.append(b);
  }
+ if(anchored)surface.style.visibility='hidden';
  menu.showModal();
+ if(anchored){
+  const width=window.innerWidth,height=window.innerHeight,w=surface.offsetWidth,h=surface.offsetHeight,gap=8,pad=12;
+  const top=rect.bottom+gap+h+pad<=height?rect.bottom+gap:rect.top-gap-h;
+  surface.style.left=Math.max(pad,Math.min(rect.right-w,width-w-pad))+'px';
+  surface.style.top=Math.max(pad,Math.min(top,height-h-pad))+'px';
+  surface.classList.toggle('tip-above',Math.max(pad,Math.min(top,height-h-pad))+h+48>height);
+  if(anchor.classList.contains('note-row')){
+   const clone=anchor.cloneNode(true);clone.removeAttribute('id');preview.append(clone);
+   preview.style.left=rect.left+'px';preview.style.top=rect.top+'px';preview.style.width=rect.width+'px';preview.hidden=false;
+  }
+  surface.style.visibility='';
+ }
 }
 function outsideMenu(e){
+ if(menu.classList.contains('context-menu'))return !e.target.closest('#menuSurface');
  const r=menu.getBoundingClientRect();return e.target===menu&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);
 }
 // Close on the backdrop's completed tap, not on pointer-down (avoids click-through).
@@ -438,11 +455,12 @@ menu.addEventListener('click',e=>{
  menuOutsidePointer=null;
 });
 menu.addEventListener('cancel',e=>{e.preventDefault();closeMenu();});
-menu.addEventListener('close',()=>{clearMenuTip();menuOutsidePointer=null;});
-function showNoteMenu(n=findHead()){
+menu.addEventListener('close',()=>{clearMenuTip();menuOutsidePointer=null;if(!menu.open){$('menuPreview').replaceChildren();$('menuPreview').hidden=true;}});
+window.addEventListener('resize',()=>{if(menu.open&&menu.classList.contains('context-menu'))closeMenu();});
+function showNoteMenu(n=findHead(),anchor=null){
  if(!n||navigating)return;const v=n.value;
  const isUnlocked=!!(unlocked&&selected?.id===n.id&&selected?.rev===n.rev);
- if(v.trashed){showMenu('Note options',[['Restore note',()=>patchTarget(n,{trashed:false},'Note restored'),false,'restore'],['Delete permanently',()=>{if(confirm('Permanently delete this note? Earlier cloud snapshots may remain until those devices sync.'))return patchTarget(n,{deleted:true},'Note deleted');},true,'trash']],true);return;}
+ if(v.trashed){showMenu('Note options',[['Restore note',()=>patchTarget(n,{trashed:false},'Note restored'),false,'restore'],['Delete permanently',()=>{if(confirm('Permanently delete this note? Earlier cloud snapshots may remain until those devices sync.'))return patchTarget(n,{deleted:true},'Note deleted');},true,'trash']],true,anchor);return;}
  const items=[
   [v.pinned?'Unpin note':'Pin note',()=>patchTarget(n,{pinned:!v.pinned}),false,v.pinned?'pin-off':'pin'],
   ['Move note',()=>showMenu('Move note',[['All Notes',()=>patchTarget(n,{folder:''},'Note moved')],...allFolders().map(f=>[f.value.name,()=>patchTarget(n,{folder:f.id},'Note moved')])]),false,'move'],
@@ -453,7 +471,7 @@ function showNoteMenu(n=findHead()){
  // Never export decrypted protected contents through the ordinary text-export action.
  if(!v.lock)items.push(['Export note as text',async()=>{const current=await refreshTarget(n);if(!current||current.value.lock)return;const title=noteTitle(current.value);downloadBlob(new Blob([title+'\n\n'+plain(current.value.body)],{type:'text/plain'}),title.slice(0,50)+'.txt');},false,'download']);
  items.push(['Delete note',()=>patchTarget(n,{trashed:true},'Moved to Recently Deleted'),true,'trash']);
- showMenu('Note options',items,true);
+ showMenu('Note options',items,true,anchor);
 }
 function showListMenu(){const f=getFolder(folder),items=[['Settings',()=>showSettings()],['Sort by last edited',()=>{sort='updated';renderList();}],['Sort by title',()=>{sort='title';renderList();}]];if(f){items.push(['Rename folder',()=>openEntry('Rename folder',f.value.name,name=>{if(allFolders().some(x=>x.id!==f.id&&x.value.name.toLowerCase()===name.toLowerCase()))throw Error('That name is already in use.');edit(state,'folder',f.id,{name,deleted:false},f.rev);save();renderFolders();renderList();})],['Delete folder',()=>{if(confirm('Delete this folder? Its notes will move to All Notes.')){edit(state,'folder',f.id,{...f.value,deleted:true},f.rev);save();chooseFolder('all');}},true]);}showMenu('Folder options',items);}
 let range=null, activeCell=null;
@@ -508,6 +526,12 @@ $('tableMore').onclick=()=>tableMenu();
 function fmt(command,arg){if(!draft||draft.trashed)return;editor.focus();if(range&&editor.contains(range.commonAncestorContainer)){const sel=getSelection();sel.removeAllRanges();sel.addRange(range);}else{const r=document.createRange();r.selectNodeContents(editor);r.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);}document.execCommand(command,false,arg);readDraft();}
 editor.addEventListener('paste',e=>{e.preventDefault();const html=e.clipboardData.getData('text/html'),text=e.clipboardData.getData('text/plain');if(html)fmt('insertHTML',sanitize(html));else fmt('insertText',text);});
 editor.addEventListener('drop',e=>e.preventDefault());
+function checklistEnter(){if(!draft||draft.trashed||!continueChecklist(editor,getSelection()))return false;const sel=getSelection();if(sel?.rangeCount)range=sel.getRangeAt(0).cloneRange();readDraft();return true;}
+let softEnter=false;
+editor.addEventListener('keydown',e=>{if(e.key==='Enter'){softEnter=e.shiftKey;if(!e.shiftKey&&!e.isComposing&&!e.ctrlKey&&!e.metaKey&&checklistEnter())e.preventDefault();}});
+editor.addEventListener('keyup',e=>{if(e.key==='Enter'||e.key==='Shift')softEnter=false;});
+editor.addEventListener('blur',()=>softEnter=false);
+editor.addEventListener('beforeinput',e=>{if(e.cancelable&&!softEnter&&!e.isComposing&&['insertParagraph','insertLineBreak'].includes(e.inputType)&&checklistEnter())e.preventDefault();});
 editor.addEventListener('input',readDraft);$('title').addEventListener('input',readDraft);editor.addEventListener('change',e=>{if(e.target.type==='checkbox'){e.target.toggleAttribute('checked',e.target.checked);readDraft();commitDraft();}});
 $('format').onclick=()=>showMenu('Text formatting',[['Body',()=>fmt('formatBlock','div')],['Heading',()=>fmt('formatBlock','h2')],['Subheading',()=>fmt('formatBlock','h3')],['Bold',()=>fmt('bold')],['Italic',()=>fmt('italic')],['Underline',()=>fmt('underline')],['Strikethrough',()=>fmt('strikeThrough')],['Bulleted list',()=>fmt('insertUnorderedList')],['Numbered list',()=>fmt('insertOrderedList')]]);
 $('check').onclick=()=>{
@@ -532,7 +556,7 @@ for(const field of [editor,$('title')]){
 for(const b of document.querySelectorAll('#tools button,#tableTools button'))b.addEventListener('mousedown',e=>e.preventDefault());
 $('attach').onclick=()=>{pickingAttachment=true;$('attachment').click();};$('attachment').addEventListener('cancel',()=>pickingAttachment=false);
 $('attachment').onchange=async()=>{pickingAttachment=false;const files=[...$('attachment').files];$('attachment').value='';const target=selected?.id;if(!target)return;for(const f of files){if(!['image/png','image/jpeg','image/gif','image/webp','application/pdf'].includes(f.type)||f.size>8_000_000){toast('Choose an image or PDF under 8 MB.');continue;}const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f);}).catch(()=>null);if(data&&selected?.id===target&&draft&&!draft.trashed){rememberEdit();draft.attachments.push({id:uid(),name:f.name,type:f.type,data});dirty=true;commitDraft();renderAttachments();}}};
-$('folderAdd').onclick=makeFolder;$('settingsBtn').onclick=async()=>{if(await flushDraft())showSettings();};$('foldersBack').onclick=()=>leaveEditor('folders');$('back').onclick=()=>leaveEditor('list');$('done').onclick=()=>leaveEditor('list','Note saved');$('newNote').onclick=createNote;$('editorMenu').onclick=()=>showNoteMenu();$('listMenu').onclick=showListMenu;$('search').oninput=queueListRender;
+$('folderAdd').onclick=makeFolder;$('settingsBtn').onclick=async()=>{if(await flushDraft())showSettings();};$('foldersBack').onclick=()=>leaveEditor('folders');$('back').onclick=()=>leaveEditor('list');$('done').onclick=()=>leaveEditor('list','Note saved');$('newNote').onclick=createNote;$('editorMenu').onclick=()=>showNoteMenu(findHead(),$('editorMenu'));$('listMenu').onclick=showListMenu;$('search').oninput=queueListRender;
 $('entryForm').onsubmit=e=>{e.preventDefault();const s=$('entryInput').value.trim();if(!s)return;try{entryCallback(s);entry.close();}catch(err){$('entryError').textContent=err.message;}};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{const d=b.closest('dialog');if(d===menu)closeMenu();else if(d===photoViewer)closePhoto();else d.close();});
 function applyTheme(){
@@ -545,7 +569,9 @@ function applyTheme(){
  if(nativeAvailable()&&window.MementoNative.setAppearance)window.MementoNative.setAppearance(bg,dark);publishNativeList();
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>state&&applyTheme());
-function showSettings(){if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').textContent='Native Android app · files are saved using Android storage.';}const p=state.prefs;$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();settings.showModal();}
+window.mementoUpdateStatus=(message,busy)=>{$('updateStatus').textContent=message;$('checkUpdate').disabled=!!busy;};
+$('checkUpdate').onclick=()=>{if(!nativeAvailable()||typeof window.MementoNative.checkForUpdates!=='function')return;window.mementoUpdateStatus('Checking GitHub…',true);try{window.MementoNative.checkForUpdates();}catch{window.mementoUpdateStatus('Could not check for updates.',false);}};
+function showSettings(){if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').textContent='Native Android app · files are saved using Android storage.';}const p=state.prefs;$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();settings.showModal();}
 $('color').onchange=()=>{state.prefs.color=$('color').value;applyTheme();save();};$('mode').onchange=()=>{state.prefs.mode=$('mode').value;applyTheme();save();};
 $('provider').onchange=()=>{clearAuth();state.prefs.provider=$('provider').value;save();updateCloudPanel();};
 $('clientKey').onchange=()=>{const p=state.prefs.provider;if(p==='none')return;clearAuth();state.prefs[p]=$('clientKey').value.trim();save();syncUI();};

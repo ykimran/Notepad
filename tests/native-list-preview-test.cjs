@@ -39,6 +39,10 @@ const server=http.createServer((req,res)=>{
   await page.locator('#menu[open]').waitFor();
   const menu=page.locator('#menu');
   assert.equal(await menu.locator('#menuItems button').count(),6);
+  assert.equal(await menu.evaluate(m=>m.classList.contains('context-menu')),true);
+  assert.equal(await menu.locator('#menuPreview .note-row').count(),1);
+  const anchored=await menu.locator('#menuSurface').boundingBox(),selected=await menu.locator('#menuPreview').boundingBox();
+  assert(anchored.y>=selected.y+selected.height-12||anchored.y+anchored.height<=selected.y+12);
   assert.equal(await menu.locator('#menuItems button').first().innerText(),'');
   assert.equal(await menu.locator('#menuItems button').first().getAttribute('aria-label'),'Pin note');
   const box=await menu.locator('#menuItems button').first().boundingBox();
@@ -50,6 +54,14 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(r=>window.mementoNativeListAction('open',r.id,r.rev),row);
   await page.locator('#title').waitFor({state:'visible'});
   assert.equal(await page.locator('#title').inputValue(),'Native preview test');
+  await page.locator('#body').fill('');
+  await page.locator('#check').click();
+  await page.keyboard.type('First item');await page.keyboard.press('Enter');await page.keyboard.type('Second item');
+  assert.equal(await page.locator('#body input[type=checkbox]').count(),2);
+  await page.keyboard.press('Enter');assert.equal(await page.locator('#body input[type=checkbox]').count(),3);
+  await page.keyboard.press('Enter');assert.equal(await page.locator('#body input[type=checkbox]').count(),2);
+  await page.keyboard.type('Plain paragraph');assert.equal(await page.locator('#body input[type=checkbox]').count(),2);
+  await page.locator('#body').fill('Search needle');
   await page.locator('#body').fill('Edited body');
   await page.locator('#undo').click();assert.equal(await page.locator('#body').innerText(),'Search needle');
   await page.locator('#redo').click();assert.equal(await page.locator('#body').innerText(),'Edited body');

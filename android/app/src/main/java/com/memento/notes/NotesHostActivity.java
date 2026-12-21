@@ -44,7 +44,7 @@ public class NotesHostActivity extends ComponentActivity {
     private static final String DROPBOX_KEY = BuildConfig.DROPBOX_APP_KEY;
     private static final String[] DROPBOX_SCOPES={"files.content.read","files.content.write","files.metadata.read"};
     private static final DbxRequestConfig DBX_CONFIG=DbxRequestConfig.newBuilder("Notepad/0.4").build();
-    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","model.js","lock.js","cloud.js","backup.js","manifest.webmanifest","icon-192.png","icon-512.png","sw.js"));
+    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","checklist.js","model.js","lock.js","cloud.js","backup.js","manifest.webmanifest","icon-192.png","icon-512.png","sw.js"));
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private final Map<String,Export> exports=new HashMap<>();
     private static final long MAX_EXPORT=250_000_000;
@@ -54,6 +54,7 @@ public class NotesHostActivity extends ComponentActivity {
     private Export pendingExport;
     private SharedPreferences prefs;
     private NoteUnlockVault noteVault;
+    private AppUpdater updater;
     private boolean awaitingDropbox=false, dropboxPaused=false;
     private boolean googleInteractive=false;
     private static class Export {
@@ -63,7 +64,7 @@ public class NotesHostActivity extends ComponentActivity {
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs=getSharedPreferences("memento-authorizations",MODE_PRIVATE);
-        noteVault=new NoteUnlockVault(this);
+        noteVault=new NoteUnlockVault(this);updater=new AppUpdater(this);
         root=new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(245,246,243));
         setContentView(root);
@@ -166,14 +167,20 @@ public class NotesHostActivity extends ComponentActivity {
     private String certificateSha1(){try{android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),Build.VERSION.SDK_INT>=28?android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES:android.content.pm.PackageManager.GET_SIGNATURES);android.content.pm.Signature[] signatures=Build.VERSION.SDK_INT>=28?info.signingInfo.getApkContentsSigners():info.signatures;byte[] digest=java.security.MessageDigest.getInstance("SHA-1").digest(signatures[0].toByteArray());StringBuilder out=new StringBuilder();for(byte b:digest){if(out.length()>0)out.append(':');out.append(String.format("%02X",b&255));}return out.toString();}catch(Exception e){return "";}}
     protected void onNativeList(String payload) {}
     protected void onNativeListHidden() {}
-    @Override protected void onStop(){if(noteVault!=null)noteVault.cancel();super.onStop();}
+    @Override protected void onStop(){if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();super.onStop();}
     private void noteUnlockResult(String request,String status,String secret){
         if(web==null||isDestroyed())return;
         try{JSONObject result=new JSONObject();result.put("request",request);result.put("status",status);if(secret!=null)result.put("secret",secret);
             web.evaluateJavascript("window.mementoNoteUnlockResult?.("+result.toString()+")",null);
         }catch(Exception ignored){}
     }
+    void updateStatus(String message,boolean busy){
+        if(web==null||isDestroyed())return;
+        web.evaluateJavascript("window.mementoUpdateStatus?.("+JSONObject.quote(message)+","+busy+")",null);
+    }
     private class Bridge {
+        @JavascriptInterface public void checkForUpdates(){runOnUiThread(()->{if(updater!=null)updater.check();});}
+
         @JavascriptInterface public boolean hasNoteRecovery(String id,String salt){return noteVault!=null&&noteVault.hasRecovery(id,salt);}
         @JavascriptInterface public boolean cacheNoteRecovery(String id,String salt,String token){return noteVault!=null&&noteVault.cacheRecovery(id,salt,token);}
         @JavascriptInterface public String noteRecoveryForSync(String id,String salt){return noteVault==null?"":noteVault.recoveryForSync(id,salt);}
@@ -212,7 +219,7 @@ public class NotesHostActivity extends ComponentActivity {
                 }
             });
         }
-        @JavascriptInterface public String configuration(){JSONObject result=new JSONObject();try{result.put("google",true);result.put("nativeListPreview",BuildConfig.NATIVE_LIST_PREVIEW);result.put("dropboxKey",DROPBOX_KEY);result.put("packageName",getPackageName());result.put("sha1",certificateSha1());if(Build.VERSION.SDK_INT>=31){result.put("lightPalette",palette(false));result.put("darkPalette",palette(true));}}catch(Exception ignored){}return result.toString();}
+        @JavascriptInterface public String configuration(){JSONObject result=new JSONObject();try{result.put("google",true);result.put("nativeListPreview",BuildConfig.NATIVE_LIST_PREVIEW);result.put("dropboxKey",DROPBOX_KEY);result.put("packageName",getPackageName());result.put("version",BuildConfig.VERSION_NAME);result.put("sha1",certificateSha1());if(Build.VERSION.SDK_INT>=31){result.put("lightPalette",palette(false));result.put("darkPalette",palette(true));}}catch(Exception ignored){}return result.toString();}
         @JavascriptInterface public boolean hasStoredAuthorization(String provider){
             if("google".equals(provider))return prefs.getBoolean("google-linked",false);
             return "dropbox".equals(provider)&&!DROPBOX_KEY.isEmpty()&&prefs.contains("dropbox-encrypted");
@@ -230,10 +237,11 @@ public class NotesHostActivity extends ComponentActivity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==AppUpdater.INSTALL_PERMISSION_REQUEST){if(updater!=null)updater.permissionResult();return;}
         if(request==GOOGLE_REQUEST){if(result!=RESULT_OK){jsResult(null,0,"Google authorization canceled.");return;}try{googleResult(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data));}catch(Exception e){jsResult(null,0,"Google authorization failed. Check the Android OAuth registration.");}}
         if(request==PICK_FILE&&fileCallback!=null){Uri[] uris=null;if(result==RESULT_OK&&data!=null){if(data.getClipData()!=null){int n=data.getClipData().getItemCount();uris=new Uri[n];for(int i=0;i<n;i++)uris[i]=data.getClipData().getItemAt(i).getUri();}else if(data.getData()!=null)uris=new Uri[]{data.getData()};}fileCallback.onReceiveValue(uris);fileCallback=null;}
         if(request==SAVE_FILE){Export export=pendingExport;pendingExport=null;if(export==null)return;if(result!=RESULT_OK||data==null||data.getData()==null){export.file.delete();return;}Uri destination=data.getData();executor.execute(()->{boolean ok=false;try(InputStream in=new FileInputStream(export.file);OutputStream out=getContentResolver().openOutputStream(destination,"w")){if(out==null)throw new IOException();byte[] buffer=new byte[64*1024];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);ok=true;}catch(Exception e){}finally{export.file.delete();}boolean success=ok;runOnUiThread(()->Toast.makeText(this,success?"File saved":"Could not save file",Toast.LENGTH_SHORT).show());});}
     }
     @Override public void onBackPressed(){if(web!=null)web.evaluateJavascript("window.mementoBack&&window.mementoBack()",result->{if(!"true".equals(result))super.onBackPressed();});else super.onBackPressed();}
-    @Override public void onDestroy(){if(noteVault!=null)noteVault.cancel();if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
+    @Override public void onDestroy(){if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
 }

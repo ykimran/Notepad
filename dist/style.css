@@ -84,3 +84,17 @@ body.dark.amoled{--bg:#000;--panel:#000;--paper:#000;--line:#303030;--hover:#151
 #tools>button{min-width:40px;flex:1;padding:4px}
 #tools .history-actions{display:flex;gap:1px;margin-left:auto;flex-shrink:0}
 #tools .history-actions button{min-width:40px;padding:4px}
+
+/* Context actions stay by their selected note instead of covering the center. */
+#menu.context-menu{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:hidden;animation:none}
+#menu.context-menu::backdrop{background:#10151055}
+#menu.context-menu #menuSurface{position:absolute;width:max-content;max-width:calc(100% - 24px);padding:8px;border:1px solid var(--line);border-radius:18px;background:var(--paper);box-shadow:var(--shadow);z-index:2}
+#menu.context-menu #menuSurface.tip-above #menuTip{top:auto;bottom:calc(100% + 12px)}
+#menuPreview{position:absolute;pointer-events:none;z-index:1}
+#menuPreview .note-row{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);margin:0}
+@media(prefers-reduced-motion:no-preference){
+ #menu.context-menu[open],#menu.context-menu[open].closing{animation:none}
+ #menu.context-menu[open] #menuSurface{animation:menu-in 180ms cubic-bezier(.16,1,.3,1) both;transform-origin:top right}
+ #menu.context-menu[open] #menuPreview{animation:menu-in 150ms ease-out both}
+ #menu.context-menu[open].closing #menuSurface,#menu.context-menu[open].closing #menuPreview{animation:menu-out 130ms ease-in both}
+}
