@@ -1,4 +1,6 @@
-plugins { id 'com.android.application' }
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android'; id 'org.jetbrains.kotlin.plugin.compose' apply false }
+def nativePreview = providers.gradleProperty('nativeListPreview').orElse('false').get().toBoolean()
+if (nativePreview) apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 android {
  namespace 'com.memento.notes'
  compileSdk 35
@@ -6,13 +8,16 @@ android {
   applicationId 'com.memento.notes'
   minSdk 26
   targetSdk 35
-  versionCode 4
-  versionName '0.4'
+  versionCode 5
+  versionName '0.5-migration'
   def key = providers.gradleProperty('dropboxAppKey').orElse("").get()
   buildConfigField 'String', 'DROPBOX_APP_KEY', '"' + key + '"'
+  buildConfigField 'boolean', 'NATIVE_LIST_PREVIEW', nativePreview.toString()
   manifestPlaceholders = [dropboxScheme: key.isEmpty() ? 'db-memento-unconfigured' : "db-${key}"]
  }
- buildFeatures { buildConfig true }
+ buildFeatures { buildConfig true; compose nativePreview }
+ sourceSets.main.java.srcDir(nativePreview ? "src/nativePreview/java" : "src/stable/java")
+ kotlinOptions { jvmTarget = "17" }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  sourceSets.main.assets.srcDirs = ['src/main/assets', '../../dist']
  signingConfigs {
@@ -35,5 +40,9 @@ android {
 dependencies {
  implementation 'com.google.android.gms:play-services-auth:22.0.0'
  implementation 'com.dropbox.core:dropbox-android-sdk:7.0.0'
- implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24'
+ implementation 'androidx.activity:activity:1.10.1'
+ if (nativePreview) {
+  implementation 'androidx.compose.foundation:foundation:1.8.3'
+  implementation 'androidx.compose.ui:ui:1.8.3'
+ }
 }
