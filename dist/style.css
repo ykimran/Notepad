@@ -242,3 +242,19 @@ button,[role="button"],#settings .settings-website{-webkit-user-select:none;user
 .confirm-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:18px}
 .danger-confirm{border-radius:22px;background:var(--danger);color:var(--paper);padding:12px 18px;font-weight:600}
 .danger-confirm:hover:not(:disabled){background:var(--danger);opacity:.9}
+
+#whatsNewDialog{max-height:calc(100dvh - 48px);overflow:auto}
+#whatsNewVersion{margin:0 0 16px}
+.release-notes{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:16px}
+.release-notes li{display:flex;align-items:flex-start;gap:12px}
+.release-notes li>svg{color:var(--accent);margin-top:2px;width:21px;height:21px}
+.release-notes strong{display:block;font-size:15px;font-weight:650}
+.release-notes small{display:block;font-size:13px;line-height:1.45;color:var(--muted);margin-top:4px}
+
+@media(max-width:850px) and (prefers-reduced-motion:no-preference){
+ main{overflow:hidden}
+ .pane.page-forward{animation:page-enter-forward 230ms cubic-bezier(.2,.75,.2,1) both}
+ .pane.page-back{animation:page-enter-back 230ms cubic-bezier(.2,.75,.2,1) both}
+ @keyframes page-enter-forward{from{transform:translateX(18%);opacity:.72}to{transform:translateX(0);opacity:1}}
+ @keyframes page-enter-back{from{transform:translateX(-18%);opacity:.72}to{transform:translateX(0);opacity:1}}
+}

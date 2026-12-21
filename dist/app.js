@@ -63,7 +63,17 @@ function folderName(id){return id==='all'?'All Notes':id==='trash'?'Recently Del
 function allNotes(){return listVersions(state,'note').filter(n=>!n.value.deleted);}
 function findHead(){if(!selected)return null;return listVersions(state,'note').find(n=>n.id===selected.id&&n.rev===selected.rev);}
 function noteInFolder(n,id){const f=n.value.folder;if(id==='trash')return n.value.trashed&&(folderTrash?f===folderTrash&&folderAccess(f):!folderLocked(f));if(n.value.trashed)return false;if(folderLocked(f))return id===f&&folderGrant===f;return id==='all'||f===id;}
-function view(v){$('main').dataset.view=v;if(v!=='editor')setActiveCell(null);updateToolbarVisibility();publishNativeList();}
+let nativePageTransition='';
+function view(v){
+ const main=$('main'),previous=main.dataset.view;main.dataset.view=v;
+ if(v!==previous){
+  const order={folders:0,list:1,editor:2},direction=order[v]>order[previous]?'forward':'back';
+  const pane=$(v);pane.classList.remove('page-forward','page-back');
+  if(smallScreen.matches&&!reducedMotion.matches){pane.classList.add('page-'+direction);if(v==='list')nativePageTransition=direction;}
+ }
+ if(v!=='editor')setActiveCell(null);updateToolbarVisibility();publishNativeList();
+}
+for(const pane of document.querySelectorAll('main .pane'))pane.addEventListener('animationend',e=>{if(e.target===pane&&e.animationName.startsWith('page-enter-'))pane.classList.remove('page-forward','page-back');});
 function renderFolders(){const nav=$('folderRows');nav.replaceChildren();let total=0,trash=0;const counts=new Map();for(const n of allNotes()){if(folderLocked(n.value.folder))continue;if(n.value.trashed)trash++;else{total++;counts.set(n.value.folder,(counts.get(n.value.folder)||0)+1);}}const mkGroup=(name,rows)=>{const g=el('div','folder-group');g.append(el('div','group-label',name));for(const row of rows){const b=el('button','folder-row'+(folder===row.id?' active':''));b.innerHTML=icon(row.icon);b.append(el('span','folder-name',row.name),el('span','count',folderLocked(row.id)?'':String(row.id==='all'?total:row.id==='trash'?trash:counts.get(row.id)||0)));b.onclick=()=>chooseFolder(row.id);g.append(b);}nav.append(g);};mkGroup('My Library',[{id:'all',name:'All Notes',icon:'notes'},...allFolders().map(f=>({id:f.id,name:f.value.name,icon:folderLocked(f.id)?'lock':'folder'}))]);mkGroup('Other',[{id:'trash',name:'Recently Deleted',icon:'trash'}]);}
 function holdMenu(button,n){
  let timer=null,start=null,held=false;
@@ -140,6 +150,7 @@ $('selectNotes').onclick=beginSelection;$('selectAllNotes').onclick=toggleSelect
 const nativeListPreview=nativeAvailable()&&!!nativeConfig().nativeListPreview;
 const smallScreen=matchMedia('(max-width:850px)');
 function publishNativeList(){
+ const transition=nativePageTransition;nativePageTransition='';
  if(!nativeListPreview)return;
  try{
   if(!state||!smallScreen.matches||$('main').dataset.view!=='list'||document.querySelector('dialog[open]')||!$('toast').hidden||
@@ -151,7 +162,7 @@ function publishNativeList(){
   const rows=lastRenderedList.map(n=>({id:n.id,rev:n.rev,title:noteTitle(n.value)+(n.conflict?' · version '+n.version:''),
     summary:new Date(n.updated).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'  '+notePresentation(n.value).summary,
     pinned:!!n.value.pinned,locked:!!n.value.lock,chosen:selectionKeys.has(selectionKey(n))}));
-  const payload=JSON.stringify({folder,heading:folderName(folder),search:$('search').value,rows,palette,selecting:selectionMode,selectionCount:selectionKeys.size,hasTrash:trashContents().length>0});
+  const payload=JSON.stringify({folder,heading:folderName(folder),search:$('search').value,rows,palette,selecting:selectionMode,selectionCount:selectionKeys.size,hasTrash:trashContents().length>0,transition});
   if(payload.length>1_900_000){window.MementoNative.hideNativeList();return;}
   window.MementoNative.nativeList(payload);
  }catch{window.MementoNative.hideNativeList();}
@@ -922,6 +933,20 @@ function applyTheme(){
  if(nativeAvailable()&&window.MementoNative.setAppearance)window.MementoNative.setAppearance(bg,dark);publishNativeList();
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>state&&applyTheme());
+// Local bundled release notes: shown once per installed version, no network or background task.
+let startupReady=false;
+function installedVersion(){return nativeConfig().version||'0.11';}
+function showWhatsNew(){
+ if(!state||$('whatsNewDialog').open)return;
+ $('whatsNewVersion').textContent='Version '+installedVersion();$('whatsNewDialog').showModal();
+ if(state.prefs.whatsNewVersion!==installedVersion()){state.prefs.whatsNewVersion=installedVersion();persist().catch(()=>{});}
+}
+function maybeShowWhatsNew(){
+ if(!startupReady||!nativeAvailable()||!state||!foreground()||document.querySelector('dialog[open]'))return;
+ if(state.prefs.whatsNewVersion!==installedVersion())showWhatsNew();
+}
+$('whatsNewButton').onclick=showWhatsNew;
+for(const d of document.querySelectorAll('dialog:not(#whatsNewDialog)'))d.addEventListener('close',()=>queueMicrotask(maybeShowWhatsNew));
 window.mementoUpdateStatus=(message,busy)=>{$('updateStatus').textContent=message;$('checkUpdate').disabled=!!busy;};
 $('checkUpdate').onclick=()=>{if(!nativeAvailable()||typeof window.MementoNative.checkForUpdates!=='function')return;window.mementoUpdateStatus('Checking GitHub…',true);try{window.MementoNative.checkForUpdates();}catch{window.mementoUpdateStatus('Could not check for updates.',false);}};
 // Keep the existing settings inputs as the canonical state; visible chips simply
@@ -1005,7 +1030,7 @@ async function sync(){
  }catch(e){busy=false;syncUI('Sync failed: '+e.message);if(foreground())toast('Sync failed. Your local notes are safe.');}
  finally{if(busy){busy=false;syncUI();}schedulePoll();}
 }
-window.mementoForeground=active=>{nativeForeground=!!active;if(!active){cancelSyncTimers();if(state&&!pickingAttachment&&!nativeUnlockRequest)relockFolder();}else if(state){scheduleSync();}};
+window.mementoForeground=active=>{nativeForeground=!!active;if(!active){cancelSyncTimers();if(state&&!pickingAttachment&&!nativeUnlockRequest)relockFolder();}else if(state){scheduleSync();maybeShowWhatsNew();}};
 window.addEventListener('online',scheduleSync);
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='hidden'){
@@ -1013,7 +1038,7 @@ document.addEventListener('visibilitychange',()=>{
   closePhoto();
   cancelSyncTimers();
   if(unlocked&&!pickingAttachment&&!navigating){$('editing').hidden=true;leaveEditor('list').then(()=>{if(selected&&unlocked&&document.visibilityState==='visible')$('editing').hidden=false;});}else commitDraft();
- }else{if(selected&&unlocked)$('editing').hidden=false;pickingAttachment=false;scheduleSync();}
+ }else{if(selected&&unlocked)$('editing').hidden=false;pickingAttachment=false;scheduleSync();maybeShowWhatsNew();}
 });
 async function authorizeFolderExport(){return !Array.isArray(state.prefs.lockedFolders)||!state.prefs.lockedFolders.length||await authenticateFolder('export');}
 async function downloadBlob(blob,name){if(nativeAvailable()){try{const id=window.MementoNative.beginExport(name,blob.type||'application/octet-stream');if(!id)throw Error('Cannot create temporary file');for(let o=0;o<blob.size;o+=196608){const arr=new Uint8Array(await blob.slice(o,o+196608).arrayBuffer());let binary='';for(let i=0;i<arr.length;i+=8192)binary+=String.fromCharCode(...arr.subarray(i,i+8192));if(!window.MementoNative.appendExport(id,btoa(binary)))throw Error('Cannot write backup');}window.MementoNative.finishExport(id);toast('Choose where to save your file');}catch(e){toast('Export failed: '+e.message);}return;}const url=URL.createObjectURL(blob);downloadData(url,name);setTimeout(()=>URL.revokeObjectURL(url),10000);}
@@ -1023,6 +1048,6 @@ $('import').onclick=()=>$('importFile').click();
 $('importFile').onchange=async()=>{const f=$('importFile').files[0];$('importFile').value='';if(!f)return;try{const isZip=f.name.toLowerCase().endsWith('.zip');if(!isZip&&f.size>60_000_000)throw Error('Backup exceeds 60 MB');let raw,markdownImport=false;if(isZip){const entries=await readZip(f);if(entries.has('memento-backup.json'))raw=JSON.parse(new TextDecoder().decode(entries.get('memento-backup.json')));else{const {importMarkdownVault}=await import('./markdown-import.js');raw=importMarkdownVault(entries);markdownImport=true;}}else raw=JSON.parse(await f.text());let records;if(raw.schema===1||raw.schema===2){records=safeRecords(raw);}else if(Array.isArray(raw.notes)&&Array.isArray(raw.folders)){const temp=emptyState(),folders=new Map();for(const name of raw.folders){if(typeof name!=='string')continue;const id=uid();folders.set(name,id);edit(temp,'folder',id,{name:name.slice(0,80),deleted:false});}for(const n of raw.notes){if(typeof n.title!=='string'||typeof n.body!=='string')throw Error('Invalid legacy backup');edit(temp,'note',uid(),{title:n.title,body:sanitize(n.body),folder:folders.get(n.folder)||'',pinned:!!n.pinned,trashed:!!n.deleted,deleted:false,attachments:[]});}records=temp.records;}else throw Error('Unsupported backup');if(!confirm(markdownImport?'Import '+raw.noteCount+' Markdown notes? Existing notes will be preserved.':'Merge these notes into your notebook? Existing notes will be preserved.'))return;if(!await flushDraft())return;state.records=mergeRecords(state.records,records);await persist();settings.close();chooseFolder('all');toast(markdownImport?'Imported '+raw.noteCount+' Markdown notes'+(raw.skipped?' · '+raw.skipped+' empty/oversized files skipped':''):'Backup imported');scheduleSync();}catch(e){toast('Import failed: '+e.message);}};
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});
 $('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else{toast('Use your browser menu to install Notepad.');}};
-async function init(){try{db=await openDb();state=await readDb();if(!state){state=emptyState();await putState(state);}state.prefs={...emptyState().prefs,...state.prefs};if(nativeConfig().lightPalette&&!state.prefs.accountChosen)state.prefs.color='dynamic';applyTheme();renderFolders();renderList();clearEditor();view('list');restoreAuth(state.prefs.provider,state.prefs[state.prefs.provider]);syncUI();if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});if(!nativeAvailable()&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{console.warn('Offline installation unavailable');});try{if(await handleRedirect()){showSettings();syncUI();await sync();}else scheduleSync();if(!state.prefs.accountChosen&&Object.keys(state.records).length===0){$('account').showModal();}}catch(e){showSettings();syncUI(e.message);toast(e.message);}}catch(e){toast('Local storage unavailable. Please allow browser storage and reload.');document.querySelectorAll('main button').forEach(b=>b.disabled=true);}}
+async function init(){try{db=await openDb();state=await readDb();if(!state){state=emptyState();state.prefs.whatsNewVersion=installedVersion();await putState(state);}state.prefs={...emptyState().prefs,...state.prefs};if(nativeConfig().lightPalette&&!state.prefs.accountChosen)state.prefs.color='dynamic';applyTheme();renderFolders();renderList();clearEditor();view('list');restoreAuth(state.prefs.provider,state.prefs[state.prefs.provider]);syncUI();if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});if(!nativeAvailable()&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{console.warn('Offline installation unavailable');});try{if(await handleRedirect()){showSettings();syncUI();await sync();}else scheduleSync();if(!state.prefs.accountChosen&&Object.keys(state.records).length===0){$('account').showModal();}}catch(e){showSettings();syncUI(e.message);toast(e.message);}startupReady=true;maybeShowWhatsNew();}catch(e){toast('Local storage unavailable. Please allow browser storage and reload.');document.querySelectorAll('main button').forEach(b=>b.disabled=true);}}
 window.mementoBack=()=>{for(const d of [...document.querySelectorAll('dialog[open]')].reverse()){if(d===menu)closeMenu();else if(d===photoViewer)closePhoto();else d.close();return true;}const v=$('main').dataset.view;if(v==='editor'&&mobileKeyboard&&keyboardShown){document.activeElement?.blur();return true;}if(v==='editor'){leaveEditor('list');return true;}if(v==='list'){if(selectionMode){clearSelection();renderList();}else leaveEditor('folders');return true;}return false;};
 init();

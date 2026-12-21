@@ -1,5 +1,7 @@
 package com.memento.notes
 
+import android.animation.ValueAnimator
+import android.view.animation.DecelerateInterpolator
 import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.animation.core.tween
@@ -62,14 +64,23 @@ class MainActivity : NotesHostActivity() {
             root.addView(view, FrameLayout.LayoutParams(-1, -1))
             listView = view
         }
+        val wasVisible = target.visibility == View.VISIBLE && target.isLaidOut
         target.visibility = View.VISIBLE
+        if(next.transition in listOf("forward","back") && ValueAnimator.areAnimatorsEnabled()){
+            target.animate().cancel()
+            target.translationX = root.width * if(next.transition=="forward") .18f else -.18f
+            target.alpha = .72f
+            target.animate().translationX(0f).alpha(1f).setDuration(230L).setInterpolator(DecelerateInterpolator(1.6f)).start()
+        }else if(!wasVisible){
+            target.animate().cancel();target.translationX=0f;target.alpha=1f
+        }
         // Keep the existing WebView alive to protect editor state and OAuth callbacks.
         // Hide its accessibility tree while the equivalent native list is visible.
         web.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }
 
     override fun onNativeListHidden() {
-        listView?.visibility = View.GONE
+        listView?.let { it.animate().cancel();it.translationX=0f;it.alpha=1f;it.visibility=View.GONE }
         web?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
 
@@ -90,7 +101,7 @@ private data class NoteRow(val id: String, val rev: String, val title: String, v
 private data class NativeListModel(val folder: String,val heading: String,val search: String,
                                    val rows: List<NoteRow>, val bg: Color,val ink: Color,val muted: Color,
                                    val line: Color,val accent: Color,val tint: Color,val onTint: Color,val danger: Color,
-                                   val selecting: Boolean,val selectionCount: Int,val hasTrash: Boolean) {
+                                   val selecting: Boolean,val selectionCount: Int,val hasTrash: Boolean,val transition: String) {
     companion object {
         fun parse(o: JSONObject): NativeListModel {
             val palette = o.getJSONObject("palette")
@@ -104,7 +115,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                 (0 until rows.length()).map { i -> rows.getJSONObject(i).let {
                     NoteRow(it.getString("id"),it.getString("rev"),it.getString("title"),it.getString("summary"),
                         it.getBoolean("pinned"),it.getBoolean("locked"),it.optBoolean("chosen"))
-                } },color("bg"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"),color("danger"),o.optBoolean("selecting"),o.optInt("selectionCount"),o.optBoolean("hasTrash"))
+                } },color("bg"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"),color("danger"),o.optBoolean("selecting"),o.optInt("selectionCount"),o.optBoolean("hasTrash"),o.optString("transition"))
         }
     }
 }
