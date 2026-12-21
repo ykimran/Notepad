@@ -61,12 +61,13 @@ export function htmlToMarkdown(html){
 }
 function decodeData(s){const data=atob(s.slice(s.indexOf(',')+1));return Uint8Array.from(data,c=>c.charCodeAt(0));}
 export function createMarkdownArchive(state,snapshot,listVersions,noteTitle){
- const entries=[{name:'memento-backup.json',data:JSON.stringify(snapshot(state))},{name:'README.txt',data:'Notepad backup\nIndividual Markdown notes and attachments are portable. Import the ZIP in Notepad to restore original formatting, folders and revision history.\n'}];
+ const entries=[{name:'memento-backup.json',data:JSON.stringify(snapshot(state))},{name:'README.txt',data:'Notepad backup\nIndividual Markdown notes and attachments are portable. Import the ZIP in Notepad to restore original formatting, folders and revision history. Locked notes have placeholder Markdown files; encrypted contents and attachments remain in the JSON restore file.\n'}];
  const folders=new Map(),used=new Set();
  for(const f of listVersions(state,'folder'))if(!f.value.deleted&&!folders.has(f.id))folders.set(f.id,safeName(f.value.name)+'--'+f.id.slice(0,8));
  for(const n of listVersions(state,'note')){
   const v=n.value;if(v.deleted)continue;const dir=v.trashed?'Recently Deleted':folders.get(v.folder)||'All Notes';
   const stem=safeName(noteTitle(v))+'--'+n.id.slice(0,8)+(n.conflict?'--'+n.rev.slice(0,8):'');let path=dir+'/'+stem+'.md',i=1;while(used.has(path))path=dir+'/'+stem+'-'+(++i)+'.md';used.add(path);
+  if(v.lock){entries.push({name:path,data:'# '+escapeMd(noteTitle(v).replace(/\n/g,' '))+'\n\nLocked note. Import this backup into Notepad and unlock it with its password.\n'});continue;}
   let md='# '+escapeMd(noteTitle(v).replace(/\n/g,' '))+'\n\n'+htmlToMarkdown(v.body);
   for(const a of v.attachments||[]){const name=safeName(a.name,'attachment'),relative='attachments/'+n.id.slice(0,8)+'-'+a.id.slice(0,8)+'-'+name,absolute=dir+'/'+relative;if(!used.has(absolute)){entries.push({name:absolute,data:decodeData(a.data)});used.add(absolute);}md+='\n\n'+(a.type.startsWith('image/')?'!':'')+'['+escapeMd(name)+']('+relative.split('/').map(encodeURIComponent).join('/')+')';}
   entries.push({name:path,data:md.trim()+'\n'});

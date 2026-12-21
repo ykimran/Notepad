@@ -22,3 +22,16 @@ body.dark.amoled{--bg:#000;--panel:#000;--paper:#000;--line:#303030;--hover:#151
 #tableTools span{color:var(--muted);margin-right:auto}
 #tableTools button{color:var(--accent);border-radius:8px;font-weight:650;padding:8px;min-height:40px;white-space:nowrap}
 #tableMore{min-width:42px;display:grid;place-items:center}
+
+/* Note actions and compact date within the editor top bar. */
+.note-row{padding:0 6px 0 0;gap:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+.note-row:hover{background:var(--hover)}.note-row.active:hover{background:var(--tint)}
+.note-open{display:flex;align-items:center;gap:9px;text-align:left;min-width:0;flex:1;align-self:stretch;padding:13px 10px;border-radius:12px;user-select:none;touch-action:pan-y;-webkit-touch-callout:none}
+.note-open:hover:not(:disabled){background:transparent}.note-open>svg{color:var(--accent);width:17px}.note-action{width:36px;min-width:36px;height:40px;display:grid;place-items:center;border-radius:9px;color:var(--muted);padding:0}
+.note-action svg{width:19px}.note-row.active .note-action{color:var(--on-tint)}
+#editor>.topbar{gap:4px;margin-bottom:20px}
+.toolbar-date{display:flex;flex:1;min-width:0;flex-direction:column;justify-content:center;text-align:center;color:var(--muted);font-size:11px;line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap}
+#editor .topbar #back{white-space:nowrap;flex-shrink:0}
+.password-error{color:var(--danger);font-size:13px;min-height:1em}
+#passwordDialog input{width:64%;max-width:64%}
+@media(max-width:850px){#editor>.topbar{margin-bottom:22px}#editor .topbar #back{padding-left:0;padding-right:4px}#editor .topbar #done{padding-right:0;padding-left:6px}#editorMenu{min-width:36px;padding:6px}.note-open{padding:14px 12px}}

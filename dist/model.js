@@ -1,3 +1,4 @@
+import {validateLock} from './lock.js';
 export const uid=()=>crypto.randomUUID();
 export const emptyState=()=>({schema:1,device:uid(),seq:0,records:{},prefs:{color:'amber',mode:'system',provider:'none',google:'',dropbox:'',autoSync:true},lastSync:{}});
 export const dominates=(a,b)=>Object.keys(b).every(k=>(a[k]||0)>=b[k]);
@@ -18,9 +19,9 @@ export function edit(state,kind,id,value,parentRev=null){
  const head={rev:uid(),clock,updated:Date.now(),value};
  state.records[id]={kind,heads:mergeHeads(existing?.heads,[head])};return head;
 }
-export function snapshot(state){return {schema:1,records:state.records}}
+export function snapshot(state){return {schema:Object.values(state.records).some(r=>r.kind==='note'&&r.heads.some(h=>h.value.lock))?2:1,records:state.records}}
 export function validateSnapshot(raw){
- if(!raw||raw.schema!==1||!raw.records||Array.isArray(raw.records)||typeof raw.records!=='object')throw Error('Invalid notes backup');
+ if(!raw||![1,2].includes(raw.schema)||!raw.records||Array.isArray(raw.records)||typeof raw.records!=='object')throw Error('Invalid notes backup');
  const records={};const idPattern=/^[a-zA-Z0-9_-]{1,100}$/;
  for(const [id,r] of Object.entries(raw.records)){
   if(!idPattern.test(id)||['__proto__','constructor','prototype'].includes(id)||!['note','folder'].includes(r?.kind)||!Array.isArray(r.heads)||!r.heads.length)throw Error('Invalid record');
@@ -32,12 +33,14 @@ export function validateSnapshot(raw){
     if(typeof v.name!=='string'||v.name.length>80)throw Error('Invalid folder');return {rev:h.rev,updated:h.updated,clock,value:{name:v.name,deleted:!!v.deleted}};
    }
    if(typeof v.title!=='string'||typeof v.body!=='string'||typeof v.folder!=='string'||(v.attachments!==undefined&&!Array.isArray(v.attachments)))throw Error('Invalid note');
-   const attachments=(v.attachments||[]).filter(a=>a&&typeof a.name==='string'&&typeof a.type==='string'&&typeof a.data==='string'&&/^data:(image\/(png|jpeg|gif|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/.test(a.data)&&a.data.length<12_000_000).map(a=>({id:idPattern.test(a.id||'')?a.id:uid(),name:a.name.slice(0,240),type:a.type,data:a.data}));
-   return {rev:h.rev,updated:h.updated,clock,value:{title:v.title,body:v.body,folder:v.folder,pinned:!!v.pinned,deleted:!!v.deleted,trashed:!!v.trashed,attachments}};
+   const lock=v.lock===undefined?null:validateLock(v.lock);
+   if(lock&&raw.schema!==2)throw Error('Locked notes require a version 2 backup.');
+   const attachments=(lock?[]:(v.attachments||[])).filter(a=>a&&typeof a.name==='string'&&typeof a.type==='string'&&typeof a.data==='string'&&/^data:(image\/(png|jpeg|gif|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/.test(a.data)&&a.data.length<12_000_000).map(a=>({id:idPattern.test(a.id||'')?a.id:uid(),name:a.name.slice(0,240),type:a.type,data:a.data}));
+   return {rev:h.rev,updated:h.updated,clock,value:{title:v.title,body:lock?'':v.body,folder:v.folder,pinned:!!v.pinned,deleted:!!v.deleted,trashed:!!v.trashed,attachments,...(lock?{lock}:{})}};
   });
   records[id]={kind:r.kind,heads:mergeHeads([],heads)};
  }
- return {schema:1,records};
+ return {schema:raw.schema,records};
 }
 export function listVersions(state,kind){
  return Object.entries(state.records).filter(([,r])=>r.kind===kind).flatMap(([id,r])=>r.heads.map((h,i)=>({id,...h,conflict:r.heads.length>1,version:i+1})));

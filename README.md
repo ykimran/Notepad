@@ -5,6 +5,7 @@ A minimal, offline-first personal notes app for Android and the web.
 ## Features
 
 - Rich text, folders, pinned notes and search
+- Password-protected notes with encrypted content
 - Checklists, editable tables and attachments
 - System, light, dark and AMOLED themes
 - Optional Google Drive or Dropbox sync

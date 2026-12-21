@@ -43,8 +43,8 @@ public class MainActivity extends Activity {
     private static final int GOOGLE_REQUEST=301, PICK_FILE=302, SAVE_FILE=303;
     private static final String DROPBOX_KEY = BuildConfig.DROPBOX_APP_KEY;
     private static final String[] DROPBOX_SCOPES={"files.content.read","files.content.write","files.metadata.read"};
-    private static final DbxRequestConfig DBX_CONFIG=DbxRequestConfig.newBuilder("Notepad/0.3").build();
-    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","model.js","cloud.js","backup.js","manifest.webmanifest","icon-192.png","icon-512.png","sw.js"));
+    private static final DbxRequestConfig DBX_CONFIG=DbxRequestConfig.newBuilder("Notepad/0.4").build();
+    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","model.js","lock.js","cloud.js","backup.js","manifest.webmanifest","icon-192.png","icon-512.png","sw.js"));
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private final Map<String,Export> exports=new HashMap<>();
     private static final long MAX_EXPORT=250_000_000;
