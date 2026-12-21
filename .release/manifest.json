@@ -1,0 +1,24 @@
+{
+  "version": "v0.8",
+  "target": "c2f874b2c50ac363c3e1972ab9ca7bf0dd7b7580",
+  "sha256": "4acf063fb37aa1168eeb438d436d30ea090dcdc8247a1e2d1d1e1ed719cce129",
+  "parts": [
+    "c3120a463460a30ba13e6373041cb6553966e299",
+    "4c58cb78355a2513ac2c6ccce6803a5ee05f1133",
+    "89d344b2fac588f2a1cf8383055d8aae72518a44",
+    "6183d86b6b0e1ff44b4febd77fe5dde2916ac5f3",
+    "ebda0368aab9ec3b072da3c9e48311c4ecd09143",
+    "877d89deb5415ca2bcc37041365b08bf9a5d46ce",
+    "0a64237f25ced20eaf59d7ba26c2cc0072258735",
+    "347222d2ba9afdd2a51934d5cb2035bf6e14852c",
+    "38bda2b75d804177e31503553f4655403ad0045c",
+    "6260eaebe1937c7d56b2afac4df5090e4c68c399",
+    "2feaa97635504eb1bf03cfd21f5914093975ab91",
+    "ee5a26dd155aab8dacfe01cc5c1f6cf50588bf77",
+    "c92e47d6618fbf0597d33d4eccbfefa3835ef307",
+    "55ca3ef306749145f16f91e0ed23f045ff575df5",
+    "ef768136692437273f5e205bafe9937fe2a98fda",
+    "837b6dd22c8b2cd5260e60731c843354cfb2c36c"
+  ],
+  "notes": "## What's new\n- Native Kotlin and Jetpack Compose interface improvements.\n- Animated contextual note actions, embedded images, undo/redo and checklist continuation.\n- Biometric-first note locking with PIN fallback.\n- Manual GitHub updates in Settings, preserving existing app data with in-place installation.\n\nInstall over the existing Notepad app. No GitHub account is required for downloading updates.\n"
+}
