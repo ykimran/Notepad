@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.BasicText
@@ -22,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -37,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
@@ -138,6 +141,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
         "restore"->R.drawable.lucide_restore
         "trash"->R.drawable.lucide_trash
         "close"->R.drawable.lucide_close
+        "plus"->R.drawable.lucide_plus
         else->R.drawable.lucide_edit
     }
     Image(painterResource(resource),contentDescription=null,modifier=modifier,colorFilter=ColorFilter.tint(color))
@@ -156,15 +160,23 @@ private data class NativeListModel(val folder: String,val heading: String,val se
     val counts=remember(model.rows){model.rows.groupingBy{it.id}.eachCount()}
     val groups=if(trash) listOf("Recently Deleted" to model.rows) else
         listOf("Pinned" to model.rows.filter { it.pinned }, "Notes" to model.rows.filterNot { it.pinned })
-    Column(Modifier.fillMaxSize().background(model.bg).padding(start=16.dp,end=16.dp,top=9.dp)) {
-        Row(Modifier.height(42.dp).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+    Box(Modifier.fillMaxSize().background(model.bg)) {
+    Column(Modifier.fillMaxSize().padding(start=16.dp,end=16.dp,top=9.dp)) {
+        BoxWithConstraints(Modifier.height(42.dp).fillMaxWidth()){
+        val centeredWidth=(maxWidth-(if(model.selecting||trash)252.dp else 168.dp)).coerceAtLeast(24.dp)
+        BasicText(if(model.selecting) model.selectionCount.toString()+" selected" else model.rows.size.toString()+if(model.rows.size==1)" note" else " notes",
+            Modifier.align(Alignment.Center).widthIn(max=centeredWidth),
+            style=TextStyle(color=if(model.selecting)model.ink else model.muted,fontSize=if(model.selecting)15.sp else 13.sp,
+                fontWeight=if(model.selecting)FontWeight.SemiBold else FontWeight.Medium,textAlign=TextAlign.Center),
+            maxLines=1,overflow=TextOverflow.Ellipsis)
+        Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
             Box(Modifier.size(width=48.dp,height=42.dp).clip(RoundedCornerShape(12.dp))
                 .semantics { contentDescription=if(model.selecting)"Cancel selection" else "Back to folders" }
                 .clickable(role=Role.Button){action("folders","","",null)},contentAlignment=Alignment.Center) {
                 NotebookIcon(if(model.selecting)"close" else "chevron",model.accent,Modifier.size(28.dp))
             }
             if(model.selecting){
-                Label(model.selectionCount.toString()+" selected",model.ink,15,Modifier.weight(1f),FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
                 ListAction("check",if(model.rows.isNotEmpty()&&model.rows.all{it.chosen})"Deselect all notes" else "Select all notes",model.accent,model.rows.isNotEmpty()){action("selectAll","","",null)}
                 ListAction(if(trash)"restore" else "move",if(trash)"Restore selected notes" else "Move selected notes",model.accent,model.selectionCount>0){action(if(trash)"bulkRestore" else "bulkMove","","",null)}
                 ListAction("trash","Delete selected notes",model.danger,model.selectionCount>0){action("bulkDelete","","",null)}
@@ -174,6 +186,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                 if(trash)ListAction("trash","Empty trash",model.danger,model.hasTrash){action("emptyTrash","","",null)}
                 ListAction("more","Folder options",model.accent){action("menu","","",null)}
             }
+        }
         }
         BasicText(model.heading,Modifier.padding(start=5.dp,top=15.dp,bottom=20.dp),
             style=TextStyle(color=model.ink,fontSize=35.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1.2).sp))
@@ -191,7 +204,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                 Label(if(search.isNotBlank())"No matching notes" else if(trash)"No deleted notes" else "No notes yet",model.muted,16)
             }
         }else{
-            LazyColumn(Modifier.weight(1f),state=scroll) {
+            LazyColumn(Modifier.weight(1f),state=scroll,contentPadding=PaddingValues(bottom=if(model.selecting||trash)12.dp else 88.dp)) {
                 groups.filter{it.second.isNotEmpty()}.forEachIndexed { i,(title,rows) ->
                     item(key="group-$title"){
                         Label(title,model.muted,13,Modifier.padding(top=if(i==0)4.dp else 16.dp,start=8.dp,bottom=8.dp),FontWeight.SemiBold)
@@ -220,12 +233,11 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().heightIn(min=70.dp).padding(start=3.dp,end=3.dp,top=5.dp,bottom=12.dp),verticalAlignment=Alignment.CenterVertically){
-            Label(model.rows.size.toString()+if(model.rows.size==1)" note" else " notes",model.muted,13,Modifier.weight(1f))
-            if(!model.selecting&&!trash)Box(Modifier.size(52.dp).clip(RoundedCornerShape(17.dp)).background(model.tint)
-                .semantics { contentDescription="Create note" }.clickable(enabled=!trash,role=Role.Button){action("create","","",null)},contentAlignment=Alignment.Center){
-                NotebookIcon("edit",model.onTint,Modifier.size(24.dp))
-            }
-        }
+    }
+    if(!model.selecting&&!trash)Box(Modifier.align(Alignment.BottomEnd).padding(end=18.dp,bottom=16.dp).size(56.dp)
+        .shadow(6.dp,CircleShape).clip(CircleShape).background(model.tint)
+        .semantics { contentDescription="Create note" }.clickable(role=Role.Button){action("create","","",null)},contentAlignment=Alignment.Center){
+        NotebookIcon("plus",model.onTint,Modifier.size(27.dp))
+    }
     }
 }

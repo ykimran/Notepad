@@ -134,6 +134,7 @@ function bulkRestore(){if(folder==='trash')applyBulk(selectedNotes(),{trashed:fa
 function bulkMove(){if(folder==='trash')return;const notes=selectedNotes();if(!notes.length)return;showMenu('Move selected notes',[['All Notes',()=>applyBulk(notes,{folder:''},'Notes moved'),false,'notes'],...allFolders().map(f=>[f.value.name+(folderLocked(f.id)?' (locked)':''),()=>applyBulk(notes,{folder:f.id},'Notes moved'),false,folderLocked(f.id)?'lock':'folder'])]);}
 function updateListControls(){
  const has=selectionKeys.size>0,trash=folder==='trash',count=selectionKeys.size;
+ $('list').classList.toggle('trash-view',trash);$('list').classList.toggle('selecting-view',selectionMode);$('noteCount').hidden=selectionMode;
  $('selectionCount').hidden=!selectionMode;$('selectionCount').textContent=count+' selected';
  $('foldersBack').setAttribute('aria-label',selectionMode?'Cancel selection':'Back to folders');$('foldersBack').innerHTML=icon(selectionMode?'close':'chevron');
  $('selectNotes').hidden=selectionMode;$('selectNotes').disabled=!lastRenderedList.length;
@@ -935,7 +936,7 @@ function applyTheme(){
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>state&&applyTheme());
 // Local bundled release notes: shown once per installed version, no network or background task.
 let startupReady=false;
-function installedVersion(){return nativeConfig().version||'0.11';}
+function installedVersion(){return nativeConfig().version||'0.12';}
 function showWhatsNew(){
  if(!state||$('whatsNewDialog').open)return;
  $('whatsNewVersion').textContent='Version '+installedVersion();$('whatsNewDialog').showModal();
@@ -967,7 +968,7 @@ function renderSettingsChoices(){
  }
 }
 $('developerWebsite').onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink('https://ykimran.github.io');}};
-function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.11');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();}}
+function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.12');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();}}
 window.mementoAppLockStatus=(enabled,message)=>{$('appLockToggle').checked=!!enabled;$('appLockToggle').disabled=false;$('appLockTiming').hidden=!enabled;$('appLockDelay').disabled=false;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';$('appLockStatus').textContent=message||'Require device authentication when opening Notepad.';renderSettingsChoices();};
 $('appLockToggle').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLock)return;$('appLockToggle').disabled=true;window.MementoNative.setAppLock($('appLockToggle').checked);};
 $('appLockDelay').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLockDelay)return;$('appLockDelay').disabled=true;window.MementoNative.setAppLockDelay($('appLockDelay').value);};
