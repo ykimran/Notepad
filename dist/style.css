@@ -35,3 +35,8 @@ body.dark.amoled{--bg:#000;--panel:#000;--paper:#000;--line:#303030;--hover:#151
 .password-error{color:var(--danger);font-size:13px;min-height:1em}
 #passwordDialog input{width:64%;max-width:64%}
 @media(max-width:850px){#editor>.topbar{margin-bottom:22px}#editor .topbar #back{padding-left:0;padding-right:4px}#editor .topbar #done{padding-right:0;padding-left:6px}#editorMenu{min-width:36px;padding:6px}.note-open{padding:14px 12px}}
+
+/* Keep original colors/layout; interpolate only interaction feedback. */
+@media(prefers-reduced-motion:no-preference){
+ .note-row,.folder-row,.compose,.action,.icon-btn,.note-action{transition:background-color 120ms ease,color 120ms ease}
+}

@@ -1,6 +1,6 @@
 package com.memento.notes;
 
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -37,7 +37,7 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-public class MainActivity extends Activity {
+public class NotesHostActivity extends ComponentActivity {
     private static final String ORIGIN = "https://appassets.androidplatform.net/";
     private static final String DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
     private static final int GOOGLE_REQUEST=301, PICK_FILE=302, SAVE_FILE=303;
@@ -48,8 +48,8 @@ public class MainActivity extends Activity {
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private final Map<String,Export> exports=new HashMap<>();
     private static final long MAX_EXPORT=250_000_000;
-    private WebView web;
-    private FrameLayout root;
+    protected WebView web;
+    protected FrameLayout root;
     private ValueCallback<Uri[]> fileCallback;
     private Export pendingExport;
     private SharedPreferences prefs;
@@ -157,12 +157,20 @@ public class MainActivity extends Activity {
         if(interactive){try{awaitingDropbox=true;dropboxPaused=false;Auth.startOAuth2PKCE(this,DROPBOX_KEY,DBX_CONFIG,Arrays.asList(DROPBOX_SCOPES));}catch(Exception e){awaitingDropbox=false;jsResult(null,0,"Could not start Dropbox authorization. Check the app key.");}return;}
         executor.execute(()->{try{DbxCredential d=readDropbox();if(d==null){jsResult(null,0,"Dropbox is not connected.");return;}if(d.aboutToExpire())d.refresh(DBX_CONFIG);dropboxResult(d);}catch(Exception e){jsResult(null,0,"Dropbox session expired. Reconnect in Settings.");}});
     }
-    @Override protected void onPause(){super.onPause();if(awaitingDropbox)dropboxPaused=true;}
-    @Override protected void onResume(){super.onResume();if(awaitingDropbox&&dropboxPaused){awaitingDropbox=false;dropboxPaused=false;DbxCredential d=Auth.getDbxCredential();if(d!=null)executor.execute(()->dropboxResult(d));else jsResult(null,0,"Dropbox authorization canceled or incomplete.");}}
+    @Override protected void onPause(){super.onPause();if(web!=null){web.evaluateJavascript("window.mementoForeground?.(false)",null);web.onPause();}if(awaitingDropbox)dropboxPaused=true;}
+    @Override protected void onResume(){super.onResume();if(web!=null){web.onResume();web.evaluateJavascript("window.mementoForeground?.(true)",null);}if(awaitingDropbox&&dropboxPaused){awaitingDropbox=false;dropboxPaused=false;DbxCredential d=Auth.getDbxCredential();if(d!=null)executor.execute(()->dropboxResult(d));else jsResult(null,0,"Dropbox authorization canceled or incomplete.");}}
     private String color(String name,String fallback){if(Build.VERSION.SDK_INT<31)return fallback;int res=getResources().getIdentifier(name,"color","android");return res==0?fallback:String.format("#%06X",0xffffff&getColor(res));}
     private JSONObject palette(boolean dark)throws Exception{JSONObject p=new JSONObject();p.put("accent",color(dark?"system_accent1_200":"system_accent1_600",dark?"#b7d5a7":"#49653e"));p.put("tint",color(dark?"system_accent1_700":"system_accent1_100",dark?"#354b2d":"#dbe9d0"));p.put("on-tint",color(dark?"system_accent1_100":"system_accent1_900",dark?"#dbe9d0":"#172e12"));return p;}
     private String certificateSha1(){try{android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),Build.VERSION.SDK_INT>=28?android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES:android.content.pm.PackageManager.GET_SIGNATURES);android.content.pm.Signature[] signatures=Build.VERSION.SDK_INT>=28?info.signingInfo.getApkContentsSigners():info.signatures;byte[] digest=java.security.MessageDigest.getInstance("SHA-1").digest(signatures[0].toByteArray());StringBuilder out=new StringBuilder();for(byte b:digest){if(out.length()>0)out.append(':');out.append(String.format("%02X",b&255));}return out.toString();}catch(Exception e){return "";}}
+    protected void onNativeList(String payload) {}
+    protected void onNativeListHidden() {}
     private class Bridge {
+        @JavascriptInterface public void nativeList(String payload){
+            if(!BuildConfig.NATIVE_LIST_PREVIEW||payload==null||payload.length()>2_000_000)return;
+            runOnUiThread(()->{if(!isDestroyed())onNativeList(payload);});
+        }
+        @JavascriptInterface public void hideNativeList(){if(BuildConfig.NATIVE_LIST_PREVIEW)runOnUiThread(()->{if(!isDestroyed())onNativeListHidden();});}
+
         @JavascriptInterface public void setAppearance(String background,boolean dark){
             if(background==null||!background.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?"))return;
             final String hex=background.length()==4?"#"+background.charAt(1)+background.charAt(1)+background.charAt(2)+background.charAt(2)+background.charAt(3)+background.charAt(3):background;
@@ -181,7 +189,11 @@ public class MainActivity extends Activity {
                 }
             });
         }
-        @JavascriptInterface public String configuration(){JSONObject result=new JSONObject();try{result.put("google",true);result.put("dropboxKey",DROPBOX_KEY);result.put("packageName",getPackageName());result.put("sha1",certificateSha1());if(Build.VERSION.SDK_INT>=31){result.put("lightPalette",palette(false));result.put("darkPalette",palette(true));}}catch(Exception ignored){}return result.toString();}
+        @JavascriptInterface public String configuration(){JSONObject result=new JSONObject();try{result.put("google",true);result.put("nativeListPreview",BuildConfig.NATIVE_LIST_PREVIEW);result.put("dropboxKey",DROPBOX_KEY);result.put("packageName",getPackageName());result.put("sha1",certificateSha1());if(Build.VERSION.SDK_INT>=31){result.put("lightPalette",palette(false));result.put("darkPalette",palette(true));}}catch(Exception ignored){}return result.toString();}
+        @JavascriptInterface public boolean hasStoredAuthorization(String provider){
+            if("google".equals(provider))return prefs.getBoolean("google-linked",false);
+            return "dropbox".equals(provider)&&!DROPBOX_KEY.isEmpty()&&prefs.contains("dropbox-encrypted");
+        }
         @JavascriptInterface public void authorize(String provider,boolean interactive){runOnUiThread(()->{if("google".equals(provider))googleAuthorize(interactive);else if("dropbox".equals(provider))dropboxAuthorize(interactive);else jsResult(null,0,"Unknown provider.");});}
         @JavascriptInterface public void disconnect(){prefs.edit().remove("google-linked").remove("dropbox-encrypted").apply();}
         @JavascriptInterface public void openExternal(String url){runOnUiThread(()->{try{Uri u=Uri.parse(url);if("https".equals(u.getScheme())&&("www.dropbox.com".equals(u.getHost())||"developers.dropbox.com".equals(u.getHost())||"console.cloud.google.com".equals(u.getHost())))openBrowser(u);}catch(Exception ignored){}});}
@@ -191,7 +203,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public synchronized boolean appendExport(String id,String encoded){
             Export e=exports.get(id);if(e==null||encoded.length()>300000)return false;try{byte[] data=Base64.decode(encoded,Base64.DEFAULT);if(e.bytes+data.length>MAX_EXPORT)throw new IOException();try(FileOutputStream f=new FileOutputStream(e.file,true)){f.write(data);}e.bytes+=data.length;return true;}catch(Exception bad){e.file.delete();exports.remove(id);return false;}
         }
-        @JavascriptInterface public synchronized void finishExport(String id){Export e=exports.remove(id);if(e==null)return;runOnUiThread(()->{if(pendingExport!=null){e.file.delete();return;}pendingExport=e;try{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(e.mime);i.putExtra(Intent.EXTRA_TITLE,e.name);startActivityForResult(i,SAVE_FILE);}catch(Exception ex){e.file.delete();pendingExport=null;Toast.makeText(MainActivity.this,"No file manager available.",Toast.LENGTH_SHORT).show();}});}
+        @JavascriptInterface public synchronized void finishExport(String id){Export e=exports.remove(id);if(e==null)return;runOnUiThread(()->{if(pendingExport!=null){e.file.delete();return;}pendingExport=e;try{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(e.mime);i.putExtra(Intent.EXTRA_TITLE,e.name);startActivityForResult(i,SAVE_FILE);}catch(Exception ex){e.file.delete();pendingExport=null;Toast.makeText(NotesHostActivity.this,"No file manager available.",Toast.LENGTH_SHORT).show();}});}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);

@@ -29,15 +29,32 @@ function sanitize(html){
  return t.innerHTML;
 }
 function safeRecords(s){const checked=validateSnapshot(s);for(const r of Object.values(checked.records))if(r.kind==='note')for(const h of r.heads)h.value.body=sanitize(h.value.body);return checked.records;}
-function noteTitle(v){return v.title.trim()||(v.lock?'Locked note':plain(v.body).slice(0,60)||'New note');}
+// Values in stored revision heads are immutable. Cache parsed previews without
+// retaining obsolete revisions or decoding attachment data for plain-text search.
+const presentationCache=new WeakMap();
+function notePresentation(v){
+ let p=presentationCache.get(v);if(p)return p;
+ const body=v.lock?'':plain(v.body),attachments=v.attachments||[];
+ const title=v.title.trim()||(v.lock?'Locked note':body.slice(0,60)||'New note');
+ p={title,summary:v.lock?'Locked':body.replace(/\s+/g,' ').slice(0,100)||attachments[0]?.name||'No additional text',
+    search:body.length<=2048?[title,body,...(v.lock?[]:attachments.map(a=>a.name))].join(' ').toLowerCase():null,
+    thumbnail:v.lock?null:attachments.find(a=>a.type.startsWith('image/'))||null};
+ presentationCache.set(v,p);return p;
+}
+function noteTitle(v){return notePresentation(v).title;}
+function noteMatches(v,query){
+ const p=notePresentation(v);
+ if(p.search!==null)return p.search.includes(query);
+ return [p.title,plain(v.body),...(v.attachments||[]).map(a=>a.name)].join(' ').toLowerCase().includes(query);
+}
 function allFolders(){const map=new Map();for(const f of listVersions(state,'folder'))if(!f.value.deleted&&!map.has(f.id))map.set(f.id,f);return [...map.values()].sort((a,b)=>a.value.name.localeCompare(b.value.name));}
 function getFolder(id){return allFolders().find(f=>f.id===id);}
 function folderName(id){return id==='all'?'All Notes':id==='trash'?'Recently Deleted':getFolder(id)?.value.name||'All Notes';}
 function allNotes(){return listVersions(state,'note').filter(n=>!n.value.deleted);}
 function findHead(){if(!selected)return null;return listVersions(state,'note').find(n=>n.id===selected.id&&n.rev===selected.rev);}
 function noteInFolder(n,id){if(id==='trash')return n.value.trashed;if(n.value.trashed)return false;return id==='all'||n.value.folder===id;}
-function view(v){$('main').dataset.view=v;if(v!=='editor')setActiveCell(null);}
-function renderFolders(){const nav=$('folderRows');nav.replaceChildren();const mkGroup=(name,rows)=>{const g=el('div','folder-group');g.append(el('div','group-label',name));for(const row of rows){const b=el('button','folder-row'+(folder===row.id?' active':''));b.innerHTML=icon(row.icon);b.append(el('span','folder-name',row.name),el('span','count',String(allNotes().filter(n=>noteInFolder(n,row.id)).length)));b.onclick=()=>chooseFolder(row.id);g.append(b);}nav.append(g);};mkGroup('My Library',[{id:'all',name:'All Notes',icon:'notes'},...allFolders().map(f=>({id:f.id,name:f.value.name,icon:'folder'}))]);mkGroup('Other',[{id:'trash',name:'Recently Deleted',icon:'trash'}]);}
+function view(v){$('main').dataset.view=v;if(v!=='editor')setActiveCell(null);publishNativeList();}
+function renderFolders(){const nav=$('folderRows');nav.replaceChildren();let total=0,trash=0;const counts=new Map();for(const n of allNotes()){if(n.value.trashed)trash++;else{total++;counts.set(n.value.folder,(counts.get(n.value.folder)||0)+1);}}const mkGroup=(name,rows)=>{const g=el('div','folder-group');g.append(el('div','group-label',name));for(const row of rows){const b=el('button','folder-row'+(folder===row.id?' active':''));b.innerHTML=icon(row.icon);b.append(el('span','folder-name',row.name),el('span','count',String(row.id==='all'?total:row.id==='trash'?trash:counts.get(row.id)||0)));b.onclick=()=>chooseFolder(row.id);g.append(b);}nav.append(g);};mkGroup('My Library',[{id:'all',name:'All Notes',icon:'notes'},...allFolders().map(f=>({id:f.id,name:f.value.name,icon:'folder'}))]);mkGroup('Other',[{id:'trash',name:'Recently Deleted',icon:'trash'}]);}
 function holdMenu(button,n){
  let timer=null,start=null,held=false;
  const cancel=()=>{clearTimeout(timer);timer=null;start=null;};
@@ -48,11 +65,49 @@ function holdMenu(button,n){
  button.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();showNoteMenu(n);}});
  button.onclick=e=>{if(held&&e.detail!==0){held=false;e.preventDefault();return;}held=false;openNote(n);};
 }
+let lastRenderedList=[],renderFrame=0;
+const nativeListPreview=nativeAvailable()&&!!nativeConfig().nativeListPreview;
+const smallScreen=matchMedia('(max-width:850px)');
+function publishNativeList(){
+ if(!nativeListPreview)return;
+ try{
+  if(!state||!smallScreen.matches||$('main').dataset.view!=='list'||document.querySelector('dialog[open]')||!$('toast').hidden||
+     lastRenderedList.some(n=>notePresentation(n.value).thumbnail)){
+   window.MementoNative.hideNativeList();return;
+  }
+  const styles=getComputedStyle(document.body),palette={};
+  for(const k of ['bg','ink','muted','line','accent','tint','on-tint'])palette[k]=styles.getPropertyValue('--'+k).trim();
+  const rows=lastRenderedList.map(n=>({id:n.id,rev:n.rev,title:noteTitle(n.value)+(n.conflict?' · version '+n.version:''),
+    summary:new Date(n.updated).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'  '+notePresentation(n.value).summary,
+    pinned:!!n.value.pinned,locked:!!n.value.lock}));
+  const payload=JSON.stringify({folder,heading:folderName(folder),search:$('search').value,rows,palette});
+  if(payload.length>1_900_000){window.MementoNative.hideNativeList();return;}
+  window.MementoNative.nativeList(payload);
+ }catch{window.MementoNative.hideNativeList();}
+}
+if(nativeListPreview){
+ const observer=new MutationObserver(publishNativeList);
+ for(const d of document.querySelectorAll('dialog'))observer.observe(d,{attributes:true,attributeFilter:['open']});
+ observer.observe($('toast'),{attributes:true,attributeFilter:['hidden']});
+ smallScreen.addEventListener('change',publishNativeList);
+}
+window.mementoNativeListAction=(action,id,rev)=>{
+ if(!nativeListPreview||$('main').dataset.view!=='list'||document.querySelector('dialog[open]'))return;
+ if(action==='search'){$('search').value=id;queueListRender();return;}
+ if(action==='folders'){leaveEditor('folders');return;}
+ if(action==='menu'){showListMenu();return;}
+ if(action==='create'){if(folder!=='trash')createNote();return;}
+ const n=lastRenderedList.find(n=>n.id===id&&n.rev===rev);
+ if(n&&action==='open')openNote(n);
+ if(n&&action==='actions')showNoteMenu(n);
+};
+function queueListRender(){if(!renderFrame)renderFrame=requestAnimationFrame(()=>{renderFrame=0;renderList()});}
 function renderList(){
+ if(renderFrame){cancelAnimationFrame(renderFrame);renderFrame=0;}
  $('heading').textContent=folderName(folder);$('newNote').disabled=folder==='trash';
  const search=$('search').value.trim().toLowerCase();
- let ns=allNotes().filter(n=>{const v=n.value;return noteInFolder(n,folder)&&[noteTitle(v),...(v.lock?[]:[plain(v.body),...v.attachments.map(a=>a.name)])].join(' ').toLowerCase().includes(search);});
- ns.sort((a,b)=>sort==='title'?noteTitle(a.value).localeCompare(noteTitle(b.value)):b.updated-a.updated);
+ let ns=allNotes().filter(n=>{const v=n.value;return noteInFolder(n,folder)&&(!search||noteMatches(v,search));});
+ ns.sort((a,b)=>sort==='title'?noteTitle(a.value).localeCompare(noteTitle(b.value)):b.updated-a.updated);lastRenderedList=ns;
  $('noteCount').textContent=ns.length+(ns.length===1?' note':' notes');const list=$('notes');list.replaceChildren();
  const groups=folder==='trash'?[['Recently Deleted',ns]]:[['Pinned',ns.filter(n=>n.value.pinned)],['Notes',ns.filter(n=>!n.value.pinned)]];
  for(const [name,arr] of groups){
@@ -60,14 +115,15 @@ function renderList(){
   for(const n of arr){
    const row=el('div','note-row'+(selected?.id===n.id&&selected.rev===n.rev?' active':'')),b=el('button','note-open'),w=el('div','summary'),v=n.value;
    if(v.pinned)b.innerHTML=icon('pin');if(v.lock)b.insertAdjacentHTML('beforeend',icon('lock'));
-   const summary=v.lock?'Locked':plain(v.body).replace(/\s+/g,' ').slice(0,100)||v.attachments[0]?.name||'No additional text';
+   const summary=notePresentation(v).summary;
    w.append(el('strong','',noteTitle(v)+(n.conflict?' · version '+n.version:'')),el('small','',new Date(n.updated).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'  '+summary));b.append(w);
-   const a=!v.lock&&v.attachments.find(a=>a.type.startsWith('image/'));if(a){const img=el('img','thumbnail');img.src=a.data;img.alt='';b.append(img);}
+   const a=notePresentation(v).thumbnail;if(a){const img=el('img','thumbnail');img.loading='lazy';img.decoding='async';img.src=a.data;img.alt='';b.append(img);}
    holdMenu(b,n);const actions=el('button','note-action');actions.innerHTML=icon('more');actions.setAttribute('aria-label','Actions for '+noteTitle(v));actions.onclick=()=>showNoteMenu(n);
    row.append(b,actions);g.append(row);
   }list.append(g);
  }
  if(!ns.length){const empty=el('div','empty-list');empty.innerHTML=icon('notes');empty.append(el('div','',search?'No matching notes':folder==='trash'?'No deleted notes':'No notes yet'));list.append(empty);}
+ publishNativeList();
 }
 function renderAttachments(){const out=$('attachments');out.replaceChildren();if(!draft)return;for(const a of draft.attachments){const card=el('div','attachment-card');if(a.type.startsWith('image/')){const img=el('img');img.src=a.data;img.alt='';card.append(img);}else card.innerHTML=icon('attachment');card.append(el('span','',a.name));const dl=el('button','','Open');dl.onclick=()=>downloadData(a.data,a.name);card.append(dl);if(!draft.trashed){const b=el('button','','Remove');b.onclick=()=>{draft.attachments=draft.attachments.filter(x=>x.id!==a.id);dirty=true;commitDraft();renderAttachments();};card.append(b);}out.append(card);}}
 function downloadData(data,name){if(nativeAvailable()&&data.startsWith('data:')){try{const comma=data.indexOf(','),mime=data.slice(5,data.indexOf(';')),binary=atob(data.slice(comma+1)),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));downloadBlob(new Blob([bytes],{type:mime}),name);}catch{toast('Could not save attachment');}return;}const a=el('a');a.href=data;a.download=name;document.body.append(a);a.click();a.remove();}
@@ -280,7 +336,7 @@ $('undo').onclick=()=>{fmt('undo');setActiveCell(cellFrom(getSelection()?.anchor
 for(const b of document.querySelectorAll('#tools button,#tableTools button'))b.addEventListener('mousedown',e=>e.preventDefault());
 $('attach').onclick=()=>{pickingAttachment=true;$('attachment').click();};$('attachment').addEventListener('cancel',()=>pickingAttachment=false);
 $('attachment').onchange=async()=>{pickingAttachment=false;const files=[...$('attachment').files];$('attachment').value='';const target=selected?.id;if(!target)return;for(const f of files){if(!['image/png','image/jpeg','image/gif','image/webp','application/pdf'].includes(f.type)||f.size>8_000_000){toast('Choose an image or PDF under 8 MB.');continue;}const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f);}).catch(()=>null);if(data&&selected?.id===target&&draft){draft.attachments.push({id:uid(),name:f.name,type:f.type,data});dirty=true;commitDraft();renderAttachments();}}};
-$('folderAdd').onclick=makeFolder;$('settingsBtn').onclick=async()=>{if(await flushDraft())showSettings();};$('foldersBack').onclick=()=>leaveEditor('folders');$('back').onclick=()=>leaveEditor('list');$('done').onclick=()=>leaveEditor('list','Note saved');$('newNote').onclick=createNote;$('editorMenu').onclick=()=>showNoteMenu();$('listMenu').onclick=showListMenu;$('search').oninput=renderList;
+$('folderAdd').onclick=makeFolder;$('settingsBtn').onclick=async()=>{if(await flushDraft())showSettings();};$('foldersBack').onclick=()=>leaveEditor('folders');$('back').onclick=()=>leaveEditor('list');$('done').onclick=()=>leaveEditor('list','Note saved');$('newNote').onclick=createNote;$('editorMenu').onclick=()=>showNoteMenu();$('listMenu').onclick=showListMenu;$('search').oninput=queueListRender;
 $('entryForm').onsubmit=e=>{e.preventDefault();const s=$('entryInput').value.trim();if(!s)return;try{entryCallback(s);entry.close();}catch(err){$('entryError').textContent=err.message;}};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 function applyTheme(){
@@ -290,7 +346,7 @@ function applyTheme(){
  else for(const k of ['accent','tint','on-tint'])document.body.style.removeProperty('--'+k);
  document.body.classList.toggle('dark',dark);document.body.classList.toggle('amoled',mode==='amoled');
  const bg=getComputedStyle(document.body).getPropertyValue('--bg').trim();document.querySelector('meta[name=theme-color]').content=bg;
- if(nativeAvailable()&&window.MementoNative.setAppearance)window.MementoNative.setAppearance(bg,dark);
+ if(nativeAvailable()&&window.MementoNative.setAppearance)window.MementoNative.setAppearance(bg,dark);publishNativeList();
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>state&&applyTheme());
 function showSettings(){if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').textContent='Native Android app · files are saved using Android storage.';}const p=state.prefs;$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();settings.showModal();}
@@ -299,17 +355,57 @@ $('provider').onchange=()=>{clearAuth();state.prefs.provider=$('provider').value
 $('clientKey').onchange=()=>{const p=state.prefs.provider;if(p==='none')return;clearAuth();state.prefs[p]=$('clientKey').value.trim();save();syncUI();};
 $('autoSync').onchange=()=>{state.prefs.autoSync=$('autoSync').checked;save();};
 function updateCloudPanel(){const p=state.prefs.provider;const cfg=nativeConfig();const nativeReady=nativeAvailable()&&(p==='google'&&cfg.google!==false||p==='dropbox'&&cfg.dropboxKey);$('keyLabel').hidden=!!nativeReady;$('cloudConfig').hidden=p==='none';if(p==='none'){syncUI();return;}$('keyLabel').firstChild.textContent=p==='google'?'Google OAuth client ID':'Dropbox app key';$('clientKey').value=state.prefs[p]||'';const setup=$('cloudSetup');setup.replaceChildren();if(nativeReady){setup.append(el('p','muted',p==='google'?'Use your Android Google account. Drive permission must be granted.':'Use your Dropbox account.'));if(p==='google'){const d=el('details');d.append(el('summary','','One-time developer registration'),el('p','','In Google Cloud, enable Drive API, configure consent and add your email as a test user. Create an Android OAuth client using:'));d.append(el('p','','Package: '+(cfg.packageName||'com.memento.notes')),el('p','','SHA-1: '+(cfg.sha1||'Read the signing certificate fingerprint from the APK.')));const a=el('a','','Google Cloud Console');a.href='https://console.cloud.google.com/apis/credentials';a.target='_blank';a.rel='noopener noreferrer';a.onclick=e=>{e.preventDefault();window.MementoNative.openExternal(a.href);};d.append(a);setup.append(d);}syncUI();return;}if(nativeAvailable()&&p==='google'){setup.append(el('p','muted','Google Drive authorization is not available in this build.'));syncUI();return;}const details=el('details');details.append(el('summary','','One-time account setup'));const p1=el('p','',p==='google'?'Create a Web application OAuth client in Google Cloud Console, enable Drive API, and add your own account as a test user if required. Add this authorized JavaScript origin:':'Create a Scoped access app with App folder access in Dropbox App Console. Enable files.content.read, files.content.write and files.metadata.read. Registration details:');const link=el('a','',p==='google'?'Google Cloud Console':'Dropbox App Console');link.href=p==='google'?'https://console.cloud.google.com/apis/credentials':'https://www.dropbox.com/developers/apps';link.target='_blank';link.rel='noopener noreferrer';if(nativeAvailable())link.onclick=e=>{e.preventDefault();window.MementoNative.openExternal(link.href);};const address=el('p','',p==='google'?location.origin:nativeAvailable()?'Native fallback: no redirect URI is needed.':redirectUri());details.append(p1,address,link,el('p','','Paste the app ID/key above (not a secret), then connect. Use the same app ID and account on your other devices.'));setup.append(details);if(p==='google'&&!nativeAvailable())loadGoogle().catch(()=>{});syncUI();}
-function syncUI(message){if(!state)return;const p=state.prefs.provider,ok=connected(p);$('dropboxCode').hidden=p!=='dropbox'||!pendingDropboxCode()||ok;$('connect').hidden=ok;$('disconnect').hidden=!ok;$('syncNow').hidden=!ok;$('syncNow').disabled=busy;$('syncStatus').textContent=message|| (busy?'Syncing…':p==='none'?'Local storage only':ok?'Connected'+(state.lastSync[p]?' · last sync '+new Date(state.lastSync[p]).toLocaleString():' · ready to sync'):'Not connected. Your notes are still on this device.');$('accountLabel').textContent=p==='none'?'Local account · notes stay on this device.':(p==='google'?'Google Drive':'Dropbox')+(ok?' · connected':' · not connected');$('syncMini').textContent=storageError?'Storage error':busy?'Syncing…':ok&&state.lastSync[p]?'Cloud synced '+new Date(state.lastSync[p]).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'Saved on this device';}
+function syncUI(message){if(!state)return;const p=state.prefs.provider,ok=connected(p),saved=hasStoredAuth(p);$('dropboxCode').hidden=p!=='dropbox'||!pendingDropboxCode()||ok;$('connect').hidden=ok;$('disconnect').hidden=!ok&&!saved;$('syncNow').hidden=!ok&&!saved;$('syncNow').disabled=busy;$('syncStatus').textContent=message|| (busy?'Syncing…':p==='none'?'Local storage only':ok?'Connected'+(state.lastSync[p]?' · last sync '+new Date(state.lastSync[p]).toLocaleString():' · ready to sync'):'Not connected. Your notes are still on this device.');$('accountLabel').textContent=p==='none'?'Local account · notes stay on this device.':(p==='google'?'Google Drive':'Dropbox')+(ok?' · connected':' · not connected');$('syncMini').textContent=storageError?'Storage error':busy?'Syncing…':ok&&state.lastSync[p]?'Cloud synced '+new Date(state.lastSync[p]).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'Saved on this device';}
 async function connectProvider(){const p=state.prefs.provider,cfg=nativeConfig(),key=nativeAvailable()&&p==='google'?'native-google':nativeAvailable()&&p==='dropbox'&&cfg.dropboxKey?cfg.dropboxKey:$('clientKey').value.trim();if(!key){toast('One-time developer app registration is required. See account setup below.');return;}if(!confirm('Sync will upload your notebook to the selected cloud account. Continue?'))return;try{state.prefs[p]=key;const saving=persist();if(p==='dropbox')await saving;await authorize(p,key);await saving;syncUI();await sync();}catch(e){syncUI(e.message);toast(e.message);}}
 $('connect').onclick=connectProvider;
 $('accountBtn').onclick=()=>{settings.close();$('account').showModal();};
 $('localAccount').onclick=()=>{clearAuth();state.prefs.provider='none';state.prefs.accountChosen=true;save();$('account').close();syncUI();toast('Local account ready');};
 for(const [id,p] of [['googleAccount','google'],['dropboxAccount','dropbox']])$(id).onclick=()=>{clearAuth();state.prefs.provider=p;state.prefs.accountChosen=true;save();$('account').close();showSettings();const c=nativeConfig();if(nativeAvailable()&&(p==='google'&&c.google!==false||p==='dropbox'&&c.dropboxKey)||state.prefs[p])connectProvider();};
 $('dropboxCode').onclick=async()=>{const code=prompt('Paste the authorization code shown by Dropbox');if(!code)return;try{await completeDropboxCode(code);syncUI();await sync();}catch(e){toast(e.message);}};
-$('disconnect').onclick=()=>{clearAuth();syncUI();toast('Cloud sync disconnected. Local notes remain.');};$('syncNow').onclick=()=>sync();
-function scheduleSync(){clearTimeout(syncTimer);if(state?.prefs.autoSync&&connected(state.prefs.provider))syncTimer=setTimeout(()=>sync(),2500);}
-async function sync(){const p=state.prefs.provider;if(busy||!navigator.onLine)return;if(!connected(p)&&nativeAvailable()&&p!=='none'&&state.prefs[p]){try{await refreshNativeAuth(p,state.prefs[p]);}catch{syncUI();return;}}if(!connected(p))return;busy=true;syncUI();try{if(!await flushDraft())throw Error('Note could not be saved.');await queue;const key=state.prefs[p],files=await cloudList(p);let remote={};for(const file of files){const data=await cloudRead(p,file);remote=mergeRecords(remote,safeRecords(data));}if(state.prefs.provider!==p||state.prefs[p]!==key||!connected(p))throw Error('Cloud account changed. Sync canceled.');if(!await flushDraft())throw Error('Note could not be saved.');const current=selected;state.records=mergeRecords(state.records,remote);await persist();if(current&&selected===current){const head=findHead();if(head){$('conflict').hidden=!head.conflict;}else if(!dirty){clearEditor();view('list');toast('Note updated on another device. Reopen to see the latest.');}}renderFolders();renderList();if(state.prefs.provider!==p||state.prefs[p]!==key||!connected(p))throw Error('Cloud account changed. Sync canceled.');const data=snapshot(state);await cloudWrite(p,state.device,data,files);state.lastSync[p]=Date.now();await persist();busy=false;syncUI('Synced successfully.');}catch(e){busy=false;syncUI('Sync failed: '+e.message);toast('Sync failed. Your local notes are safe.');}}
-setInterval(()=>{if(state?.prefs.autoSync&&document.visibilityState==='visible'&&(connected(state.prefs.provider)||nativeAvailable()&&state.prefs.provider!=='none'&&state.prefs[state.prefs.provider]))sync();},45_000);window.addEventListener('online',()=>scheduleSync());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(unlocked&&!pickingAttachment&&!navigating){$('editing').hidden=true;leaveEditor('list').then(()=>{if(selected&&unlocked&&document.visibilityState==='visible')$('editing').hidden=false;});}else commitDraft();}else{if(selected&&unlocked)$('editing').hidden=false;pickingAttachment=false;scheduleSync();}});
+$('disconnect').onclick=()=>{clearAuth();cancelSyncTimers();syncUI();toast('Cloud sync disconnected. Local notes remain.');};$('syncNow').onclick=()=>sync();
+let nativeForeground=true,pollTimer=null;
+function foreground(){return nativeForeground&&document.visibilityState==='visible';}
+function hasStoredAuth(p){
+ try{return nativeAvailable()&&p!=='none'&&!!state?.prefs[p]&&!!window.MementoNative.hasStoredAuthorization?.(p)}catch{return false;}
+}
+function canSync(){const p=state?.prefs.provider;return !!p&&p!=='none'&&(connected(p)||hasStoredAuth(p));}
+function cancelSyncTimers(){clearTimeout(syncTimer);clearTimeout(pollTimer);syncTimer=null;pollTimer=null;}
+function schedulePoll(){
+ if(pollTimer||!state?.prefs.autoSync||!foreground()||!canSync())return;
+ pollTimer=setTimeout(async()=>{pollTimer=null;try{if(foreground()&&state?.prefs.autoSync)await sync();}finally{schedulePoll();}},45_000);
+}
+function scheduleSync(){
+ clearTimeout(syncTimer);syncTimer=null;
+ if(!state?.prefs.autoSync||!foreground()||!canSync()){cancelSyncTimers();return;}
+ syncTimer=setTimeout(()=>{syncTimer=null;if(foreground()&&state?.prefs.autoSync)sync();},2500);schedulePoll();
+}
+async function sync(){
+ if(!state||busy||!navigator.onLine||!foreground())return;
+ const p=state.prefs.provider,key=state.prefs[p];
+ if(p==='none')return;busy=true;syncUI();
+ try{
+  if(!connected(p)&&hasStoredAuth(p))await refreshNativeAuth(p,key);
+  if(!connected(p))return;
+  const verify=()=>{if(!foreground())throw Error('Sync paused while app is in background.');if(state.prefs.provider!==p||state.prefs[p]!==key||!connected(p))throw Error('Cloud account changed. Sync canceled.');};
+  verify();if(!await flushDraft())throw Error('Note could not be saved.');await queue;verify();
+  const files=await cloudList(p);let remote={};
+  for(const file of files){verify();const data=await cloudRead(p,file);remote=mergeRecords(remote,safeRecords(data));}
+  verify();if(!await flushDraft())throw Error('Note could not be saved.');
+  const current=selected;state.records=mergeRecords(state.records,remote);await persist();
+  if(current&&selected===current){const head=findHead();if(head){$('conflict').hidden=!head.conflict;}else if(!dirty){clearEditor();view('list');toast('Note updated on another device. Reopen to see the latest.');}}
+  renderFolders();renderList();verify();
+  const data=snapshot(state);await cloudWrite(p,state.device,data,files);state.lastSync[p]=Date.now();await persist();busy=false;syncUI('Synced successfully.');
+ }catch(e){busy=false;syncUI('Sync failed: '+e.message);if(foreground())toast('Sync failed. Your local notes are safe.');}
+ finally{if(busy){busy=false;syncUI();}schedulePoll();}
+}
+window.mementoForeground=active=>{nativeForeground=!!active;if(!active){cancelSyncTimers();}else if(state){scheduleSync();}};
+window.addEventListener('online',scheduleSync);
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden'){
+  cancelSyncTimers();
+  if(unlocked&&!pickingAttachment&&!navigating){$('editing').hidden=true;leaveEditor('list').then(()=>{if(selected&&unlocked&&document.visibilityState==='visible')$('editing').hidden=false;});}else commitDraft();
+ }else{if(selected&&unlocked)$('editing').hidden=false;pickingAttachment=false;scheduleSync();}
+});
 async function downloadBlob(blob,name){if(nativeAvailable()){try{const id=window.MementoNative.beginExport(name,blob.type||'application/octet-stream');if(!id)throw Error('Cannot create temporary file');for(let o=0;o<blob.size;o+=196608){const arr=new Uint8Array(await blob.slice(o,o+196608).arrayBuffer());let binary='';for(let i=0;i<arr.length;i+=8192)binary+=String.fromCharCode(...arr.subarray(i,i+8192));if(!window.MementoNative.appendExport(id,btoa(binary)))throw Error('Cannot write backup');}window.MementoNative.finishExport(id);toast('Choose where to save your file');}catch(e){toast('Export failed: '+e.message);}return;}const url=URL.createObjectURL(blob);downloadData(url,name);setTimeout(()=>URL.revokeObjectURL(url),10000);}
 $('exportZip').onclick=async()=>{try{if(!await flushDraft())return;const blob=createMarkdownArchive(state,snapshot,listVersions,noteTitle);downloadBlob(blob,'memento-markdown-'+new Date().toISOString().slice(0,10)+'.zip');}catch(e){toast('Export failed: '+e.message);}};
 $('export').onclick=async()=>{if(!await flushDraft())return;downloadBlob(new Blob([JSON.stringify(snapshot(state))],{type:'application/json'}),'memento-backup-'+new Date().toISOString().slice(0,10)+'.json');};
@@ -317,6 +413,6 @@ $('import').onclick=()=>$('importFile').click();
 $('importFile').onchange=async()=>{const f=$('importFile').files[0];$('importFile').value='';if(!f)return;try{const isZip=f.name.toLowerCase().endsWith('.zip');if(!isZip&&f.size>60_000_000)throw Error('Backup exceeds 60 MB');const raw=isZip?await snapshotFromZip(f):JSON.parse(await f.text());let records;if(raw.schema===1||raw.schema===2){records=safeRecords(raw);}else if(Array.isArray(raw.notes)&&Array.isArray(raw.folders)){const temp=emptyState(),folders=new Map();for(const name of raw.folders){if(typeof name!=='string')continue;const id=uid();folders.set(name,id);edit(temp,'folder',id,{name:name.slice(0,80),deleted:false});}for(const n of raw.notes){if(typeof n.title!=='string'||typeof n.body!=='string')throw Error('Invalid legacy backup');edit(temp,'note',uid(),{title:n.title,body:sanitize(n.body),folder:folders.get(n.folder)||'',pinned:!!n.pinned,trashed:!!n.deleted,deleted:false,attachments:[]});}records=temp.records;}else throw Error('Unsupported backup');if(!confirm('Merge these notes into your notebook? Existing notes will be preserved.'))return;if(!await flushDraft())return;state.records=mergeRecords(state.records,records);await persist();settings.close();chooseFolder('all');toast('Backup imported');scheduleSync();}catch(e){toast('Import failed: '+e.message);}};
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;$('installHint').textContent='Install to your home screen or desktop.';});
 $('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else{$('installHint').textContent='Android: Chrome menu > Add to Home screen / Install app. Windows: Edge or Chrome menu > Apps > Install this site as an app.';}};
-async function init(){try{db=await openDb();state=await readDb();if(!state){state=emptyState();await putState(state);}state.prefs={...emptyState().prefs,...state.prefs};if(nativeConfig().lightPalette&&!state.prefs.accountChosen)state.prefs.color='dynamic';applyTheme();renderFolders();renderList();clearEditor();view('list');restoreAuth(state.prefs.provider,state.prefs[state.prefs.provider]);syncUI();if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});if(!nativeAvailable()&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{$('installHint').textContent='Offline installation is unavailable in this browser.';});try{if(await handleRedirect()){showSettings();syncUI();await sync();}else if(connected(state.prefs.provider))scheduleSync();else if(nativeAvailable()&&state.prefs.provider!=='none'&&state.prefs[state.prefs.provider])sync();if(!state.prefs.accountChosen&&Object.keys(state.records).length===0){$('account').showModal();}}catch(e){showSettings();syncUI(e.message);toast(e.message);}}catch(e){toast('Local storage unavailable. Please allow browser storage and reload.');document.querySelectorAll('main button').forEach(b=>b.disabled=true);}}
+async function init(){try{db=await openDb();state=await readDb();if(!state){state=emptyState();await putState(state);}state.prefs={...emptyState().prefs,...state.prefs};if(nativeConfig().lightPalette&&!state.prefs.accountChosen)state.prefs.color='dynamic';applyTheme();renderFolders();renderList();clearEditor();view('list');restoreAuth(state.prefs.provider,state.prefs[state.prefs.provider]);syncUI();if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});if(!nativeAvailable()&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{$('installHint').textContent='Offline installation is unavailable in this browser.';});try{if(await handleRedirect()){showSettings();syncUI();await sync();}else scheduleSync();if(!state.prefs.accountChosen&&Object.keys(state.records).length===0){$('account').showModal();}}catch(e){showSettings();syncUI(e.message);toast(e.message);}}catch(e){toast('Local storage unavailable. Please allow browser storage and reload.');document.querySelectorAll('main button').forEach(b=>b.disabled=true);}}
 window.mementoBack=()=>{for(const d of document.querySelectorAll('dialog[open]')){d.close();return true;}const v=$('main').dataset.view;if(v==='editor'){leaveEditor('list');return true;}if(v==='list'){leaveEditor('folders');return true;}return false;};
 init();
