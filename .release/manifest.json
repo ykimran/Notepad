@@ -1,20 +1,20 @@
 {
-  "version": "v0.11",
-  "target": "cb50b60e8ae4136fd7523ca27b0c65019412ed6b",
-  "sha256": "eea0734dcc778b73e2720934a5f633f72ff94319f6462cc2df496ac429fd064a",
+  "version": "v0.12",
+  "target": "4758a1a07840ff63d62c754a13fc5dc4211d79d3",
+  "sha256": "b794f00be4fc752cd6f21eb8be97e901f6bff9f065a0381cfddd34736d3bdb2e",
   "parts": [
-    "71502fbb715cba1c2f9f933d4076c95d4997f965",
-    "65ea7bd2e0f46f15c0c9d624f1cb08df5571f9b8",
-    "9cc22cf4d94b48f519ad12f6c83ca9cdd3df5af1",
-    "fadc8a1252957b18f0aaeb2343f4a9f74d7da92f",
-    "18151a711043f0b5c26ad6b920f30d491be23359",
-    "757b5d19cb27e0e390ec0b39193e9707634f1c9d",
-    "e8ce23a29f2d3f95bc26402dff56b33583c6bc6c",
-    "0e518656b6a06841a192e716f25ff10d1a5b66bd",
-    "28540dc8c66a77d2669ef138e83bbba12ed559be",
-    "90c5b0fcfb0f44c62206bbeaed344f485bf97c6f",
-    "41f075a49ea5e6ab078c6c64fcad081f19050248",
-    "a9b7c25e3681de1afee8e0c7d150ba023fb4d355"
+    "74c1904202160a430852f2481b65387a0b0dfe04",
+    "9f77430d58c0fdbef6c2fc41b6874a24a84beb30",
+    "0abd2a5773a0fd5cb7b7a34e90c2626d2e80af6b",
+    "5ac44e724695333c16c047a039252beb40a5dc3e",
+    "8b6058b46b6576ac052906f3f798fc39905f3075",
+    "ea51fe79c5eead8e2f6bad5310d1f05c3bbbde3c",
+    "10de4fc44d1dd77aea5e0ddbf57a9e639672d89f",
+    "e0c14532abdae7707d7c702251df6581024d5eab",
+    "4be37518d2eecf7ad293f7513fef5742f0de0292",
+    "19e5c418c49c865aa4f5f4d6b44a3cbad61fe986",
+    "30dc3c6811100139b053ea8a9585c2ef484854b1",
+    "e2678d5a968446f7b230759623c04480ccd96e24"
   ],
-  "notes": "## What's new\n- Directional slide transitions between Folders, Notes, and the editor, respecting reduced motion.\n- Multi-select notes, select all, bulk move/delete, and restore selected notes from Recently Deleted.\n- Empty Trash icon with an app-styled permanent deletion confirmation. Locked-folder trash remains scoped to its authenticated folder.\n- Resize photos and inline images by dragging a corner. Display widths are saved and undoable; original images are preserved.\n- Folder menu icons with labels, no duplicated Settings, and direct Android fingerprint prompt for locking.\n- Settings button text is no longer selectable.\n- A one-time What's new popup after installing an update; reopen it from Settings → App updates.\n\nInstall over your previous signed release to preserve your notes, settings and cloud connection. The signed build and data/logic tests passed; physical-device UI validation is still needed."
+  "notes": "## What's new\n- Removed unwanted blue WebView tap highlights; keyboard focus remains visible.\n- Centered the note count in the list header and removed the bottom footer bar.\n- Circular floating plus button for creating notes; more space for scrolling. Hidden during multi-selection and in Recently Deleted.\n\nInstall over the previous signed version to preserve notes and settings. Signed build and data/logic tests verified; physical-device UI testing remains pending."
 }
