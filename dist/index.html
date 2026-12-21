@@ -24,6 +24,13 @@
 <symbol id="i-attachment" viewBox="0 0 24 24"><path d="m8 14 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7L14 2"/></symbol>
 <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 6 6v3"/></symbol>
 <symbol id="i-notes" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 5 5 5-5 5M21 10H10a6 6 0 0 0-6 6v3"/></symbol>
+<symbol id="i-pin-off" viewBox="0 0 24 24"><path d="m15 3 6 6-3 1-2 4v3H7v-3l4-4 1-4M7 17l-4 4M3 3l18 18"/></symbol>
+<symbol id="i-move" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v3M3 7v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4M7 14h10m-4-4 4 4-4 4"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+<symbol id="i-restore" viewBox="0 0 24 24"><path d="M4 6v5h5M4 11a8 8 0 1 1 1 6M12 7v5l3 2"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
 <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8Z"/></symbol>
 </defs></svg>
 <main id="main" data-view="list">
@@ -52,7 +59,7 @@
 </div>
 <div id="tableTools" role="toolbar" aria-label="Table actions" hidden><span>Table</span><button id="rowAdd" aria-label="Add row below">+ Row</button><button id="columnAdd" aria-label="Add column to the right">+ Column</button><button id="tableMore" aria-label="More table actions"><svg><use href="#i-more"/></svg></button></div>
 <footer id="tools" hidden>
-<button id="format" aria-label="Text formatting">Aa</button><button id="check" aria-label="Add checklist"><svg><use href="#i-check"/></svg></button><button id="table" aria-label="Insert or edit table"><svg><use href="#i-table"/></svg></button><button id="attach" aria-label="Attach file"><svg><use href="#i-attachment"/></svg></button><button id="undo" aria-label="Undo"><svg><use href="#i-undo"/></svg></button>
+<button id="format" aria-label="Text formatting">Aa</button><button id="check" aria-label="Add checklist"><svg><use href="#i-check"/></svg></button><button id="table" aria-label="Insert or edit table"><svg><use href="#i-table"/></svg></button><button id="attach" aria-label="Attach file"><svg><use href="#i-attachment"/></svg></button><div class="history-actions"><button id="undo" aria-label="Undo" disabled><svg><use href="#i-undo"/></svg></button><button id="redo" aria-label="Redo" disabled><svg><use href="#i-redo"/></svg></button></div>
 </footer>
 </section>
 </main>
@@ -64,10 +71,11 @@
 <h3>Account &amp; sync</h3><p id="accountLabel" class="muted">Local account · notes stay on this device.</p><button id="accountBtn" class="primary">Choose account</button><p class="muted">Choose a cloud provider to sync across devices.</p><label>Provider<select id="provider"><option value="none">None</option><option value="google">Google Drive</option><option value="dropbox">Dropbox</option></select></label>
 <div id="cloudConfig" hidden><label id="keyLabel">Client ID<input id="clientKey" placeholder="Your app client ID"></label><div id="cloudSetup" class="muted"></div><button id="connect" class="primary">Connect account</button> <button id="disconnect" class="secondary" hidden>Disconnect</button><button id="syncNow" class="secondary" hidden>Sync now</button><button id="dropboxCode" class="secondary" hidden>Enter Dropbox code</button><label class="switch-label"><input id="autoSync" type="checkbox"> Sync automatically while open</label><p id="syncStatus" role="status" class="muted"></p></div>
 <h3>Storage &amp; backup</h3><div class="settings-actions"><button id="exportZip">Export Markdown ZIP</button><button id="export">Export JSON backup</button><button id="import">Import ZIP or JSON backup</button><button id="install">Install app</button></div><p id="installHint" class="muted">Install using your browser menu on Android or Windows.</p>
-<p class="muted">A Markdown ZIP includes individual .md files, images and PDFs, plus a full restore file. Keep a backup. Browser data can be cleared by your device or browser. Locked note contents remain encrypted in backups and cloud sync. Unlocked notes and note titles are not encrypted.</p></dialog>
+<p class="muted">A Markdown ZIP includes individual .md files, images and PDFs, plus a full restore file. Keep a backup. Browser data can be cleared by your device or browser. Locked note contents remain encrypted in note snapshots and local exports. Android account recovery keys sync separately to your selected cloud account (access to that account can unlock cloud backups). Unlocked notes and note titles are not encrypted.</p></dialog>
 <dialog id="account"><div class="dialog-head"><h2>Choose account</h2><button data-close class="action">Close</button></div><p class="muted">Use your notes offline, or sign in to sync to your own cloud.</p>
 <div class="account-options"><button id="localAccount"><span class="account-icon" style="background:var(--tint);color:var(--on-tint)"><svg><use href="#i-notes"/></svg></span><span><strong>Local account</strong><small>No account or internet needed</small></span></button><button id="googleAccount"><span class="account-icon google">G</span><span><strong>Continue with Google</strong><small>Sync with Google Drive</small></span></button><button id="dropboxAccount"><span class="account-icon dropbox">◆</span><span><strong>Continue with Dropbox</strong><small>Sync with Dropbox</small></span></button></div><p class="muted">Cloud authorization requires a registered developer app and your consent.</p></dialog>
-<dialog id="menu"><div class="dialog-head"><h2 id="menuTitle"></h2><button data-close class="action">Close</button></div><div id="menuItems" class="menu-items"></div></dialog>
+<dialog id="menu" aria-labelledby="menuTitle"><div class="dialog-head"><h2 id="menuTitle"></h2><button data-close class="action">Close</button></div><div id="menuItems" class="menu-items"></div><div id="menuTip" role="status" aria-live="polite" hidden></div></dialog>
+<dialog id="photoViewer" aria-label="Photo preview"><div class="photo-viewer-bar"><button class="icon-btn" data-close aria-label="Close photo"><svg><use href="#i-close"/></svg></button></div><img id="previewPhoto" alt=""></dialog>
 <dialog id="passwordDialog"><form id="passwordForm">
 <div class="dialog-head"><h2 id="passwordTitle">Lock note</h2><button id="passwordCancel" type="button" class="action">Cancel</button></div>
 <p class="muted" id="passwordHint"></p>
@@ -76,13 +84,6 @@
 <p id="passwordError" role="alert" class="password-error"></p>
 <button id="passwordSubmit" class="primary" type="submit">Lock</button>
 </form></dialog>
-<dialog id="recoveryDialog">
-<div class="dialog-head"><h2>Recovery code</h2><button id="recoveryCancel" class="action" type="button">Cancel</button></div>
-<p class="muted">Save this code somewhere safe. Your PIN and biometrics only work on this device. You'll need the code on another device or after reinstalling. Your note title remains visible. Earlier backups may contain unencrypted copies.</p>
-<label>Recovery code<input id="recoveryCode" readonly autocomplete="off" spellcheck="false"></label>
-<button id="recoveryCopy" type="button" class="action">Copy code</button>
-<button id="recoverySaved" type="button" class="primary">I've saved it</button>
-</dialog>
 <dialog id="entry"><form id="entryForm"><div class="dialog-head"><h2 id="entryTitle"></h2><button data-close type="button" class="action">Cancel</button></div><input id="entryInput" required maxlength="80" autocomplete="off"><button class="primary" type="submit">Save</button><p id="entryError" class="muted"></p></form></dialog>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="./app.js"></script>

@@ -41,3 +41,19 @@ assert.equal((await openSealedNote(deviceLocked,recovery)).value.body,original.b
 await assert.rejects(()=>openSealedNote(deviceLocked,'1234'),/Incorrect password/);
 assert(!JSON.stringify(deviceLocked).includes(recovery));
 console.log('PASS portable recovery code, original encrypted note format, PIN cannot decrypt cloud data');
+
+const {createAccountNoteKey,openWithRecoveryKey,recoveryKeyFromPassword,isRecoveryKey}=await import('../dist/lock.js');
+const account=await createAccountNoteKey();
+assert(isRecoveryKey(account.token));
+const accountLocked=await sealNote(original,account.session);
+assert.equal(accountLocked.lock.account,true);
+assert(!JSON.stringify(accountLocked).includes(account.token));
+assert.equal((await openWithRecoveryKey(accountLocked,account.token)).value.body,original.body);
+const accountEdited=await sealNote({...original,body:'Account edit'},(await openWithRecoveryKey(accountLocked,account.token)).session);
+assert.equal(accountEdited.lock.account,true);
+assert.equal((await openWithRecoveryKey(accountEdited,account.token)).value.body,'Account edit');
+await assert.rejects(async()=>openWithRecoveryKey(accountLocked,(await createAccountNoteKey()).token));
+const oldKey=await recoveryKeyFromPassword(password,sealed.lock.salt);
+assert(isRecoveryKey(oldKey)&&!oldKey.includes(password));
+assert.equal((await openWithRecoveryKey(sealed,oldKey)).value.body,original.body);
+console.log('PASS account recovery, locked snapshots omit credentials, old password lock key migration');

@@ -44,7 +44,7 @@ public class NotesHostActivity extends ComponentActivity {
     private static final String DROPBOX_KEY = BuildConfig.DROPBOX_APP_KEY;
     private static final String[] DROPBOX_SCOPES={"files.content.read","files.content.write","files.metadata.read"};
     private static final DbxRequestConfig DBX_CONFIG=DbxRequestConfig.newBuilder("Notepad/0.4").build();
-    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","model.js","lock.js","cloud.js","backup.js","manifest.webmanifest","icon-192.png","icon-512.png","sw.js"));
+    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","model.js","lock.js","cloud.js","backup.js","manifest.webmanifest","icon-192.png","icon-512.png","sw.js"));
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private final Map<String,Export> exports=new HashMap<>();
     private static final long MAX_EXPORT=250_000_000;
@@ -174,6 +174,9 @@ public class NotesHostActivity extends ComponentActivity {
         }catch(Exception ignored){}
     }
     private class Bridge {
+        @JavascriptInterface public boolean hasNoteRecovery(String id,String salt){return noteVault!=null&&noteVault.hasRecovery(id,salt);}
+        @JavascriptInterface public boolean cacheNoteRecovery(String id,String salt,String token){return noteVault!=null&&noteVault.cacheRecovery(id,salt,token);}
+        @JavascriptInterface public String noteRecoveryForSync(String id,String salt){return noteVault==null?"":noteVault.recoveryForSync(id,salt);}
         @JavascriptInterface public boolean hasNoteUnlock(String id,String salt){return noteVault!=null&&noteVault.has(id,salt);}
         @JavascriptInterface public void enrollNoteUnlock(String request,String id,String salt,String secret){
             if(request==null||request.length()>128)return;

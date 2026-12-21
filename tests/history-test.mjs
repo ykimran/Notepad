@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {createHistory} from '../dist/history.js';
+const history=createHistory({limit:3,groupMs:500}),s=body=>({title:'',body,attachments:[]});
+history.capture(s(''),'body:insertText',100);
+history.capture(s('a'),'body:insertText',200);
+assert.equal(history.undo(s('ab')).body,'');
+assert.equal(history.redo(s('')).body,'ab');
+history.capture(s('ab'),null,300);
+assert.equal(history.undo(s('abc')).body,'ab');
+history.capture(s('ab'),'body:insertText',400);
+assert(!history.canRedo);
+const photo={id:'photo',data:'abc'},withPhoto={...s('abc'),attachments:[photo]};
+history.capture(withPhoto);
+assert.deepEqual(history.undo(s('abc')).attachments,[photo]);
+history.clear();assert(!history.canUndo&&!history.canRedo);
+console.log('PASS undo/redo typing groups, redo invalidation, attachment history, reset');

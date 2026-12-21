@@ -1,5 +1,8 @@
 const GOOGLE_SCOPE='https://www.googleapis.com/auth/drive.appdata';
-const PREFIX='memento-v1-';
+const PREFIX='memento-v1-',RECOVERY_PREFIX='memento-recovery-v1-';
+export const isNoteSnapshot=f=>/^memento-v1-[a-zA-Z0-9_-]+\.json$/.test(f.name);
+export function recoveryName(salt){if(typeof salt!=='string'||!/^[A-Za-z0-9+/]{22}==$/.test(salt))throw Error('Invalid note salt');return RECOVERY_PREFIX+salt.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')+'.json';}
+const isRecoveryFile=f=>/^memento-recovery-v1-[a-zA-Z0-9_-]{22}\.json$/.test(f.name);
 const enc=new TextEncoder();
 const b64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const random=()=>b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -69,12 +72,12 @@ const googleBase='https://www.googleapis.com/drive/v3/files';
 const dropboxBase='https://api.dropboxapi.com/2/files/';
 const contentBase='https://content.dropboxapi.com/2/files/';
 async function dbJson(method,args){return (await request(dropboxBase+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)})).json()}
-export async function cloudList(provider){
+export async function cloudList(provider,includeRecovery=false){
  if(!connected(provider))throw Error('Connect your account first.');
  let out=[];
  if(provider==='google'){
   let pageToken='';do{
-   const q=new URLSearchParams({spaces:'appDataFolder',q:"name contains '"+PREFIX+"' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'1000'});if(pageToken)q.set('pageToken',pageToken);
+   const q=new URLSearchParams({spaces:'appDataFolder',q:"("+("name contains '"+PREFIX+"'")+(includeRecovery?" or name contains '"+RECOVERY_PREFIX+"'":"")+") and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'1000'});if(pageToken)q.set('pageToken',pageToken);
    const r=await (await request(googleBase+'?'+q)).json();out.push(...(r.files||[]).map(f=>({id:f.id,name:f.name})));pageToken=r.nextPageToken||'';
   }while(pageToken);
  }else{
@@ -82,14 +85,19 @@ export async function cloudList(provider){
    out.push(...r.entries.filter(f=>f['.tag']==='file').map(f=>({id:f.path_lower,name:f.name})));if(!r.has_more)break;r=await dbJson('list_folder/continue',{cursor:r.cursor});
   }while(true);
  }
- return out.filter(f=>/^memento-v1-[a-zA-Z0-9_-]+\.json$/.test(f.name));
+ return out.filter(f=>isNoteSnapshot(f)||(includeRecovery&&isRecoveryFile(f)));
 }
 export async function cloudRead(provider,file){
  const response=provider==='google'?await request(googleBase+'/'+encodeURIComponent(file.id)+'?alt=media'):await request(contentBase+'download',{method:'POST',headers:{'Dropbox-API-Arg':JSON.stringify({path:file.id})}});
  const text=await response.text();if(text.length>60_000_000)throw Error('Cloud snapshot is too large.');return JSON.parse(text);
 }
-export async function cloudWrite(provider,device,data,files){
- const name=PREFIX+device+'.json',body=JSON.stringify(data);if(body.length>60_000_000)throw Error('Cloud snapshot exceeds 60 MB. Export a backup and remove large attachments first.');
+export async function cloudWrite(provider,device,data,files){return cloudWriteNamed(provider,PREFIX+device+'.json',data,files);}
+export async function cloudWriteRecovery(provider,salt,token,files){
+ if(typeof token!=='string'||!/^rk1:[A-Za-z0-9+/]{43}=$/.test(token))throw Error('Invalid account recovery key');
+ return cloudWriteNamed(provider,recoveryName(salt),{v:1,salt,key:token},files);
+}
+async function cloudWriteNamed(provider,name,data,files){
+ const body=JSON.stringify(data);if(body.length>60_000_000)throw Error('Cloud snapshot exceeds 60 MB. Export a backup and remove large attachments first.');
  if(provider==='google'){
   const old=files.find(f=>f.name===name);
   if(old){await request('https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(old.id)+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json;charset=UTF-8'},body});}

@@ -32,6 +32,7 @@ import javax.crypto.spec.SecretKeySpec;
 final class NoteUnlockVault {
     interface Result { void finish(String status, String secret); }
     private static final String PIN_KEY = "memento.note.pin.v1";
+    private static final String RECOVERY_KEY = "memento.note.account-recovery.v1";
     private final NotesHostActivity activity;
     private final SharedPreferences prefs;
     private AlertDialog dialog;
@@ -57,7 +58,7 @@ final class NoteUnlockVault {
         try {
             String key=identity(id,salt);
             prefs.edit().remove(key+".pin").remove(key+".bio").remove(key+".attempts")
-                    .remove(key+".until").remove(key+".elapsed").commit();
+                    .remove(key+".until").remove(key+".elapsed").remove(key+".recovery").remove(key+".account").commit();
             keyStore().deleteEntry(bioAlias(key));
         } catch (Exception ignored) {}
     }
@@ -81,12 +82,49 @@ final class NoteUnlockVault {
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
         if (mode==Cipher.ENCRYPT_MODE) cipher.init(mode,key);
         else cipher.init(mode,key,new GCMParameterSpec(128,iv));
-        cipher.updateAAD(identity.getBytes(StandardCharsets.UTF_8));
         return cipher;
     }
-    private static String seal(Cipher cipher,String secret) throws Exception {
+    private static String seal(Cipher cipher,String secret,String identity) throws Exception {
+        cipher.updateAAD(identity.getBytes(StandardCharsets.UTF_8));
         return Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)+"."+Base64.encodeToString(
                 cipher.doFinal(secret.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
+    }
+    private static String unseal(Cipher cipher,byte[] data,String identity) throws Exception {
+        cipher.updateAAD(identity.getBytes(StandardCharsets.UTF_8));
+        return new String(cipher.doFinal(data),StandardCharsets.UTF_8);
+    }
+    private static boolean isRecoveryKey(String token){
+        return token!=null&&token.matches("rk1:[A-Za-z0-9+/]{43}=");
+    }
+    private static synchronized SecretKey recoveryMaster() throws Exception {
+        KeyStore store=keyStore();
+        if(store.containsAlias(RECOVERY_KEY))return (SecretKey)store.getKey(RECOVERY_KEY,null);
+        KeyGenerator generator=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(RECOVERY_KEY,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
+        return generator.generateKey();
+    }
+    private static String protectRecovery(String identity,String token) throws Exception {
+        if(!isRecoveryKey(token))throw new IllegalArgumentException("Invalid recovery key");
+        return seal(cipher(Cipher.ENCRYPT_MODE,recoveryMaster(),identity,null),token,identity);
+    }
+    boolean cacheRecovery(String id,String salt,String token){
+        try{
+            String identity=identity(id,salt);
+            if(!prefs.contains(identity+".pin")||!isRecoveryKey(token))return false;
+            if(prefs.contains(identity+".recovery"))return true;
+            return prefs.edit().putString(identity+".recovery",protectRecovery(identity,token)).commit();
+        }catch(Exception e){return false;}
+    }
+    boolean hasRecovery(String id,String salt){try{return prefs.contains(identity(id,salt)+".recovery");}catch(Exception e){return false;}}
+    String recoveryForSync(String id,String salt){
+        try{
+            String identity=identity(id,salt),encrypted=prefs.getString(identity+".recovery",null);
+            if(encrypted==null)return "";
+            byte[][] data=blob(encrypted);
+            String token=unseal(cipher(Cipher.DECRYPT_MODE,recoveryMaster(),identity,data[0]),data[1],identity);
+            return isRecoveryKey(token)?token:"";
+        }catch(Exception e){return "";}
     }
     private static byte[][] blob(String value) {
         String[] parts=value.split("\\.",-1);
@@ -160,34 +198,37 @@ final class NoteUnlockVault {
         try {
             String identity=identity(id,salt);
             if(secret==null||secret.length()<8||secret.length()>512){finish("error",null);return;}
-            pinDialog("Set note PIN","Choose a 4-digit PIN for this device. Keep your recovery password.","Continue",null,null,fields->{
+            pinDialog("Set note PIN","Choose a 4-digit PIN for this device.","Continue",null,null,fields->{
                 String pin=fields[0].getText().toString();
                 if(!pin.matches("[0-9]{4}")){fields[0].setError("Enter four digits");return false;}
                 if(!pin.contentEquals(fields[1].getText())){fields[1].setError("PINs do not match");return false;}
                 try {
-                    String encrypted=seal(cipher(Cipher.ENCRYPT_MODE,pinKey(identity,pin),identity,null),secret);
+                    String encrypted=seal(cipher(Cipher.ENCRYPT_MODE,pinKey(identity,pin),identity,null),secret,identity);
                     // Commit before enabling the shortcut. The PIN is never stored.
-                    if(!prefs.edit().putString(identity+".pin",encrypted).remove(identity+".bio")
-                            .remove(identity+".attempts").remove(identity+".until").remove(identity+".elapsed").commit())
+                    SharedPreferences.Editor update=prefs.edit().putString(identity+".pin",encrypted).remove(identity+".bio")
+                            .remove(identity+".attempts").remove(identity+".until").remove(identity+".elapsed");
+                    if(isRecoveryKey(secret))update.putString(identity+".recovery",protectRecovery(identity,secret)).putBoolean(identity+".account",true);
+                    if(!update.commit())
                         throw new IllegalStateException("Cannot save PIN");
-                    if(canBiometric()) enrollBiometric(identity,secret);
+                    if(canBiometric()) enrollBiometric(identity,secret,false);
                     else finish("ok",null);
                 } catch(Exception ex){finish("error",null);}
                 return true;
             },true);
         } catch(Exception e){finish("error",null);}
     }
-    private void enrollBiometric(String identity,String secret) {
-        if(Build.VERSION.SDK_INT<28){finish("ok",null);return;}
+    private void enrollBiometric(String identity,String secret,boolean unlockAfter) {
+        String output=unlockAfter?secret:null;
+        if(Build.VERSION.SDK_INT<28){finish("ok",output);return;}
         try {
             Cipher c=cipher(Cipher.ENCRYPT_MODE,newBioKey(identity),identity,null);
             prompt("Enable biometric unlock","Use your fingerprint or supported face unlock", "Use PIN only",c,authenticated->{
                 try {
-                    if(!prefs.edit().putString(identity+".bio",seal(authenticated,secret)).commit()) throw new IllegalStateException();
+                    if(!prefs.edit().putString(identity+".bio",seal(authenticated,secret,identity)).commit()) throw new IllegalStateException();
                 } catch(Exception ignored) {}
-                finish("ok",null);
-            },()->finish("ok",null));
-        } catch(Exception e){finish("ok",null);}
+                finish("ok",output);
+            },()->finish("ok",output));
+        } catch(Exception e){finish("ok",output);}
     }
     void unlock(String id,String salt,Result result) {
         if(!start(result))return;
@@ -201,11 +242,11 @@ final class NoteUnlockVault {
                     SecretKey key=(SecretKey)keyStore().getKey(bioAlias(identity),null);
                     Cipher c=cipher(Cipher.DECRYPT_MODE,key,identity,data[0]);
                     prompt("Unlock note","Authenticate with your biometric","Use PIN",c,authenticated->{
-                        try {finish("ok",new String(authenticated.doFinal(data[1]),StandardCharsets.UTF_8));}
-                        catch(Exception ex){showPin(identity);}
+                        try {finish("ok",unseal(authenticated,data[1],identity));}
+                        catch(Exception ex){prefs.edit().remove(identity+".bio").commit();showPin(identity);}
                     },()->showPin(identity));
                     return;
-                } catch(Exception ignored){} // Key can be invalidated when biometrics change.
+                } catch(Exception ignored){prefs.edit().remove(identity+".bio").commit();} // Key can be invalidated when biometrics change.
             }
             showPin(identity);
         } catch(Exception e){finish("recovery",null);}
@@ -239,24 +280,25 @@ final class NoteUnlockVault {
     }
     private void showPin(String identity){
         if(pending==null)return;
-        pinDialog("Unlock note","Enter your 4-digit PIN.","Unlock","Recovery",()->finish("recovery",null),fields->{
+        pinDialog("Unlock note","Enter your 4-digit PIN.","Unlock",prefs.getBoolean(identity+".account",false)?null:"Password",()->finish("recovery",null),fields->{
             long wait=waitMillis(identity);
             if(wait>0){fields[0].setError("Try again in "+((wait+999)/1000)+" seconds");return false;}
             String pin=fields[0].getText().toString();
             if(!pin.matches("[0-9]{4}")){fields[0].setError("Enter four digits");return false;}
             try{
                 byte[][] data=blob(prefs.getString(identity+".pin",""));
-                String secret=new String(cipher(Cipher.DECRYPT_MODE,pinKey(identity,pin),identity,data[0]).doFinal(data[1]),StandardCharsets.UTF_8);
+                String secret=unseal(cipher(Cipher.DECRYPT_MODE,pinKey(identity,pin),identity,data[0]),data[1],identity);
                 if(!prefs.edit().remove(identity+".attempts").remove(identity+".until").remove(identity+".elapsed").commit()){
                     finish("error",null);return true;
                 }
-                finish("ok",secret);return true;
+                if(canBiometric()&&!prefs.contains(identity+".bio"))enrollBiometric(identity,secret,true);
+                else finish("ok",secret);return true;
             }catch(Exception e){
                 int attempts=Math.min(20,prefs.getInt(identity+".attempts",0)+1);
                 long delay=attempts<5?0:Math.min(900_000L,30_000L<<(Math.min(5,attempts-5)));
                 if(!prefs.edit().putInt(identity+".attempts",attempts).putLong(identity+".until",System.currentTimeMillis()+delay)
                         .putLong(identity+".elapsed",SystemClock.elapsedRealtime()+delay).commit()){finish("error",null);return true;}
-                fields[0].setText("");fields[0].setError(delay>0?"Too many attempts. Use recovery or wait "+delay/1000+" seconds.":"Incorrect PIN");
+                fields[0].setText("");fields[0].setError(delay>0?"Too many attempts. Wait "+delay/1000+" seconds.":"Incorrect PIN");
                 return false;
             }
         },false);

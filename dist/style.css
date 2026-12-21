@@ -46,3 +46,41 @@ body.dark.amoled{--bg:#000;--panel:#000;--paper:#000;--line:#303030;--hover:#151
  main[data-view=folders] #folders,main[data-view=list] #list{animation:nav-appear 140ms ease-out}
  @keyframes nav-appear{from{opacity:.78;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 }
+
+/* Compact note actions. Keep the original accent and surface tokens. */
+#menu.icon-menu{width:fit-content;max-width:calc(100% - 24px);padding:8px;border-radius:22px;overflow:visible}
+#menu.icon-menu .dialog-head{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#menu.icon-menu .dialog-head button{display:none}
+#menu.icon-menu #menuItems{display:flex;align-items:center;gap:2px;max-width:100%;overflow-x:auto}
+#menu.icon-menu #menuItems button{flex:0 0 auto;width:clamp(39px,13vw,54px);height:52px;padding:0;justify-content:center;border-radius:12px;touch-action:manipulation;user-select:none;-webkit-touch-callout:none}
+#menu.icon-menu #menuItems button svg{width:23px;height:23px}
+#menu.icon-menu #menuItems button:active{background:var(--tint)}
+#menuTip{position:absolute;left:50%;top:calc(100% + 12px);transform:translateX(-50%);white-space:nowrap;padding:8px 14px;border-radius:12px;background:var(--ink);color:var(--paper);font-size:13px;box-shadow:var(--shadow);pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ #menu[open]{animation:menu-in 180ms cubic-bezier(.16,1,.3,1) both}
+ #menu[open]::backdrop{animation:backdrop-in 150ms ease-out both}
+ #menu[open].closing{animation:menu-out 130ms ease-in both}
+ #menu[open].closing::backdrop{animation:backdrop-out 130ms ease-in both}
+ #menuTip:not([hidden]){animation:tip-in 120ms ease-out both}
+ @keyframes menu-in{from{opacity:0;transform:translateY(10px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}
+ @keyframes menu-out{to{opacity:0;transform:translateY(8px) scale(.96)}}
+ @keyframes backdrop-in{from{opacity:0}to{opacity:1}}
+ @keyframes backdrop-out{to{opacity:0}}
+ @keyframes tip-in{from{opacity:0}to{opacity:1}}
+}
+#editing.has-photos #body{min-height:48px}
+.photo-attachment{margin:0 0 10px;min-width:0}
+.photo-open{display:grid;place-items:center;width:100%;padding:0;border-radius:14px;overflow:hidden;background:transparent}
+.photo-open:hover:not(:disabled){background:transparent}
+.photo-open img{display:block;max-width:100%;width:auto;height:auto;max-height:66dvh;object-fit:contain;border-radius:12px}
+.photo-controls{display:flex;justify-content:flex-end;align-items:center;gap:2px;padding-top:3px}
+.attachment-action{display:grid;place-items:center;width:40px;height:40px;color:var(--accent);border-radius:10px}
+.attachment-action.danger{color:var(--danger)}
+.attachment-action svg{width:19px;height:19px}
+#photoViewer{width:min(900px,calc(100% - 28px));padding:10px;overflow:auto;max-height:90dvh}
+#photoViewer .photo-viewer-bar{display:flex;justify-content:flex-end}
+#previewPhoto{display:block;max-width:100%;max-height:78dvh;object-fit:contain;margin:auto}
+#tools{gap:2px}
+#tools>button{min-width:40px;flex:1;padding:4px}
+#tools .history-actions{display:flex;gap:1px;margin-left:auto;flex-shrink:0}
+#tools .history-actions button{min-width:40px;padding:4px}
