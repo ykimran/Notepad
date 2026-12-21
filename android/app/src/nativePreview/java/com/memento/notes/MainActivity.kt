@@ -5,6 +5,16 @@ import android.view.animation.DecelerateInterpolator
 import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,28 +62,48 @@ import org.json.JSONObject
 class MainActivity : NotesHostActivity() {
     private var listView: ComposeView? = null
     private var model by mutableStateOf<NativeListModel?>(null)
+    private var menu by mutableStateOf<NativeMenuModel?>(null)
+    private fun finishMenu(index: Int) {
+        val current = menu ?: return
+        menu = null
+        web.evaluateJavascript("window.mementoNativeMenuAction?.(${current.token},$index)", null)
+    }
+    override fun onNativeMenu(payload: String) {
+        val parsed = runCatching { NativeMenuModel.parse(JSONObject(payload)) }.getOrNull() ?: return
+        if(listView?.visibility != View.VISIBLE) {
+            web.evaluateJavascript("window.mementoNativeMenuAction?.(${parsed.token},-1)", null)
+            return
+        }
+        menu = parsed
+    }
+    override fun onNativeMenuDismissed() { menu = null }
 
     override fun onNativeList(payload: String) {
         if (!BuildConfig.NATIVE_LIST_PREVIEW) return
         val next = runCatching { NativeListModel.parse(JSONObject(payload)) }.getOrElse {
             onNativeListHidden(); return
         }
-        model = next
+        if (model != next.copy(transition="")) model = next.copy(transition="")
         val target = listView ?: ComposeView(this).also { view ->
             view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             view.setContent {
-                model?.let { NativeNoteList(it, ::action) }
+                model?.let { current ->
+                    Box(Modifier.fillMaxSize()) {
+                        NativeNoteList(current, menu?.anchor, ::action)
+                        menu?.let { NativeMenuOverlay(it, current, ::finishMenu) }
+                    }
+                }
             }
             root.addView(view, FrameLayout.LayoutParams(-1, -1))
             listView = view
         }
         val wasVisible = target.visibility == View.VISIBLE && target.isLaidOut
         target.visibility = View.VISIBLE
-        if(next.transition in listOf("forward","back") && ValueAnimator.areAnimatorsEnabled()){
+        if(!wasVisible && next.transition in listOf("forward","back") && ValueAnimator.areAnimatorsEnabled()){
             target.animate().cancel()
-            target.translationX = root.width * if(next.transition=="forward") .18f else -.18f
-            target.alpha = .72f
-            target.animate().translationX(0f).alpha(1f).setDuration(230L).setInterpolator(DecelerateInterpolator(1.6f)).start()
+            target.translationX = resources.displayMetrics.density * if(next.transition=="forward") 14f else -14f
+            target.alpha = 1f
+            target.animate().translationX(0f).setDuration(180L).setInterpolator(DecelerateInterpolator(1.6f)).start()
         }else if(!wasVisible){
             target.animate().cancel();target.translationX=0f;target.alpha=1f
         }
@@ -83,6 +113,7 @@ class MainActivity : NotesHostActivity() {
     }
 
     override fun onNativeListHidden() {
+        menu = null
         listView?.let { it.animate().cancel();it.translationX=0f;it.alpha=1f;it.visibility=View.GONE }
         web?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
@@ -102,7 +133,7 @@ class MainActivity : NotesHostActivity() {
 private data class NoteRow(val id: String, val rev: String, val title: String, val summary: String,
                            val pinned: Boolean, val locked: Boolean, val chosen: Boolean)
 private data class NativeListModel(val folder: String,val heading: String,val search: String,
-                                   val rows: List<NoteRow>, val bg: Color,val ink: Color,val muted: Color,
+                                   val rows: List<NoteRow>, val bg: Color,val panel: Color,val paper: Color,val ink: Color,val muted: Color,
                                    val line: Color,val accent: Color,val tint: Color,val onTint: Color,val danger: Color,
                                    val selecting: Boolean,val selectionCount: Int,val hasTrash: Boolean,val transition: String) {
     companion object {
@@ -118,7 +149,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                 (0 until rows.length()).map { i -> rows.getJSONObject(i).let {
                     NoteRow(it.getString("id"),it.getString("rev"),it.getString("title"),it.getString("summary"),
                         it.getBoolean("pinned"),it.getBoolean("locked"),it.optBoolean("chosen"))
-                } },color("bg"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"),color("danger"),o.optBoolean("selecting"),o.optInt("selectionCount"),o.optBoolean("hasTrash"),o.optString("transition"))
+                } },color("bg"),color("panel"),color("paper"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"),color("danger"),o.optBoolean("selecting"),o.optInt("selectionCount"),o.optBoolean("hasTrash"),o.optString("transition"))
         }
     }
 }
@@ -142,6 +173,14 @@ private data class NativeListModel(val folder: String,val heading: String,val se
         "trash"->R.drawable.lucide_trash
         "close"->R.drawable.lucide_close
         "plus"->R.drawable.lucide_plus
+        "pin-off"->R.drawable.lucide_pin_off
+        "unlock"->R.drawable.lucide_unlock
+        "copy"->R.drawable.lucide_copy
+        "download"->R.drawable.lucide_download
+        "clock"->R.drawable.lucide_clock
+        "arrow-down-a-z"->R.drawable.lucide_arrow_down_a_z
+        "pencil"->R.drawable.lucide_pencil
+        "folder"->R.drawable.lucide_folder
         else->R.drawable.lucide_edit
     }
     Image(painterResource(resource),contentDescription=null,modifier=modifier,colorFilter=ColorFilter.tint(color))
@@ -153,14 +192,14 @@ private data class NativeListModel(val folder: String,val heading: String,val se
     }
 }
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun NativeNoteList(model: NativeListModel, action: (String,String,String,Float?)->Unit) {
+@Composable private fun NativeNoteList(model: NativeListModel, focused: MenuAnchor?, action: (String,String,String,Float?)->Unit) {
     var search by remember(model.folder) { mutableStateOf(model.search) }
-    val scroll=rememberLazyListState()
+    val scroll=key(model.folder){rememberLazyListState()}
     val trash=model.folder=="trash"
     val counts=remember(model.rows){model.rows.groupingBy{it.id}.eachCount()}
-    val groups=if(trash) listOf("Recently Deleted" to model.rows) else
-        listOf("Pinned" to model.rows.filter { it.pinned }, "Notes" to model.rows.filterNot { it.pinned })
-    Box(Modifier.fillMaxSize().background(model.bg)) {
+    val groups=remember(model.rows,trash){if(trash) listOf("Recently Deleted" to model.rows) else
+        listOf("Pinned" to model.rows.filter { it.pinned }, "Notes" to model.rows.filterNot { it.pinned })}
+    Box(Modifier.fillMaxSize().background(model.panel)) {
     Column(Modifier.fillMaxSize().padding(start=16.dp,end=16.dp,top=9.dp)) {
         BoxWithConstraints(Modifier.height(42.dp).fillMaxWidth()){
         val centeredWidth=(maxWidth-(if(model.selecting||trash)252.dp else 168.dp)).coerceAtLeast(24.dp)
@@ -190,7 +229,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
         }
         BasicText(model.heading,Modifier.padding(start=5.dp,top=15.dp,bottom=20.dp),
             style=TextStyle(color=model.ink,fontSize=35.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1.2).sp))
-        Row(Modifier.fillMaxWidth().heightIn(min=44.dp).border(1.dp,model.line,RoundedCornerShape(13.dp))
+        Row(Modifier.fillMaxWidth().heightIn(min=44.dp).background(model.bg,RoundedCornerShape(13.dp)).border(1.dp,model.line,RoundedCornerShape(13.dp))
             .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             NotebookIcon("search",model.muted,Modifier.size(18.dp))
             BasicTextField(search,{search=it;action("search",it,"",null)},Modifier.weight(1f),singleLine=true,
@@ -211,7 +250,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                     }
                     items(rows,key={if(counts[it.id]==1)it.id else it.id+":"+it.rev}){row->
                         val bounds=remember { arrayOfNulls<Rect>(1) }
-                        Row(Modifier.animateItem(fadeInSpec=tween(140),placementSpec=tween(180),fadeOutSpec=tween(120)).fillMaxWidth().heightIn(min=78.dp).onGloballyPositioned{bounds[0]=it.boundsInRoot()}.padding(end=6.dp,bottom=3.dp),
+                        Row(Modifier.fillMaxWidth().heightIn(min=78.dp).onGloballyPositioned{bounds[0]=it.boundsInRoot()}.clip(RoundedCornerShape(12.dp)).background(if(focused?.id==row.id&&focused.rev==row.rev)model.tint else Color.Transparent).padding(end=6.dp,bottom=3.dp),
                             verticalAlignment=Alignment.CenterVertically){
                             Row(Modifier.weight(1f).heightIn(min=78.dp).clip(RoundedCornerShape(12.dp)).background(if(row.chosen&&model.selecting)model.tint else Color.Transparent)
                                 .combinedClickable(onClick={action("open",row.id,row.rev,null)},onLongClick={action("actions",row.id,row.rev,bounds[0]?.top)})
@@ -239,5 +278,77 @@ private data class NativeListModel(val folder: String,val heading: String,val se
         .semantics { contentDescription="Create note" }.clickable(role=Role.Button){action("create","","",null)},contentAlignment=Alignment.Center){
         NotebookIcon("plus",model.onTint,Modifier.size(27.dp))
     }
+    }
+}
+
+private data class MenuAnchor(val id:String,val rev:String,val top:Float?)
+private data class MenuAction(val label:String,val icon:String,val danger:Boolean)
+private data class NativeMenuModel(val token:Int,val title:String,val icons:Boolean,val anchor:MenuAnchor?,val items:List<MenuAction>) {
+    companion object {
+        fun parse(o:JSONObject):NativeMenuModel {
+            val entries=o.getJSONArray("items")
+            val anchor=o.optJSONObject("anchor")?.let { MenuAnchor(it.getString("id"),it.getString("rev"),if(it.isNull("top"))null else it.optDouble("top").toFloat()) }
+            return NativeMenuModel(o.getInt("token"),o.getString("title"),o.getBoolean("icons"),anchor,
+                (0 until entries.length()).map { entries.getJSONObject(it).let { row ->
+                    MenuAction(row.getString("label"),row.optString("icon"),row.optBoolean("danger"))
+                } })
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable private fun NativeMenuOverlay(menu:NativeMenuModel, model:NativeListModel, finish:(Int)->Unit) {
+    val progress=remember(menu.token){Animatable(if(ValueAnimator.areAnimatorsEnabled())0f else 1f)}
+    LaunchedEffect(menu.token){if(progress.value<1f)progress.animateTo(1f,tween(160,easing=FastOutSlowInEasing))}
+    val context=LocalContext.current
+    val density=LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize()){
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.32f))
+            .clickable(interactionSource=remember{MutableInteractionSource()},indication=null){finish(-1)})
+        val w=maxWidth
+        val h=maxHeight
+        val top=menu.anchor?.top?.takeIf{it.isFinite()}?.let{with(density){it.toDp()}}
+        val surfaceHeight=68.dp
+        val anchored=menu.icons&&top!=null
+        val y=if(anchored&&top!=null){if(top+78.dp+8.dp+surfaceHeight+12.dp<=h)top+86.dp else (top-surfaceHeight-8.dp).coerceIn(12.dp,(h-surfaceHeight-12.dp).coerceAtLeast(12.dp))}else 0.dp
+        val shape=RoundedCornerShape(if(menu.icons)18.dp else 22.dp)
+        val surface=Modifier.align(if(anchored)Alignment.TopEnd else Alignment.Center)
+            .padding(horizontal=16.dp).offset(y=y)
+            .graphicsLayer{alpha=progress.value;translationY=(1f-progress.value)*6.dp.toPx();scaleX=.98f+.02f*progress.value;scaleY=scaleX}
+            .widthIn(max=(w-32.dp).coerceAtLeast(48.dp)).shadow(5.dp,shape).clip(shape)
+            .background(model.paper).border(1.dp,model.line,shape)
+            .clickable(interactionSource=remember{MutableInteractionSource()},indication=null){}
+        if(menu.icons) {
+            Row(surface.padding(8.dp).horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically) {
+                val buttonWidth=((w-48.dp)/menu.items.size.coerceAtLeast(1)).coerceIn(44.dp,54.dp)
+                menu.items.forEachIndexed { index,item ->
+                    Box(Modifier.size(buttonWidth,52.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription=item.label }
+                        .combinedClickable(role=Role.Button,onClick={finish(index)},onLongClick={Toast.makeText(context,item.label,Toast.LENGTH_SHORT).show()}),
+                        contentAlignment=Alignment.Center) {
+                        NotebookIcon(item.icon,if(item.danger)model.danger else model.accent,Modifier.size(23.dp))
+                    }
+                }
+            }
+        }else{
+            Column(surface.widthIn(min=(w-48.dp).coerceIn(200.dp,390.dp)).heightIn(max=(h-48.dp).coerceAtLeast(120.dp))
+                .verticalScroll(rememberScrollState()).padding(20.dp)) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Label(menu.title,model.ink,21,Modifier.weight(1f),FontWeight.Bold,maxLines=2)
+                    Box(Modifier.clip(RoundedCornerShape(9.dp)).clickable{finish(-1)}.padding(10.dp)){
+                        Label("Close",model.accent,14)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                menu.items.forEachIndexed{index,item->
+                    val color=if(item.danger)model.danger else model.accent
+                    Row(Modifier.fillMaxWidth().heightIn(min=46.dp).clip(RoundedCornerShape(10.dp))
+                        .clickable(role=Role.Button){finish(index)}.padding(horizontal=10.dp,vertical=10.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        if(item.icon.isNotEmpty())NotebookIcon(item.icon,color,Modifier.size(21.dp))
+                        Label(item.label,color,15,Modifier.weight(1f),FontWeight.Medium,maxLines=2)
+                    }
+                }
+            }
+        }
     }
 }

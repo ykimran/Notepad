@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const s=readFileSync(new URL('../dist/app.js',import.meta.url),'utf8'),html=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8'),css=readFileSync(new URL('../dist/style.css',import.meta.url),'utf8');
+assert.match(html,/<header class="topbar">[^\n]*id="syncMini"[^\n]*id="folderAdd"/);
+assert.ok(!html.includes('bottom-status'));
+assert.ok(!css.includes('nav-appear'));
+assert.ok(!css.includes('max-height 130ms'));
+const source=s.slice(s.indexOf('let nativeListShown='),s.indexOf('window.mementoNativeListAction='));
+let open=false,frame=0,posted=0,hidden=0,dismissed=0,pending=new Map(),calls=[];
+const nodes={main:{dataset:{view:'list'}},search:{value:''}};
+const native={nativeList(p){posted++;calls.push(JSON.parse(p));},hideNativeList(){hidden++;},dismissNativeMenu(){dismissed++;}};
+const ctx=vm.createContext({nativeListPreview:true,nativeAvailable:()=>false,smallScreen:{matches:true},state:{},$:id=>nodes[id],document:{body:{},querySelector:()=>open?{}:null},lastRenderedList:[],nativePageTransition:'forward',window:{MementoNative:native},requestAnimationFrame:f=>{pending.set(++frame,f);return frame;},cancelAnimationFrame:i=>pending.delete(i),getComputedStyle:()=>({getPropertyValue:()=> '#ffffff'}),folder:'all',folderName:()=> 'All Notes',selectionMode:false,selectionKeys:new Set(),trashContents:()=>[]});
+vm.runInContext(source,ctx);
+const tick=()=>{const work=[...pending.values()];pending.clear();work.forEach(f=>f());};
+ctx.publishNativeList();ctx.publishNativeList();assert.equal(pending.size,1);tick();assert.equal(posted,1);assert.equal(calls[0].transition,'forward');
+ctx.publishNativeList();tick();assert.equal(posted,1);
+open=true;ctx.publishNativeList();ctx.publishNativeList();assert.equal(hidden,1);
+open=false;ctx.publishNativeList();tick();assert.equal(posted,2);assert.equal(calls[1].transition,'');
+nodes.main.dataset.view='folders';ctx.publishNativeList();assert.equal(hidden,2);
+const appearance=s.slice(s.indexOf("let lastAppearance=''"),s.indexOf('function applyTheme()'));
+const appearanceCalls=[],meta={},theme={bg:'#f5f6f3',panel:'#fcfcfa',paper:'#fff'};
+const a=vm.createContext({$:id=>id==='main'?nodes.main:{open:false},smallScreen:{matches:true},settings:{open:false},document:{body:{classList:{contains:()=>false}},querySelector:()=>meta},getComputedStyle:()=>({getPropertyValue:key=>theme[key.slice(2)]}),nativeAvailable:()=>true,window:{MementoNative:{setAppearance:(...args)=>appearanceCalls.push(args)}}});
+vm.runInContext(appearance,a);
+for(const page of ['folders','list','editor','editor','folders']){nodes.main.dataset.view=page;a.syncNativeAppearance();}
+assert.deepEqual(appearanceCalls.map(c=>c[0]),['#f5f6f3','#fcfcfa','#fff','#f5f6f3']);
+console.log('PASS header sync, single navigation animation, coalesced list updates, modal hiding, matching screen colors');

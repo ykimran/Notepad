@@ -191,6 +191,8 @@ public class NotesHostActivity extends ComponentActivity {
     private String certificateSha1(){try{android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),Build.VERSION.SDK_INT>=28?android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES:android.content.pm.PackageManager.GET_SIGNATURES);android.content.pm.Signature[] signatures=Build.VERSION.SDK_INT>=28?info.signingInfo.getApkContentsSigners():info.signatures;byte[] digest=java.security.MessageDigest.getInstance("SHA-1").digest(signatures[0].toByteArray());StringBuilder out=new StringBuilder();for(byte b:digest){if(out.length()>0)out.append(':');out.append(String.format("%02X",b&255));}return out.toString();}catch(Exception e){return "";}}
     protected void onNativeList(String payload) {}
     protected void onNativeListHidden() {}
+    protected void onNativeMenu(String payload) {}
+    protected void onNativeMenuDismissed() {}
     @Override protected void onStop(){if(appLock!=null)appLock.stop();if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();super.onStop();}
     private void noteUnlockResult(String request,String status,String secret){
         if(web==null||isDestroyed())return;
@@ -240,6 +242,18 @@ public class NotesHostActivity extends ComponentActivity {
             runOnUiThread(()->{if(!isDestroyed())onNativeList(payload);});
         }
         @JavascriptInterface public void hideNativeList(){if(BuildConfig.NATIVE_LIST_PREVIEW)runOnUiThread(()->{if(!isDestroyed())onNativeListHidden();});}
+
+        @JavascriptInterface public void showNativeMenu(String payload){
+            if(!BuildConfig.NATIVE_LIST_PREVIEW||payload==null||payload.length()>100_000)return;
+            runOnUiThread(()->{if(!isDestroyed())onNativeMenu(payload);});
+        }
+        @JavascriptInterface public void dismissNativeMenu(){
+            if(BuildConfig.NATIVE_LIST_PREVIEW)runOnUiThread(()->{if(!isDestroyed())onNativeMenuDismissed();});
+        }
+        @JavascriptInterface public void notebookToast(String text){
+            if(text==null)return;
+            runOnUiThread(()->{if(!isDestroyed())Toast.makeText(NotesHostActivity.this,text,Toast.LENGTH_SHORT).show();});
+        }
 
         @JavascriptInterface public void setAppearance(String background,boolean dark){
             if(background==null||!background.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?"))return;
