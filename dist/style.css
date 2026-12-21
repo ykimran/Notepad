@@ -221,3 +221,5 @@ body.dark #body span:is([style*="background-color: rgb(255, 226, 154)"],[style*=
 #settings h3{display:flex;align-items:center;gap:10px}
 #settings h3 svg{width:23px;height:23px;color:var(--accent)}
 .settings-about{display:flex;align-items:center;gap:12px}.settings-about img{border-radius:12px}.settings-about strong{font-size:18px;font-weight:600}.settings-website{display:inline-flex;align-items:center;gap:7px;color:var(--accent);text-decoration:none;overflow-wrap:anywhere}.settings-website svg{width:18px;height:18px}
+
+.menu-items button.labeled-menu-action{justify-content:flex-start;gap:12px}.menu-items button.labeled-menu-action svg{width:20px;height:20px;flex-shrink:0}

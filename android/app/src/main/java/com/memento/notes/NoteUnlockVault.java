@@ -276,13 +276,15 @@ final class NoteUnlockVault {
         }catch(Exception e){finish("error",null);}
     }
     // A fresh strong biometric challenge for the device-local folder privacy gate.
-    void authenticateFolder(Result result){
+    void authenticateFolder(String purpose,Result result){
         if(!start(result))return;
         if(!canBiometric()){finish("unavailable",null);return;}
         try{
             String identity="folder-access-v1";
             Cipher challenge=cipher(Cipher.ENCRYPT_MODE,newBioKey(identity),identity,null);
-            prompt("Unlock folder","Use your fingerprint",challenge,authenticated->{
+            String title="lock".equals(purpose)?"Lock folder":"remove".equals(purpose)?"Remove folder lock":"export".equals(purpose)?"Export protected folders":"Unlock folder";
+            String subtitle="lock".equals(purpose)?"Protect access on this device":"Use your fingerprint";
+            prompt(title,subtitle,challenge,authenticated->{
                 try{authenticated.doFinal(new byte[]{1});finish("ok",null);}
                 catch(Exception e){finish("error",null);}
                 finally{try{keyStore().deleteEntry(bioAlias(identity));}catch(Exception ignored){}}

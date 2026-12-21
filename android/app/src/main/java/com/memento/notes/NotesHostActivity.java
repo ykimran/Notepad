@@ -213,9 +213,9 @@ public class NotesHostActivity extends ComponentActivity {
 
         @JavascriptInterface public void checkForUpdates(){runOnUiThread(()->{if(updater!=null)updater.check();});}
 
-        @JavascriptInterface public void authenticateFolder(String request,String ignoredId,String ignoredSalt){
+        @JavascriptInterface public void authenticateFolder(String request,String purpose,String ignoredSalt){
             if(request==null||request.length()>128)return;
-            runOnUiThread(()->noteVault.authenticateFolder((status,value)->noteUnlockResult(request,status,null)));
+            runOnUiThread(()->noteVault.authenticateFolder(purpose,(status,value)->noteUnlockResult(request,status,null)));
         }
         @JavascriptInterface public boolean hasNoteRecovery(String id,String salt){return noteVault!=null&&noteVault.hasRecovery(id,salt);}
         @JavascriptInterface public boolean cacheNoteRecovery(String id,String salt,String token){return noteVault!=null&&noteVault.cacheRecovery(id,salt,token);}

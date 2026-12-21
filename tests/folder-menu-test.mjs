@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const script=readFileSync(new URL('../dist/app.js',import.meta.url),'utf8');
+const html=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
+const menuSource=script.slice(script.indexOf('function showListMenu(){'),script.indexOf('\nlet range=',script.indexOf('function showListMenu(){')));
+let items,locked=false,native=true,current=null,called=[];
+const context=vm.createContext({folder:'folder-a',getFolder:()=>current,folderLocked:()=>locked,folderGrant:'folder-a',nativeAvailable:()=>native,window:{MementoNative:{authenticateFolder(){}}},showMenu:(title,rows)=>{assert.equal(title,'Folder options');items=rows;},toggleFolderLock:id=>called.push(id),renderList:()=>{},sort:'updated'});
+vm.runInContext(menuSource,context);
+const actionLabels=()=>Array.from(items,r=>r[0]);
+const checkIcons=()=>{for(const row of items){assert.ok(row[3],row[0]);assert.ok(html.includes('id="i-'+row[3]+'"'),row[3]);}};
+context.showListMenu();
+assert.deepEqual(actionLabels(),['Sort by last edited','Sort by title']);checkIcons();
+current={id:'folder-a',value:{name:'Work'},rev:'rev'};
+context.showListMenu();
+assert.deepEqual(actionLabels(),['Sort by last edited','Sort by title','Lock folder','Rename folder','Delete folder']);checkIcons();
+items.find(r=>r[0]==='Lock folder')[1]();
+assert.deepEqual(called,['folder-a']); // No browser confirmation before biometric action.
+locked=true;context.showListMenu();checkIcons();assert.ok(actionLabels().includes('Remove folder lock'));assert.ok(actionLabels().includes('Recently deleted in folder'));
+native=false;context.showListMenu();assert.ok(!actionLabels().includes('Remove folder lock'));
+assert.ok(script.includes("b.insertAdjacentHTML('afterbegin',icon(iconName))"));
+console.log('PASS labeled folder-menu icons, sorting actions, no duplicate Settings and direct lock action');
