@@ -17,6 +17,8 @@ export async function deriveNoteKey(password,salt){
  const material=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveKey']);
  return crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(salt),iterations:ITERATIONS,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 }
+// A portable, high-entropy recovery password; never use a four-digit PIN as the cloud key.
+export function createRecoveryCode(){return Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,"0")).join("");}
 export async function createNoteKey(password){
  if(typeof password!=='string'||password.length<8||password.length>512)throw Error('Use a password of at least 8 characters.');
  const salt=b64(crypto.getRandomValues(new Uint8Array(16)));

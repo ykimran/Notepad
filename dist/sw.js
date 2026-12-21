@@ -1,4 +1,4 @@
-const CACHE='memento-shell-v5';
+const CACHE='memento-shell-v6';
 const ASSETS=['./','./index.html','./style.css','./app.js','./model.js','./lock.js','./cloud.js','./backup.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('memento-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createNoteKey,sealNote,openSealedNote,validateLock} from '../dist/lock.js';
+import {createRecoveryCode,createNoteKey,sealNote,openSealedNote,validateLock} from '../dist/lock.js';
 import {emptyState,edit,mergeRecords,snapshot,validateSnapshot,listVersions,uid} from '../dist/model.js';
 import {createMarkdownArchive,readZip,snapshotFromZip} from '../dist/backup.js';
 
@@ -32,3 +32,12 @@ const backup=validateSnapshot(await snapshotFromZip(archive));assert.equal((awai
 const restoredPlain=edit(state,'note',id,{...original},updated.rev);
 assert.equal(snapshot(state).schema,1);assert.equal(restoredPlain.value.body,original.body);
 console.log('PASS locked notes: encryption, wrong password, tamper detection, new IV, revision replacement, encrypted ZIP restore, unlock and removal');
+
+const recovery=createRecoveryCode();
+assert.match(recovery,/^[a-f0-9]{48}$/);
+assert.notEqual(recovery,createRecoveryCode());
+const deviceLocked=await sealNote(original,await createNoteKey(recovery));
+assert.equal((await openSealedNote(deviceLocked,recovery)).value.body,original.body);
+await assert.rejects(()=>openSealedNote(deviceLocked,'1234'),/Incorrect password/);
+assert(!JSON.stringify(deviceLocked).includes(recovery));
+console.log('PASS portable recovery code, original encrypted note format, PIN cannot decrypt cloud data');

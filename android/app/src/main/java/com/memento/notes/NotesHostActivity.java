@@ -53,6 +53,7 @@ public class NotesHostActivity extends ComponentActivity {
     private ValueCallback<Uri[]> fileCallback;
     private Export pendingExport;
     private SharedPreferences prefs;
+    private NoteUnlockVault noteVault;
     private boolean awaitingDropbox=false, dropboxPaused=false;
     private boolean googleInteractive=false;
     private static class Export {
@@ -62,6 +63,7 @@ public class NotesHostActivity extends ComponentActivity {
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs=getSharedPreferences("memento-authorizations",MODE_PRIVATE);
+        noteVault=new NoteUnlockVault(this);
         root=new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(245,246,243));
         setContentView(root);
@@ -164,7 +166,25 @@ public class NotesHostActivity extends ComponentActivity {
     private String certificateSha1(){try{android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),Build.VERSION.SDK_INT>=28?android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES:android.content.pm.PackageManager.GET_SIGNATURES);android.content.pm.Signature[] signatures=Build.VERSION.SDK_INT>=28?info.signingInfo.getApkContentsSigners():info.signatures;byte[] digest=java.security.MessageDigest.getInstance("SHA-1").digest(signatures[0].toByteArray());StringBuilder out=new StringBuilder();for(byte b:digest){if(out.length()>0)out.append(':');out.append(String.format("%02X",b&255));}return out.toString();}catch(Exception e){return "";}}
     protected void onNativeList(String payload) {}
     protected void onNativeListHidden() {}
+    @Override protected void onStop(){if(noteVault!=null)noteVault.cancel();super.onStop();}
+    private void noteUnlockResult(String request,String status,String secret){
+        if(web==null||isDestroyed())return;
+        try{JSONObject result=new JSONObject();result.put("request",request);result.put("status",status);if(secret!=null)result.put("secret",secret);
+            web.evaluateJavascript("window.mementoNoteUnlockResult?.("+result.toString()+")",null);
+        }catch(Exception ignored){}
+    }
     private class Bridge {
+        @JavascriptInterface public boolean hasNoteUnlock(String id,String salt){return noteVault!=null&&noteVault.has(id,salt);}
+        @JavascriptInterface public void enrollNoteUnlock(String request,String id,String salt,String secret){
+            if(request==null||request.length()>128)return;
+            runOnUiThread(()->noteVault.enroll(id,salt,secret,(status,value)->noteUnlockResult(request,status,value)));
+        }
+        @JavascriptInterface public void unlockNote(String request,String id,String salt){
+            if(request==null||request.length()>128)return;
+            runOnUiThread(()->noteVault.unlock(id,salt,(status,value)->noteUnlockResult(request,status,value)));
+        }
+        @JavascriptInterface public void forgetNoteUnlock(String id,String salt){runOnUiThread(()->noteVault.forget(id,salt));}
+
         @JavascriptInterface public void nativeList(String payload){
             if(!BuildConfig.NATIVE_LIST_PREVIEW||payload==null||payload.length()>2_000_000)return;
             runOnUiThread(()->{if(!isDestroyed())onNativeList(payload);});
@@ -212,5 +232,5 @@ public class NotesHostActivity extends ComponentActivity {
         if(request==SAVE_FILE){Export export=pendingExport;pendingExport=null;if(export==null)return;if(result!=RESULT_OK||data==null||data.getData()==null){export.file.delete();return;}Uri destination=data.getData();executor.execute(()->{boolean ok=false;try(InputStream in=new FileInputStream(export.file);OutputStream out=getContentResolver().openOutputStream(destination,"w")){if(out==null)throw new IOException();byte[] buffer=new byte[64*1024];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);ok=true;}catch(Exception e){}finally{export.file.delete();}boolean success=ok;runOnUiThread(()->Toast.makeText(this,success?"File saved":"Could not save file",Toast.LENGTH_SHORT).show());});}
     }
     @Override public void onBackPressed(){if(web!=null)web.evaluateJavascript("window.mementoBack&&window.mementoBack()",result->{if(!"true".equals(result))super.onBackPressed();});else super.onBackPressed();}
-    @Override public void onDestroy(){if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
+    @Override public void onDestroy(){if(noteVault!=null)noteVault.cancel();if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
 }

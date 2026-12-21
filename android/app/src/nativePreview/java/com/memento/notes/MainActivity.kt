@@ -2,6 +2,7 @@ package com.memento.notes
 
 import android.view.View
 import android.widget.FrameLayout
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,7 +43,7 @@ import org.json.JSONObject
 /**
  * Incremental native Android migration. The existing WebView remains the canonical
  * notebook/auth/editor until visual and data-parity checks pass. Only the text-only
- * mobile list is opt-in Compose, built using the original CSS tokens and layout.
+ * mobile list uses Compose, built using the original CSS tokens and layout.
  */
 class MainActivity : NotesHostActivity() {
     private var listView: ComposeView? = null
@@ -142,6 +143,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
     var search by remember(model.folder) { mutableStateOf(model.search) }
     val scroll=rememberLazyListState()
     val trash=model.folder=="trash"
+    val counts=remember(model.rows){model.rows.groupingBy{it.id}.eachCount()}
     val groups=if(trash) listOf("Recently Deleted" to model.rows) else
         listOf("Pinned" to model.rows.filter { it.pinned }, "Notes" to model.rows.filterNot { it.pinned })
     Column(Modifier.fillMaxSize().background(model.bg).padding(start=16.dp,end=16.dp,top=9.dp)) {
@@ -178,8 +180,8 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                     item(key="group-$title"){
                         Label(title,model.muted,13,Modifier.padding(top=if(i==0)4.dp else 16.dp,start=8.dp,bottom=8.dp),FontWeight.SemiBold)
                     }
-                    items(rows,key={it.id+":"+it.rev}){row->
-                        Row(Modifier.fillMaxWidth().heightIn(min=78.dp).padding(end=6.dp,bottom=3.dp),
+                    items(rows,key={if(counts[it.id]==1)it.id else it.id+":"+it.rev}){row->
+                        Row(Modifier.animateItem(fadeInSpec=tween(140),placementSpec=tween(180),fadeOutSpec=tween(120)).fillMaxWidth().heightIn(min=78.dp).padding(end=6.dp,bottom=3.dp),
                             verticalAlignment=Alignment.CenterVertically){
                             Row(Modifier.weight(1f).heightIn(min=78.dp).clip(RoundedCornerShape(12.dp))
                                 .combinedClickable(onClick={action("open",row.id,row.rev)},onLongClick={action("actions",row.id,row.rev)})

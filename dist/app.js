@@ -1,4 +1,4 @@
-import {createNoteKey,sealNote,openSealedNote} from './lock.js';
+import {createRecoveryCode,createNoteKey,sealNote,openSealedNote} from './lock.js';
 import {createMarkdownArchive,snapshotFromZip} from './backup.js';
 import {uid,emptyState,edit,mergeRecords,snapshot,validateSnapshot,listVersions} from './model.js';
 import {authorize,connected,clearAuth,restoreAuth,handleRedirect,loadGoogle,cloudList,cloudRead,cloudWrite,redirectUri,nativeAvailable,nativeConfig,refreshNativeAuth,pendingDropboxCode,completeDropboxCode} from './cloud.js';
@@ -152,6 +152,51 @@ async function refreshTarget(n){
  if(!await flushDraft())return null;
  const current=lookup(ref);if(!current)toast('Note changed. Open the latest version and try again.');return current||null;
 }
+// Android PIN/biometric shortcuts only unwrap the portable encrypted note password.
+const nativeNoteLock=()=>nativeAvailable()&&typeof window.MementoNative.enrollNoteUnlock==='function'&&typeof window.MementoNative.unlockNote==='function';
+let nativeUnlockRequest=null;
+window.mementoNoteUnlockResult=result=>{
+ if(!nativeUnlockRequest||result?.request!==nativeUnlockRequest.id)return;
+ const {resolve}=nativeUnlockRequest;nativeUnlockRequest=null;resolve(result);
+};
+function nativeUnlock(method,id,salt,secret){
+ return new Promise(resolve=>{
+  if(nativeUnlockRequest){resolve({status:'cancel'});return;}
+  const request=uid();nativeUnlockRequest={id:request,resolve};
+  try{if(secret===undefined)window.MementoNative[method](request,id,salt);else window.MementoNative[method](request,id,salt,secret);}
+  catch{nativeUnlockRequest=null;resolve({status:'error'});}
+ });
+}
+function forgetNativeUnlock(id,salt){if(nativeNoteLock())try{window.MementoNative.forgetNoteUnlock(id,salt);}catch{}}
+function saveRecoveryCode(code){
+ const dialog=$('recoveryDialog'),input=$('recoveryCode');
+ input.value=code;
+ return new Promise(resolve=>{
+  let saved=false;
+  dialog.onclose=()=>{dialog.onclose=null;input.value='';$('recoverySaved').onclick=null;$('recoveryCancel').onclick=null;$('recoveryCopy').onclick=null;resolve(saved);};
+  $('recoverySaved').onclick=()=>{saved=true;dialog.close();};
+  $('recoveryCancel').onclick=()=>dialog.close();
+  $('recoveryCopy').onclick=async()=>{input.focus();input.select();try{await navigator.clipboard.writeText(code);toast('Recovery code copied');}catch{document.execCommand('copy');}};
+  dialog.showModal();
+ });
+}
+async function openLockedNote(note){
+ const salt=note.value.lock.salt;
+ if(nativeNoteLock()&&window.MementoNative.hasNoteUnlock(note.id,salt)){
+  const auth=await nativeUnlock('unlockNote',note.id,salt);
+  if(auth.status==='ok'&&typeof auth.secret==='string'){
+   try{return await openSealedNote(note.value,auth.secret);}
+   catch{toast('Use your recovery password to unlock this note.');}
+  }else if(auth.status==='cancel')return null;
+ }
+ const result=await askPassword(false,async password=>({opened:await openSealedNote(note.value,password),password}));
+ if(!result)return null;
+ if(nativeNoteLock()&&document.visibilityState!=='hidden'&&confirm('Set or reset a device PIN and biometric unlock for this note?')){
+  const auth=await nativeUnlock('enrollNoteUnlock',note.id,salt,result.password);
+  if(auth.status==='error')toast('Could not set device unlock. Your recovery password still works.');
+ }
+ return result.opened;
+}
 async function openNote(n){
  if(navigating)return;navigating=true;
  try{
@@ -159,7 +204,7 @@ async function openNote(n){
   if(current.value.lock){
    if(unlocked&&selected?.id===current.id&&selected.rev===current.rev){view('editor');return;}
    clearEditor();view('list');renderList();
-   const result=await askPassword(false,password=>openSealedNote(current.value,password));
+   const result=await openLockedNote(current);
    if(!result||document.visibilityState==='hidden')return;
    if(!lookup(current)){toast('Note changed. Please reopen it.');return;}
    // Enforce the same attachment and markup validation used for imported notes.
@@ -199,7 +244,7 @@ async function patchTarget(n,patch,notice=''){
  const current=await refreshTarget(n);if(!current)return;
  const isSelected=selected?.id===current.id&&selected.rev===current.rev;
  let v={...current.value,...patch};
- if(patch.deleted){v={...v,title:'',body:'',attachments:[],pinned:false};delete v.lock;}
+ if(patch.deleted){if(current.value.lock)forgetNativeUnlock(current.id,current.value.lock.salt);v={...v,title:'',body:'',attachments:[],pinned:false};delete v.lock;}
  const h=edit(state,'note',current.id,v,current.rev);
  if(isSelected){
   if(patch.deleted||patch.trashed||patch.trashed===false||patch.folder!==undefined){clearEditor();view('list');}
@@ -210,7 +255,7 @@ async function patchTarget(n,patch,notice=''){
 function askPassword(create,operation){
  const dialog=$('passwordDialog'),form=$('passwordForm'),password=$('notePassword'),confirmation=$('confirmPassword'),error=$('passwordError'),submit=$('passwordSubmit'),cancel=$('passwordCancel');
  $('passwordTitle').textContent=create?'Lock note':'Unlock note';
- $('passwordHint').textContent=create?'Use a password of at least 8 characters. The title stays visible. Forgotten passwords cannot be recovered. Earlier backups may contain unencrypted copies.':'Enter the password for this note.';
+ $('passwordHint').textContent=create?'Use a password of at least 8 characters. The title stays visible. Forgotten passwords cannot be recovered. Earlier backups may contain unencrypted copies.':'Enter the recovery code or original password for this note.';
  $('confirmPasswordLabel').hidden=!create;confirmation.required=create;password.value='';confirmation.value='';password.autocomplete=create?'new-password':'current-password';confirmation.autocomplete='new-password';error.textContent='';submit.textContent=create?'Lock note':'Unlock';submit.disabled=false;cancel.disabled=false;
  let finished=false;
  return new Promise(resolve=>{
@@ -229,9 +274,20 @@ async function lockTarget(n){
  if(navigating)return;navigating=true;
  try{
   const current=await refreshTarget(n);if(!current||current.value.lock||current.value.trashed)return;
-  const sealed=await askPassword(true,async password=>sealNote(current.value,await createNoteKey(password)));
+  let sealed;
+  if(nativeNoteLock()){
+   const recovery=createRecoveryCode();
+   if(!await saveRecoveryCode(recovery)||document.visibilityState==='hidden')return;
+   sealed=await sealNote(current.value,await createNoteKey(recovery));
+   const auth=await nativeUnlock('enrollNoteUnlock',current.id,sealed.lock.salt,recovery);
+   if(auth.status!=='ok'||document.visibilityState==='hidden'){
+    forgetNativeUnlock(current.id,sealed.lock.salt);
+    if(auth.status==='error')toast('Could not set device unlock.');
+    return;
+   }
+  }else sealed=await askPassword(true,async password=>sealNote(current.value,await createNoteKey(password)));
   if(!sealed)return;
-  if(!lookup(current)){toast('Note changed. Try again.');return;}
+  if(!lookup(current)){forgetNativeUnlock(current.id,sealed.lock.salt);toast('Note changed. Try again.');return;}
   edit(state,'note',current.id,sealed,current.rev);
   if(selected?.id===current.id&&selected.rev===current.rev){clearEditor();view('list');}
   await persist();scheduleSync();renderFolders();renderList();toast('Note locked');
@@ -241,9 +297,9 @@ async function removePassword(n){
  if(navigating||!unlocked||!draft?.lock)return;navigating=true;
  try{
   const current=await refreshTarget(n);if(!current||selected?.id!==current.id||selected.rev!==current.rev||!unlocked)return;
-  if(!confirm('Remove password protection? The note contents will be saved without encryption.'))return;
+  if(!confirm('Remove note protection? The note contents will be saved without encryption.'))return;
   const value=structuredClone(draft);delete value.lock;const h=edit(state,'note',current.id,value,current.rev);
-  selected.rev=h.rev;draft=value;unlocked=null;await persist();scheduleSync();updateDate(h.updated);renderList();toast('Password removed');
+  selected.rev=h.rev;draft=value;unlocked=null;await persist();forgetNativeUnlock(current.id,current.value.lock.salt);scheduleSync();updateDate(h.updated);renderList();toast('Lock removed');
  }catch(e){toast('Could not remove password: '+e.message);}finally{navigating=false;}
 }
 function openEntry(title,initial,callback){$('entryTitle').textContent=title;$('entryInput').value=initial;$('entryError').textContent='';entryCallback=callback;entry.showModal();$('entryInput').focus();}
@@ -258,7 +314,7 @@ function showNoteMenu(n=findHead()){
   ['Move note',()=>showMenu('Move note',[['All Notes',()=>patchTarget(n,{folder:''},'Note moved')],...allFolders().map(f=>[f.value.name,()=>patchTarget(n,{folder:f.id},'Note moved')])])],
   [v.lock?(isUnlocked?'Lock now':'Unlock note'):'Lock note',()=>v.lock?(isUnlocked?leaveEditor('list','Note locked'):openNote(n)):lockTarget(n)],
  ];
- if(isUnlocked)items.push(['Remove password',()=>removePassword(n)]);
+ if(isUnlocked)items.push(['Remove lock',()=>removePassword(n)]);
  items.push(['Duplicate note',async()=>{const current=await refreshTarget(n);if(!current)return;const id=uid(),copy={...structuredClone(current.value),title:noteTitle(current.value)+' (copy)'};const h=edit(state,'note',id,copy);save();renderFolders();renderList();if(!copy.lock)openNote({id,...h,conflict:false});else toast('Locked copy created');}]);
  // Never export decrypted protected contents through the ordinary text-export action.
  if(!v.lock)items.push(['Export note as text',async()=>{const current=await refreshTarget(n);if(!current||current.value.lock)return;const title=noteTitle(current.value);downloadBlob(new Blob([title+'\n\n'+plain(current.value.body)],{type:'text/plain'}),title.slice(0,50)+'.txt');}]);
@@ -402,6 +458,7 @@ window.mementoForeground=active=>{nativeForeground=!!active;if(!active){cancelSy
 window.addEventListener('online',scheduleSync);
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='hidden'){
+  if($('recoveryDialog').open)$('recoveryDialog').close();
   cancelSyncTimers();
   if(unlocked&&!pickingAttachment&&!navigating){$('editing').hidden=true;leaveEditor('list').then(()=>{if(selected&&unlocked&&document.visibilityState==='visible')$('editing').hidden=false;});}else commitDraft();
  }else{if(selected&&unlocked)$('editing').hidden=false;pickingAttachment=false;scheduleSync();}
