@@ -45,7 +45,7 @@ public class NotesHostActivity extends ComponentActivity {
     private static final String DROPBOX_KEY = BuildConfig.DROPBOX_APP_KEY;
     private static final String[] DROPBOX_SCOPES={"files.content.read","files.content.write","files.metadata.read"};
     private static final DbxRequestConfig DBX_CONFIG=DbxRequestConfig.newBuilder("Notepad/0.4").build();
-    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","checklist.js","model.js","lock.js","cloud.js","backup.js","manifest.webmanifest","icon-192.png","icon-512.png","sw.js"));
+    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","checklist.js","model.js","lock.js","cloud.js","backup.js","markdown-import.js","marked.esm.js","manifest.webmanifest","icon-192.png","icon-512.png","sw.js"));
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private final Map<String,Export> exports=new HashMap<>();
     private static final long MAX_EXPORT=250_000_000;
@@ -213,6 +213,10 @@ public class NotesHostActivity extends ComponentActivity {
 
         @JavascriptInterface public void checkForUpdates(){runOnUiThread(()->{if(updater!=null)updater.check();});}
 
+        @JavascriptInterface public void authenticateFolder(String request,String ignoredId,String ignoredSalt){
+            if(request==null||request.length()>128)return;
+            runOnUiThread(()->noteVault.authenticateFolder((status,value)->noteUnlockResult(request,status,null)));
+        }
         @JavascriptInterface public boolean hasNoteRecovery(String id,String salt){return noteVault!=null&&noteVault.hasRecovery(id,salt);}
         @JavascriptInterface public boolean cacheNoteRecovery(String id,String salt,String token){return noteVault!=null&&noteVault.cacheRecovery(id,salt,token);}
         @JavascriptInterface public String noteRecoveryForSync(String id,String salt){return noteVault==null?"":noteVault.recoveryForSync(id,salt);}
@@ -224,6 +228,10 @@ public class NotesHostActivity extends ComponentActivity {
         @JavascriptInterface public void unlockNote(String request,String id,String salt){
             if(request==null||request.length()>128)return;
             runOnUiThread(()->noteVault.unlock(id,salt,(status,value)->noteUnlockResult(request,status,value)));
+        }
+        @JavascriptInterface public void migrateLegacyNoteUnlock(String request,String id,String salt){
+            if(request==null||request.length()>128)return;
+            runOnUiThread(()->noteVault.migrateLegacy(id,salt,(status,value)->noteUnlockResult(request,status,value)));
         }
         @JavascriptInterface public void forgetNoteUnlock(String id,String salt){runOnUiThread(()->noteVault.forget(id,salt));}
 

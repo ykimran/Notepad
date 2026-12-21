@@ -1,4 +1,4 @@
-// Standard ZIP, stored entries only, UTF-8 file names. No external dependencies.
+// Standard ZIP writer and bounded stored/deflate reader. UTF-8 file names.
 const encoder=new TextEncoder(),decoder=new TextDecoder();
 const crcTable=Uint32Array.from({length:256},(_,i)=>{let x=i;for(let j=0;j<8;j++)x=x&1?0xedb88320^(x>>>1):x>>>1;return x>>>0});
 export function crc32(bytes){let crc=0xffffffff;for(const b of bytes)crc=crcTable[(crc^b)&255]^(crc>>>8);return (crc^0xffffffff)>>>0;}
@@ -20,21 +20,40 @@ export function zip(entries){
  const end=header(22);u32(end.d,0,0x06054b50);u16(end.d,8,entries.length);u16(end.d,10,entries.length);u32(end.d,12,centralSize);u32(end.d,16,offset);
  return new Blob([...parts,...directory,end.bytes],{type:'application/zip'});
 }
+async function inflateEntry(packed,length){
+ if(typeof DecompressionStream!=='function')throw Error('Update Android System WebView to import compressed ZIP files.');
+ let stream;
+ try{stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));}
+ catch{throw Error('Compressed ZIP files require an updated Android System WebView.');}
+ const reader=stream.getReader(),out=new Uint8Array(length);let offset=0;
+ try{
+  for(;;){const {done,value}=await reader.read();if(done)break;if(offset+value.length>length)throw Error('ZIP entry exceeds its declared size.');out.set(value,offset);offset+=value.length;}
+  if(offset!==length)throw Error('Truncated compressed ZIP entry.');
+  return out;
+ }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+}
 export async function readZip(file){
- if(file.size>250_000_000)throw Error('Backup exceeds 250 MB.');
+ if(file.size>250_000_000)throw Error('ZIP exceeds 250 MB.');
  const bytes=new Uint8Array(await file.arrayBuffer()),v=new DataView(bytes.buffer),g16=o=>v.getUint16(o,true),g32=o=>v.getUint32(o,true);
  let pos=bytes.length-22;while(pos>=Math.max(0,bytes.length-65557)&&(g32(pos)!==0x06054b50||pos+22+g16(pos+20)!==bytes.length))pos--;
  if(pos<Math.max(0,bytes.length-65557)||g16(pos+4)||g16(pos+6)||g16(pos+8)!==g16(pos+10))throw Error('Unsupported or damaged ZIP.');
- const count=g16(pos+10),size=g32(pos+12),start=g32(pos+16);if(start+size!==pos)throw Error('Invalid ZIP directory.');
- let p=start;const files=new Map();
+ const count=g16(pos+10),size=g32(pos+12),start=g32(pos+16);if(start+size!==pos||count===65535)throw Error('Invalid or ZIP64 directory.');
+ let p=start,total=0;const files=new Map(),paths=new Set();
  for(let i=0;i<count;i++){
   if(p+46>pos||g32(p)!==0x02014b50)throw Error('Invalid ZIP entry.');
   const flag=g16(p+8),method=g16(p+10),crc=g32(p+16),packed=g32(p+20),length=g32(p+24),n=g16(p+28),extra=g16(p+30),comment=g16(p+32),o=g32(p+42);
-  if(flag&1||method!==0||packed!==length||p+46+n+extra+comment>pos||o+30>start||g32(o)!==0x04034b50)throw Error('Only Memento uncompressed backups are supported.');
-  const name=decoder.decode(bytes.subarray(p+46,p+46+n));if(!safePath(name)||files.has(name))throw Error('Invalid ZIP path.');
-  const begin=o+30+g16(o+26)+g16(o+28);if(begin+length>start)throw Error('Truncated ZIP entry.');
-  const data=bytes.subarray(begin,begin+length);if(crc32(data)!==crc)throw Error('Backup checksum mismatch.');
-  files.set(name,data);p+=46+n+extra+comment;
+  if(flag&1||![0,8].includes(method)||(method===0&&packed!==length)||p+46+n+extra+comment>pos||o+30>start||g32(o)!==0x04034b50||g16(o+8)!==method)throw Error('Unsupported encrypted or damaged ZIP entry.');
+  const name=decoder.decode(bytes.subarray(p+46,p+46+n)),directory=name.endsWith('/'),path=directory?name.slice(0,-1):name;
+  if(!safePath(path)||/^[A-Za-z]:/.test(path)||paths.has(name))throw Error('Invalid or duplicate ZIP path.');paths.add(name);
+  const localNameLength=g16(o+26),begin=o+30+localNameLength+g16(o+28);
+  if(begin+packed>start||decoder.decode(bytes.subarray(o+30,o+30+localNameLength))!==name)throw Error('Truncated or invalid ZIP entry.');
+  total+=length;if(total>250_000_000||length>250_000_000)throw Error('Expanded ZIP exceeds 250 MB.');
+  p+=46+n+extra+comment;
+  if(directory){if(length!==0)throw Error('Invalid ZIP directory entry.');continue;}
+  const compressed=bytes.subarray(begin,begin+packed);
+  const data=method===0?compressed:await inflateEntry(compressed,length);
+  if(crc32(data)!==crc)throw Error('Backup checksum mismatch.');
+  files.set(name,data);
  }
  if(p!==pos)throw Error('Invalid ZIP size.');return files;
 }

@@ -52,7 +52,7 @@ final class NoteUnlockVault {
                 (id + "\n" + salt).getBytes(StandardCharsets.UTF_8)), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
     }
     boolean has(String id, String salt) {
-        try { return prefs.contains(identity(id,salt)+".pin"); } catch (Exception e) { return false; }
+        try { String key=identity(id,salt);return prefs.contains(key+".bio")||prefs.contains(key+".recovery")||prefs.contains(key+".pin"); } catch (Exception e) { return false; }
     }
     void forget(String id, String salt) {
         try {
@@ -111,7 +111,7 @@ final class NoteUnlockVault {
     boolean cacheRecovery(String id,String salt,String token){
         try{
             String identity=identity(id,salt);
-            if(!prefs.contains(identity+".pin")||!isRecoveryKey(token))return false;
+            if((!prefs.contains(identity+".bio")&&!prefs.contains(identity+".pin")&&!prefs.contains(identity+".recovery"))||!isRecoveryKey(token))return false;
             if(prefs.contains(identity+".recovery"))return true;
             return prefs.edit().putString(identity+".recovery",protectRecovery(identity,token)).commit();
         }catch(Exception e){return false;}
@@ -193,82 +193,119 @@ final class NoteUnlockVault {
             if(next.apply(fields)){for(EditText field:fields)field.setText("");d.dismiss();if(dialog==d)dialog=null;}
         });
     }
+    // New note locks require the Android strong-biometric prompt. A legacy
+    // four-digit PIN is never offered as an ordinary unlock method.
     void enroll(String id,String salt,String secret,Result result) {
         if(!start(result))return;
         try {
             String identity=identity(id,salt);
             if(secret==null||secret.length()<8||secret.length()>512){finish("error",null);return;}
-            pinDialog("Set note PIN","Choose a 4-digit PIN for this device.","Continue",null,null,fields->{
-                String pin=fields[0].getText().toString();
-                if(!pin.matches("[0-9]{4}")){fields[0].setError("Enter four digits");return false;}
-                if(!pin.contentEquals(fields[1].getText())){fields[1].setError("PINs do not match");return false;}
-                try {
-                    String encrypted=seal(cipher(Cipher.ENCRYPT_MODE,pinKey(identity,pin),identity,null),secret,identity);
-                    // Commit before enabling the shortcut. The PIN is never stored.
-                    SharedPreferences.Editor update=prefs.edit().putString(identity+".pin",encrypted).remove(identity+".bio")
-                            .remove(identity+".attempts").remove(identity+".until").remove(identity+".elapsed");
-                    if(isRecoveryKey(secret))update.putString(identity+".recovery",protectRecovery(identity,secret)).putBoolean(identity+".account",true);
-                    if(!update.commit())
-                        throw new IllegalStateException("Cannot save PIN");
-                    if(canBiometric()) enrollBiometric(identity,secret,false);
-                    else finish("ok",null);
-                } catch(Exception ex){finish("error",null);}
-                return true;
-            },true);
+            if(!canBiometric()){finish("unavailable",null);return;}
+            enrollBiometric(identity,secret,false);
         } catch(Exception e){finish("error",null);}
     }
+    private SharedPreferences.Editor removeLegacyPin(SharedPreferences.Editor update,String identity){
+        return update.remove(identity+".pin").remove(identity+".attempts").remove(identity+".until").remove(identity+".elapsed");
+    }
     private void enrollBiometric(String identity,String secret,boolean unlockAfter) {
-        String output=unlockAfter?secret:null;
-        if(Build.VERSION.SDK_INT<28){finish("ok",output);return;}
+        if(!canBiometric()){finish("unavailable",null);return;}
         try {
             Cipher c=cipher(Cipher.ENCRYPT_MODE,newBioKey(identity),identity,null);
-            prompt("Enable biometric unlock","Use your fingerprint or supported face unlock", "Use PIN only",c,authenticated->{
+            prompt(unlockAfter?"Unlock note":"Lock note","Use your fingerprint",c,authenticated->{
                 try {
-                    if(!prefs.edit().putString(identity+".bio",seal(authenticated,secret,identity)).commit()) throw new IllegalStateException();
-                } catch(Exception ignored) {}
-                finish("ok",output);
-            },()->finish("ok",output));
-        } catch(Exception e){finish("ok",output);}
+                    SharedPreferences.Editor update=prefs.edit().putString(identity+".bio",seal(authenticated,secret,identity));
+                    if(isRecoveryKey(secret))update.putString(identity+".recovery",protectRecovery(identity,secret)).putBoolean(identity+".account",true);
+                    if(!removeLegacyPin(update,identity).commit())throw new IllegalStateException("Cannot save biometric key");
+                    finish("ok",unlockAfter?secret:null);
+                } catch(Exception ex){finish("error",null);}
+            });
+        } catch(Exception e){finish("error",null);}
+    }
+    private String cachedRecovery(String identity){
+        try{
+            String encrypted=prefs.getString(identity+".recovery",null);
+            if(encrypted==null)return null;
+            byte[][] data=blob(encrypted);
+            String token=unseal(cipher(Cipher.DECRYPT_MODE,recoveryMaster(),identity,data[0]),data[1],identity);
+            return isRecoveryKey(token)?token:null;
+        }catch(Exception e){return null;}
+    }
+    private void recoverLocal(String identity){
+        String token=cachedRecovery(identity);
+        if(token!=null){enrollBiometric(identity,token,true);return;}
+        finish(prefs.contains(identity+".pin")?"legacy":"recovery",null);
     }
     void unlock(String id,String salt,Result result) {
         if(!start(result))return;
         try {
             String identity=identity(id,salt);
-            if(!prefs.contains(identity+".pin")){finish("recovery",null);return;}
+            if(!canBiometric()){finish("unavailable",null);return;}
             String stored=prefs.getString(identity+".bio",null);
-            if(canBiometric() && stored!=null && Build.VERSION.SDK_INT>=28){
+            if(stored!=null){
                 try {
                     byte[][] data=blob(stored);
                     SecretKey key=(SecretKey)keyStore().getKey(bioAlias(identity),null);
                     Cipher c=cipher(Cipher.DECRYPT_MODE,key,identity,data[0]);
-                    prompt("Unlock note","Authenticate with your biometric","Use PIN",c,authenticated->{
-                        try {finish("ok",unseal(authenticated,data[1],identity));}
-                        catch(Exception ex){prefs.edit().remove(identity+".bio").commit();showPin(identity);}
-                    },()->showPin(identity));
+                    prompt("Unlock note","Use your fingerprint",c,authenticated->{
+                        try{
+                            String secret=unseal(authenticated,data[1],identity);
+                            SharedPreferences.Editor update=prefs.edit();
+                            if(isRecoveryKey(secret)&&!prefs.contains(identity+".recovery"))update.putString(identity+".recovery",protectRecovery(identity,secret)).putBoolean(identity+".account",true);
+                            // A successful biometric unwrap migrates the old PIN without prompting.
+                            if(!removeLegacyPin(update,identity).commit())throw new IllegalStateException();
+                            finish("ok",secret);
+                        }catch(Exception e){recoverLocal(identity);}
+                    });
                     return;
-                } catch(Exception ignored){prefs.edit().remove(identity+".bio").commit();} // Key can be invalidated when biometrics change.
+                }catch(Exception ignored){/* Invalidated key: the recovery copy still requires a fresh fingerprint. */}
             }
-            showPin(identity);
-        } catch(Exception e){finish("recovery",null);}
+            recoverLocal(identity);
+        }catch(Exception e){finish("recovery",null);}
     }
-    private void prompt(String title,String subtitle,String fallback,Cipher c,java.util.function.Consumer<Cipher> success,Runnable alternate) {
-        if(Build.VERSION.SDK_INT<28){alternate.run();return;}
-        // The callback is bound to this request; stale results after backgrounding are ignored.
-        int token=generation;
-        CancellationSignal cancel=new CancellationSignal();signal=cancel;
+    // Only used on an explicit request to migrate a legacy PIN-only note
+    // that has neither a usable biometric key nor a cached/account recovery key.
+    void migrateLegacy(String id,String salt,Result result){
+        if(!start(result))return;
+        try{
+            String identity=identity(id,salt);
+            if(!canBiometric()){finish("unavailable",null);return;}
+            if(!prefs.contains(identity+".pin")){finish("recovery",null);return;}
+            String token=cachedRecovery(identity);
+            if(token!=null){enrollBiometric(identity,token,true);return;}
+            showPin(identity);
+        }catch(Exception e){finish("error",null);}
+    }
+    // A fresh strong biometric challenge for the device-local folder privacy gate.
+    void authenticateFolder(Result result){
+        if(!start(result))return;
+        if(!canBiometric()){finish("unavailable",null);return;}
+        try{
+            String identity="folder-access-v1";
+            Cipher challenge=cipher(Cipher.ENCRYPT_MODE,newBioKey(identity),identity,null);
+            prompt("Unlock folder","Use your fingerprint",challenge,authenticated->{
+                try{authenticated.doFinal(new byte[]{1});finish("ok",null);}
+                catch(Exception e){finish("error",null);}
+                finally{try{keyStore().deleteEntry(bioAlias(identity));}catch(Exception ignored){}}
+            });
+        }catch(Exception e){finish("error",null);}
+    }
+    private void prompt(String title,String subtitle,Cipher c,java.util.function.Consumer<Cipher> success) {
+        if(!canBiometric()){finish("unavailable",null);return;}
+        int token=generation;CancellationSignal cancel=new CancellationSignal();signal=cancel;
         BiometricPrompt.Builder builder=new BiometricPrompt.Builder(activity).setTitle(title).setSubtitle(subtitle)
-                .setNegativeButton(fallback,activity.getMainExecutor(),(d,w)->{if(token==generation&&pending!=null){signal=null;alternate.run();}});
+                .setNegativeButton("Cancel",activity.getMainExecutor(),(d,w)->{if(token==generation&&pending!=null)finish("cancel",null);});
         if(Build.VERSION.SDK_INT>=30)builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG);
         builder.build().authenticate(new BiometricPrompt.CryptoObject(c),cancel,activity.getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
             @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result){
                 if(token!=generation||pending==null||signal!=cancel)return;signal=null;
-                if(result.getCryptoObject()==null||result.getCryptoObject().getCipher()==null){alternate.run();return;}
+                if(result.getCryptoObject()==null||result.getCryptoObject().getCipher()==null){finish("error",null);return;}
                 success.accept(result.getCryptoObject().getCipher());
             }
             @Override public void onAuthenticationError(int code,CharSequence message){
                 if(token!=generation||pending==null||signal!=cancel)return;signal=null;
-                if((code==BiometricPrompt.BIOMETRIC_ERROR_CANCELED||code==BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED)&&!"Use PIN only".equals(fallback))finish("cancel",null);
-                else alternate.run();
+                if(code==BiometricPrompt.BIOMETRIC_ERROR_CANCELED||code==BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED)finish("cancel",null);
+                else if(code==BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT||code==BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS)finish("unavailable",null);
+                else finish("error",null);
             }
         });
     }
@@ -280,7 +317,7 @@ final class NoteUnlockVault {
     }
     private void showPin(String identity){
         if(pending==null)return;
-        pinDialog("Unlock note","Enter your 4-digit PIN.","Unlock",prefs.getBoolean(identity+".account",false)?null:"Password",()->finish("recovery",null),fields->{
+        pinDialog("Migrate old note lock","Enter your previous PIN one last time, then authenticate with your fingerprint.","Continue",null,null,fields->{
             long wait=waitMillis(identity);
             if(wait>0){fields[0].setError("Try again in "+((wait+999)/1000)+" seconds");return false;}
             String pin=fields[0].getText().toString();
@@ -291,8 +328,7 @@ final class NoteUnlockVault {
                 if(!prefs.edit().remove(identity+".attempts").remove(identity+".until").remove(identity+".elapsed").commit()){
                     finish("error",null);return true;
                 }
-                if(canBiometric()&&!prefs.contains(identity+".bio"))enrollBiometric(identity,secret,true);
-                else finish("ok",secret);return true;
+                enrollBiometric(identity,secret,true);return true;
             }catch(Exception e){
                 int attempts=Math.min(20,prefs.getInt(identity+".attempts",0)+1);
                 long delay=attempts<5?0:Math.min(900_000L,30_000L<<(Math.min(5,attempts-5)));

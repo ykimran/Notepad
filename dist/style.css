@@ -214,3 +214,10 @@ body.dark #body span:is([style*="background-color: rgb(255, 226, 154)"],[style*=
  #settings .switch-label input[type=checkbox]::after{transition:transform 120ms ease}
  @keyframes settings-in{from{opacity:.7;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 }
+
+#syncAdvanced[open]{display:flex;flex-direction:column;gap:12px}
+#syncAdvanced #cloudAdvanced{display:flex;flex-direction:column;gap:12px}
+
+#settings h3{display:flex;align-items:center;gap:10px}
+#settings h3 svg{width:23px;height:23px;color:var(--accent)}
+.settings-about{display:flex;align-items:center;gap:12px}.settings-about img{border-radius:12px}.settings-about strong{font-size:18px;font-weight:600}.settings-website{display:inline-flex;align-items:center;gap:7px;color:var(--accent);text-decoration:none;overflow-wrap:anywhere}.settings-website svg{width:18px;height:18px}

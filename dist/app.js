@@ -1,7 +1,7 @@
 import {continueChecklist} from './checklist.js';
 import {createHistory} from './history.js';
 import {createAccountNoteKey,createNoteKey,sealNote,openSealedNote,openWithRecoveryKey,isRecoveryKey,recoveryKeyFromPassword} from './lock.js';
-import {createMarkdownArchive,snapshotFromZip} from './backup.js';
+import {createMarkdownArchive,readZip} from './backup.js';
 import {uid,emptyState,edit,mergeRecords,snapshot,validateSnapshot,listVersions} from './model.js';
 import {authorize,connected,clearAuth,restoreAuth,handleRedirect,loadGoogle,cloudList,cloudRead,cloudWrite,cloudWriteRecovery,isNoteSnapshot,recoveryName,redirectUri,nativeAvailable,nativeConfig,refreshNativeAuth,pendingDropboxCode,completeDropboxCode} from './cloud.js';
 const $=id=>document.getElementById(id), icon=id=>'<svg aria-hidden="true"><use href="#i-'+id+'"/></svg>';
@@ -51,14 +51,19 @@ function noteMatches(v,query){
  if(p.search!==null)return p.search.includes(query);
  return [p.title,plain(v.body),...(v.attachments||[]).map(a=>a.name)].join(' ').toLowerCase().includes(query);
 }
-function allFolders(){const map=new Map();for(const f of listVersions(state,'folder'))if(!f.value.deleted&&!map.has(f.id))map.set(f.id,f);return [...map.values()].sort((a,b)=>a.value.name.localeCompare(b.value.name));}
+let folderGrant=null,folderTrash=null;
+const folderLocked=id=>Array.isArray(state?.prefs?.lockedFolders)&&state.prefs.lockedFolders.includes(id);
+const folderAccess=id=>!folderLocked(id)||folderGrant===id;
+const visibleNotes=()=>allNotes().filter(n=>!folderLocked(n.value.folder)||(folderGrant===n.value.folder&&(folder===folderGrant||folderTrash===folderGrant)));
+async function authenticateFolder(){if(!nativeAvailable()||!window.MementoNative.authenticateFolder){toast('Folder lock requires Android fingerprint authentication.');return false;}const a=await nativeUnlock('authenticateFolder','','');if(a.status==='unavailable')toast('Set up a fingerprint in Android Settings first.');else if(a.status==='error')toast('Fingerprint authentication failed.');return a.status==='ok'&&document.visibilityState!=='hidden';}
+function allFolders(){const map=new Map();for(const f of listVersions(state,'folder'))if((!f.value.deleted||folderLocked(f.id))&&!map.has(f.id))map.set(f.id,f);return [...map.values()].sort((a,b)=>a.value.name.localeCompare(b.value.name));}
 function getFolder(id){return allFolders().find(f=>f.id===id);}
 function folderName(id){return id==='all'?'All Notes':id==='trash'?'Recently Deleted':getFolder(id)?.value.name||'All Notes';}
 function allNotes(){return listVersions(state,'note').filter(n=>!n.value.deleted);}
 function findHead(){if(!selected)return null;return listVersions(state,'note').find(n=>n.id===selected.id&&n.rev===selected.rev);}
-function noteInFolder(n,id){if(id==='trash')return n.value.trashed;if(n.value.trashed)return false;return id==='all'||n.value.folder===id;}
+function noteInFolder(n,id){const f=n.value.folder;if(id==='trash')return n.value.trashed&&(folderTrash?f===folderTrash&&folderAccess(f):!folderLocked(f));if(n.value.trashed)return false;if(folderLocked(f))return id===f&&folderGrant===f;return id==='all'||f===id;}
 function view(v){$('main').dataset.view=v;if(v!=='editor')setActiveCell(null);updateToolbarVisibility();publishNativeList();}
-function renderFolders(){const nav=$('folderRows');nav.replaceChildren();let total=0,trash=0;const counts=new Map();for(const n of allNotes()){if(n.value.trashed)trash++;else{total++;counts.set(n.value.folder,(counts.get(n.value.folder)||0)+1);}}const mkGroup=(name,rows)=>{const g=el('div','folder-group');g.append(el('div','group-label',name));for(const row of rows){const b=el('button','folder-row'+(folder===row.id?' active':''));b.innerHTML=icon(row.icon);b.append(el('span','folder-name',row.name),el('span','count',String(row.id==='all'?total:row.id==='trash'?trash:counts.get(row.id)||0)));b.onclick=()=>chooseFolder(row.id);g.append(b);}nav.append(g);};mkGroup('My Library',[{id:'all',name:'All Notes',icon:'notes'},...allFolders().map(f=>({id:f.id,name:f.value.name,icon:'folder'}))]);mkGroup('Other',[{id:'trash',name:'Recently Deleted',icon:'trash'}]);}
+function renderFolders(){const nav=$('folderRows');nav.replaceChildren();let total=0,trash=0;const counts=new Map();for(const n of allNotes()){if(folderLocked(n.value.folder))continue;if(n.value.trashed)trash++;else{total++;counts.set(n.value.folder,(counts.get(n.value.folder)||0)+1);}}const mkGroup=(name,rows)=>{const g=el('div','folder-group');g.append(el('div','group-label',name));for(const row of rows){const b=el('button','folder-row'+(folder===row.id?' active':''));b.innerHTML=icon(row.icon);b.append(el('span','folder-name',row.name),el('span','count',folderLocked(row.id)?'':String(row.id==='all'?total:row.id==='trash'?trash:counts.get(row.id)||0)));b.onclick=()=>chooseFolder(row.id);g.append(b);}nav.append(g);};mkGroup('My Library',[{id:'all',name:'All Notes',icon:'notes'},...allFolders().map(f=>({id:f.id,name:f.value.name,icon:folderLocked(f.id)?'lock':'folder'}))]);mkGroup('Other',[{id:'trash',name:'Recently Deleted',icon:'trash'}]);}
 function holdMenu(button,n){
  let timer=null,start=null,held=false;
  const cancel=()=>{clearTimeout(timer);timer=null;start=null;};
@@ -175,9 +180,26 @@ function clearEditor(){
 function updateDate(time){const d=new Date(time);$('date').replaceChildren(el('span','',d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})),el('span','',d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})));$('date').dateTime=d.toISOString();$('date').hidden=false;}
 async function leaveEditor(target='list',message=''){
  if(navigating)return;navigating=true;
- try{if(!await flushDraft())return;clearEditor();view(target);renderList();if(message)toast(message);}finally{navigating=false;}
+ try{if(!await flushDraft())return;clearEditor();if(target==='folders'){folderGrant=null;folderTrash=null;folder='all';$('search').value='';renderFolders();}view(target);renderList();if(message)toast(message);}finally{navigating=false;}
 }
-async function chooseFolder(id){if(navigating)return;navigating=true;try{if(!await flushDraft())return;folder=id;$('search').value='';clearEditor();renderFolders();renderList();view('list');}finally{navigating=false;}}
+async function chooseFolder(id,trashScope=null){if(navigating)return;navigating=true;try{if(!await flushDraft())return;const target=trashScope||id;if(folderLocked(target)&&folderGrant!==target&&!await authenticateFolder())return;folderGrant=folderLocked(target)?target:null;folderTrash=trashScope;folder=id;$('search').value='';clearEditor();renderFolders();renderList();view('list');}finally{navigating=false;}}
+async function toggleFolderLock(id){
+ if(!getFolder(id)||!await authenticateFolder())return;
+ const locks=new Set(Array.isArray(state.prefs.lockedFolders)?state.prefs.lockedFolders:[]);
+ if(locks.has(id)){locks.delete(id);folderGrant=null;toast('Folder lock removed');}
+ else{locks.add(id);folderGrant=null;folderTrash=null;folder='all';$('search').value='';clearEditor();toast('Folder locked');}
+ state.prefs.lockedFolders=[...locks];await persist();renderFolders();renderList();if(folder==='all')view('folders');
+}
+function relockFolder(){
+ if(!folderGrant)return false;
+ folderGrant=null;folderTrash=null;folder='all';$('search').value='';closePhoto();
+ if(menu.open)menu.close();
+ if($('toolPrompt')?.open)$('toolPrompt').close();
+ $('editing').hidden=true;view('folders');renderFolders();renderList();
+ // Seal or save the active note before dropping editor state.
+ flushDraft().then(ok=>{if(ok&&!folderGrant){clearEditor();renderList();}}).catch(()=>{});
+ return true;
+}
 function showEditor(n,value,session=null){
  clearEditor();selected={id:n.id,rev:n.rev};draft=structuredClone(value);unlocked=session;dirty=false;
  $('editing').hidden=false;$('emptyEditor').hidden=true;$('tools').hidden=draft.trashed;$('editorMenu').disabled=false;$('done').disabled=false;
@@ -190,9 +212,9 @@ const lookup=n=>allNotes().find(x=>x.id===n.id&&x.rev===n.rev);
 async function refreshTarget(n){
  const ref=selected?.id===n.id&&selected.rev===n.rev?selected:n;
  if(!await flushDraft())return null;
- const current=lookup(ref);if(!current)toast('Note changed. Open the latest version and try again.');return current||null;
+ const current=lookup(ref);if(current&&!folderAccess(current.value.folder))return null;if(!current)toast('Note changed. Open the latest version and try again.');return current||null;
 }
-// Android PIN/biometric shortcuts only unwrap the portable encrypted note password.
+// Android biometrics authenticate the portable encrypted note key.
 const nativeNoteLock=()=>nativeAvailable()&&typeof window.MementoNative.enrollNoteUnlock==='function'&&typeof window.MementoNative.unlockNote==='function';
 let nativeUnlockRequest=null;
 window.mementoNoteUnlockResult=result=>{
@@ -227,8 +249,7 @@ async function accountRecovery(note){
   const data=await cloudRead(p,file);if(data?.v!==1||data.salt!==salt||!isRecoveryKey(data.key))continue;
   let opened;try{opened=await openWithRecoveryKey(note.value,data.key);}catch{continue;}
   if(nativeNoteLock()){
-   // Never bypass an enrolled device PIN with a silently cached cloud account.
-   if(window.MementoNative.hasNoteUnlock(note.id,salt))return null;
+   // Recovered account keys still require a successful device biometric enrollment.
    const result=await nativeUnlock('enrollNoteUnlock',note.id,salt,data.key);
    if(result.status!=='ok')return null;
   }
@@ -236,29 +257,38 @@ async function accountRecovery(note){
  }
  return null;
 }
+async function decryptAuthenticated(note,auth){
+ if(auth.status!=='ok'||typeof auth.secret!=='string')return null;
+ const opened=isRecoveryKey(auth.secret)?await openWithRecoveryKey(note.value,auth.secret):await openSealedNote(note.value,auth.secret);
+ if(!isRecoveryKey(auth.secret))rememberLegacyRecovery(note,auth.secret);
+ return opened;
+}
 async function openLockedNote(note){
  const salt=note.value.lock.salt,local=nativeNoteLock()&&window.MementoNative.hasNoteUnlock(note.id,salt);
+ let legacy=false;
  if(local){
   const auth=await nativeUnlock('unlockNote',note.id,salt);
-  if(auth.status==='ok'&&typeof auth.secret==='string'){
-   try{
-    const opened=isRecoveryKey(auth.secret)?await openWithRecoveryKey(note.value,auth.secret):await openSealedNote(note.value,auth.secret);
-    if(!isRecoveryKey(auth.secret))rememberLegacyRecovery(note,auth.secret);
-    return opened;
-   }catch{toast('Could not decrypt note.');}
-  }else if(auth.status==='cancel')return null;
-  if(note.value.lock.account){toast('Use your device PIN or biometric to unlock.');return null;}
- }else {
-  try{const recovered=await accountRecovery(note);if(recovered)return recovered;}catch{}
-  if(note.value.lock.account){toast('Connect and sync the cloud account used to back up this note.');return null;}
+  if(auth.status==='ok'){try{return await decryptAuthenticated(note,auth);}catch{toast('Could not decrypt note.');return null;}}
+  if(auth.status==='cancel')return null;
+  if(auth.status==='unavailable'){toast('Set up a fingerprint in Android Settings first.');return null;}
+  if(auth.status==='error'){toast('Fingerprint authentication failed. Try again.');return null;}
+  legacy=auth.status==='legacy';
  }
- // Compatibility with older password-protected notes.
+ try{const recovered=await accountRecovery(note);if(recovered)return recovered;}catch{}
+ if(legacy&&nativeNoteLock()&&typeof window.MementoNative.migrateLegacyNoteUnlock==='function'){
+  if(!confirm('This older note has no biometric or recovery key. Use its previous PIN once to migrate to fingerprint?'))return null;
+  const migrated=await nativeUnlock('migrateLegacyNoteUnlock',note.id,salt);
+  if(migrated.status==='ok'){try{return await decryptAuthenticated(note,migrated);}catch{toast('Could not decrypt note.');}}
+  return null;
+ }
+ if(note.value.lock.account){toast('Connect and sync the cloud account used to back up this note.');return null;}
+ // Older encrypted backups retain their original password for migration only.
  const result=await askPassword(false,async password=>({opened:await openSealedNote(note.value,password),password}));
  if(!result)return null;
  if(nativeNoteLock()&&document.visibilityState!=='hidden'){
   const token=await recoveryKeyFromPassword(result.password,salt);
   const auth=await nativeUnlock('enrollNoteUnlock',note.id,salt,token);
-  if(auth.status!=='ok')return null;
+  if(auth.status!=='ok'){if(auth.status==='unavailable')toast('Set up a fingerprint in Android Settings first.');return null;}
   scheduleSync();
  }
  return result.opened;
@@ -267,11 +297,12 @@ async function openNote(n){
  if(navigating)return;navigating=true;
  try{
   const current=await refreshTarget(n);if(!current)return;
+  if(folderLocked(current.value.folder)&&!(folderGrant===current.value.folder&&(folder===folderGrant||folderTrash===folderGrant))){toast('Open the locked folder first.');return;}
   if(current.value.lock){
    if(unlocked&&selected?.id===current.id&&selected.rev===current.rev){view('editor');return;}
    clearEditor();view('list');renderList();
    const result=await openLockedNote(current);
-   if(!result||document.visibilityState==='hidden')return;
+   if(!result||document.visibilityState==='hidden'||!folderAccess(current.value.folder))return;
    if(!lookup(current)){toast('Note changed. Please reopen it.');return;}
    // Enforce the same attachment and markup validation used for imported notes.
    const validated=validateSnapshot({schema:1,records:{[current.id]:{kind:'note',heads:[{...current,value:{...result.value,lock:undefined}}]}}}).records[current.id].heads[0].value;
@@ -280,7 +311,7 @@ async function openNote(n){
  }catch(e){toast(e.message||'Could not open note.');}finally{navigating=false;}
 }
 async function createNote(){
- if(folder==='trash'||navigating)return;navigating=true;
+ if(folder==='trash'||navigating||!folderAccess(folder))return;navigating=true;
  try{if(!await flushDraft())return;const id=uid(),v={title:'',body:'',folder:folder==='all'?'':folder,pinned:false,deleted:false,trashed:false,attachments:[]};
  const h=edit(state,'note',id,v);save();renderFolders();showEditor({id,...h,conflict:false},v);$('title').focus();}finally{navigating=false;}
 }
@@ -327,7 +358,8 @@ function commitDraft(){
 }
 async function flushDraft(){do{if(!await commitDraft())return false;}while(dirty);return true;}
 async function patchTarget(n,patch,notice=''){
- const current=await refreshTarget(n);if(!current)return;
+ const current=await refreshTarget(n);if(!current||!folderAccess(current.value.folder))return;
+ if(patch.folder&&folderLocked(patch.folder)&&!folderAccess(patch.folder)&&!await authenticateFolder())return;
  const isSelected=selected?.id===current.id&&selected.rev===current.rev;
  let v={...current.value,...patch};
  if(patch.deleted){if(current.value.lock)forgetNativeUnlock(current.id,current.value.lock.salt);v={...v,title:'',body:'',attachments:[],pinned:false};delete v.lock;}
@@ -368,7 +400,7 @@ async function lockTarget(n){
    const auth=await nativeUnlock('enrollNoteUnlock',current.id,sealed.lock.salt,token);
    if(auth.status!=='ok'||document.visibilityState==='hidden'){
     forgetNativeUnlock(current.id,sealed.lock.salt);
-    if(auth.status==='error')toast('Could not set device unlock.');
+    if(auth.status==='unavailable')toast('Set up a fingerprint in Android Settings first.');else if(auth.status==='error')toast('Could not set fingerprint lock.');
     return;
    }
   }else sealed=await askPassword(true,async password=>sealNote(current.value,await createNoteKey(password)));
@@ -457,12 +489,12 @@ menu.addEventListener('cancel',e=>{e.preventDefault();closeMenu();});
 menu.addEventListener('close',()=>{clearMenuTip();menuOutsidePointer=null;if(!menu.open)clearMenuFocus();});
 window.addEventListener('resize',()=>{if(menu.open&&menu.classList.contains('context-menu'))closeMenu();});
 function showNoteMenu(n=findHead(),anchor=null){
- if(!n||navigating)return;const v=n.value;
+ if(!n||navigating||!folderAccess(n.value.folder))return;const v=n.value;
  const isUnlocked=!!(unlocked&&selected?.id===n.id&&selected?.rev===n.rev);
  if(v.trashed){showMenu('Note options',[['Restore note',()=>patchTarget(n,{trashed:false},'Note restored'),false,'restore'],['Delete permanently',()=>{if(confirm('Permanently delete this note? Earlier cloud snapshots may remain until those devices sync.'))return patchTarget(n,{deleted:true},'Note deleted');},true,'trash']],true,anchor);return;}
  const items=[
   [v.pinned?'Unpin note':'Pin note',()=>patchTarget(n,{pinned:!v.pinned}),false,v.pinned?'pin-off':'pin'],
-  ['Move note',()=>showMenu('Move note',[['All Notes',()=>patchTarget(n,{folder:''},'Note moved')],...allFolders().map(f=>[f.value.name,()=>patchTarget(n,{folder:f.id},'Note moved')])]),false,'move'],
+  ['Move note',()=>showMenu('Move note',[['All Notes',()=>patchTarget(n,{folder:''},'Note moved')],...allFolders().map(f=>[f.value.name+(folderLocked(f.id)?' (locked)':''),()=>patchTarget(n,{folder:f.id},'Note moved')])]),false,'move'],
   [v.lock?(isUnlocked?'Lock now':'Unlock note'):'Lock note',()=>v.lock?(isUnlocked?leaveEditor('list','Note locked'):openNote(n)):lockTarget(n),false,v.lock&&!isUnlocked?'unlock':'lock'],
  ];
  if(isUnlocked)items.push(['Remove lock',()=>removePassword(n),false,'unlock']);
@@ -472,7 +504,7 @@ function showNoteMenu(n=findHead(),anchor=null){
  items.push(['Delete note',()=>patchTarget(n,{trashed:true},'Moved to Recently Deleted'),true,'trash']);
  showMenu('Note options',items,true,anchor);
 }
-function showListMenu(){const f=getFolder(folder),items=[['Settings',()=>showSettings()],['Sort by last edited',()=>{sort='updated';renderList();}],['Sort by title',()=>{sort='title';renderList();}]];if(f){items.push(['Rename folder',()=>openEntry('Rename folder',f.value.name,name=>{if(allFolders().some(x=>x.id!==f.id&&x.value.name.toLowerCase()===name.toLowerCase()))throw Error('That name is already in use.');edit(state,'folder',f.id,{name,deleted:false},f.rev);save();renderFolders();renderList();})],['Delete folder',()=>{if(confirm('Delete this folder? Its notes will move to All Notes.')){edit(state,'folder',f.id,{...f.value,deleted:true},f.rev);save();chooseFolder('all');}},true]);}showMenu('Folder options',items);}
+function showListMenu(){const f=getFolder(folder),items=[['Settings',()=>showSettings()],['Sort by last edited',()=>{sort='updated';renderList();}],['Sort by title',()=>{sort='title';renderList();}]];if(f){if(nativeAvailable()&&window.MementoNative.authenticateFolder)items.push([folderLocked(f.id)?'Remove folder lock':'Lock folder',()=>{if(folderLocked(f.id)||confirm('Require fingerprint to open this folder on this device? This hides its notes in the app; it does not encrypt them.'))return toggleFolderLock(f.id); }]);if(folderLocked(f.id)&&folderGrant===f.id)items.push(['Recently deleted in folder',()=>chooseFolder('trash',f.id)]);items.push(['Rename folder',()=>openEntry('Rename folder',f.value.name,name=>{if(allFolders().some(x=>x.id!==f.id&&x.value.name.toLowerCase()===name.toLowerCase()))throw Error('That name is already in use.');edit(state,'folder',f.id,{name,deleted:false},f.rev);save();renderFolders();renderList();})],['Delete folder',()=>{if(confirm('Delete this folder? Its notes will move to All Notes.')){edit(state,'folder',f.id,{...f.value,deleted:true},f.rev);if(folderLocked(f.id))state.prefs.lockedFolders=state.prefs.lockedFolders.filter(id=>id!==f.id);save();chooseFolder('all');}},true]);}showMenu('Folder options',items);}
 let range=null, activeCell=null;
 function cellFrom(node){const cell=(node?.nodeType===1?node:node?.parentElement)?.closest('td,th');return cell&&editor.contains(cell)?cell:null;}
 function setActiveCell(cell){
@@ -670,7 +702,7 @@ function changeIndent(delta){
 function safeExternalUrl(raw){try{const u=new URL(raw);return u.protocol==='https:'&&!!u.hostname&&!u.username&&!u.password;}catch{return false;}}
 function refreshEmbeds(){
  for(const a of editor.querySelectorAll('a[data-embed="note"]')){
-  const id=a.getAttribute('href')?.slice(6),note=allNotes().find(n=>n.id===id&&!n.value.trashed);
+  const id=a.getAttribute('href')?.slice(6),note=visibleNotes().find(n=>n.id===id&&!n.value.trashed);
   a.dataset.notePreview=!note?'Note unavailable':note.value.lock?'Locked note':plain(note.value.body).replace(/\s+/g,' ').slice(0,180)||'No additional text';
  }
 }
@@ -683,7 +715,7 @@ function openToolPrompt(kind){
  $('toolValueLabel').hidden=noteMode;$('toolNoteLabel').hidden=!noteMode;$('toolLabelRow').hidden=tag||kind==='embed';
  $('toolValueName').textContent=tag?'Tag':'HTTPS URL';$('toolValue').value='';$('toolLabel').value=promptSelectedText.slice(0,240);$('toolPromptError').textContent='';
  const options=$('toolNote');options.replaceChildren();
- if(noteMode)for(const n of allNotes().filter(n=>!n.value.trashed&&n.id!==selected?.id)){const op=el('option','',noteTitle(n.value));op.value=n.id;options.append(op);}
+ if(noteMode)for(const n of visibleNotes().filter(n=>!n.value.trashed&&n.id!==selected?.id)){const op=el('option','',noteTitle(n.value));op.value=n.id;options.append(op);}
  if(noteMode&&!options.options.length){toast('Create another note first.');return;}
  $('toolPrompt').showModal();(noteMode?options:$('toolValue')).focus();
 }
@@ -693,13 +725,13 @@ $('toolPromptForm').onsubmit=e=>{
  const kind=promptTool,noteMode=kind==='internal'||kind==='embed',raw=$('toolValue').value.trim();
  let html='',text='';
  if(kind==='tag'){const tag=raw.replace(/^#+/,'').replace(/\s+/g,'-');if(!tag||!/^[\p{L}\p{N}_/-]+$/u.test(tag)){ $('toolPromptError').textContent='Enter a tag using letters, numbers or hyphens.';return;}text='#'+tag+' ';}
- else if(noteMode){const note=allNotes().find(n=>n.id===$('toolNote').value&&!n.value.trashed);if(!note)return;const label=kind==='embed'?noteTitle(note.value):$('toolLabel').value.trim()||noteTitle(note.value);html='<a href="#note-'+escapeText(note.id)+'"'+(kind==='embed'?' data-embed="note"':'')+'>'+escapeText(label)+'</a>'+(kind==='embed'?'<div><br></div>':'&nbsp;');}
+ else if(noteMode){const note=visibleNotes().find(n=>n.id===$('toolNote').value&&!n.value.trashed);if(!note)return;const label=kind==='embed'?noteTitle(note.value):$('toolLabel').value.trim()||noteTitle(note.value);html='<a href="#note-'+escapeText(note.id)+'"'+(kind==='embed'?' data-embed="note"':'')+'>'+escapeText(label)+'</a>'+(kind==='embed'?'<div><br></div>':'&nbsp;');}
  else{if(!safeExternalUrl(raw)){$('toolPromptError').textContent='Enter a valid https:// address.';return;}html='<a href="'+escapeText(raw)+'">'+escapeText($('toolLabel').value.trim()||raw)+'</a>&nbsp;';}
  $('toolPrompt').close();if(html){fmt('insertHTML',html);refreshEmbeds();}else fmt('insertText',text);
 };
 editor.addEventListener('click',e=>{
  const a=e.target.closest('a[href]');if(!a||!editor.contains(a))return;e.preventDefault();
- const href=a.getAttribute('href');if(href.startsWith('#note-')){const n=allNotes().find(n=>n.id===href.slice(6)&&!n.value.trashed);if(n)openNote(n);else toast('Linked note is unavailable.');}
+ const href=a.getAttribute('href');if(href.startsWith('#note-')){const n=visibleNotes().find(n=>n.id===href.slice(6)&&!n.value.trashed);if(n)openNote(n);else toast('Linked note is unavailable.');}
  else if(safeExternalUrl(href)){if(nativeAvailable()&&window.MementoNative.openNoteLink)window.MementoNative.openNoteLink(href);else window.open(href,'_blank','noopener,noreferrer');}
 });
 function runTool(id){
@@ -764,7 +796,8 @@ function renderSettingsChoices(){
   for(const b of group.children){b.setAttribute('aria-pressed',String(b.dataset.value===select.value));b.disabled=select.disabled;}
  }
 }
-function showSettings(){if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();}}
+$('developerWebsite').onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink('https://ykimran.github.io');}};
+function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.10');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();}}
 window.mementoAppLockStatus=(enabled,message)=>{$('appLockToggle').checked=!!enabled;$('appLockToggle').disabled=false;$('appLockTiming').hidden=!enabled;$('appLockDelay').disabled=false;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';$('appLockStatus').textContent=message||'Require device authentication when opening Notepad.';renderSettingsChoices();};
 $('appLockToggle').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLock)return;$('appLockToggle').disabled=true;window.MementoNative.setAppLock($('appLockToggle').checked);};
 $('appLockDelay').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLockDelay)return;$('appLockDelay').disabled=true;window.MementoNative.setAppLockDelay($('appLockDelay').value);};
@@ -772,9 +805,9 @@ $('color').onchange=()=>{state.prefs.color=$('color').value;applyTheme();save();
 $('provider').onchange=()=>{clearAuth();state.prefs.provider=$('provider').value;save();updateCloudPanel();};
 $('clientKey').onchange=()=>{const p=state.prefs.provider;if(p==='none')return;clearAuth();state.prefs[p]=$('clientKey').value.trim();save();syncUI();};
 $('autoSync').onchange=()=>{state.prefs.autoSync=$('autoSync').checked;save();};
-function updateCloudPanel(){const p=state.prefs.provider;const cfg=nativeConfig();const nativeReady=nativeAvailable()&&(p==='google'&&cfg.google!==false||p==='dropbox'&&cfg.dropboxKey);$('keyLabel').hidden=!!nativeReady;$('cloudConfig').hidden=p==='none';if(p==='none'){syncUI();return;}$('keyLabel').firstChild.textContent=p==='google'?'Google OAuth client ID':'Dropbox app key';$('clientKey').value=state.prefs[p]||'';const setup=$('cloudSetup');setup.replaceChildren();if(nativeReady){setup.append(el('p','muted',p==='google'?'Use your Android Google account. Drive permission must be granted.':'Use your Dropbox account.'));if(p==='google'){const d=el('details');d.append(el('summary','','One-time developer registration'),el('p','','In Google Cloud, enable Drive API, configure consent and add your email as a test user. Create an Android OAuth client using:'));d.append(el('p','','Package: '+(cfg.packageName||'com.memento.notes')),el('p','','SHA-1: '+(cfg.sha1||'Read the signing certificate fingerprint from the APK.')));const a=el('a','','Google Cloud Console');a.href='https://console.cloud.google.com/apis/credentials';a.target='_blank';a.rel='noopener noreferrer';a.onclick=e=>{e.preventDefault();window.MementoNative.openExternal(a.href);};d.append(a);setup.append(d);}syncUI();return;}if(nativeAvailable()&&p==='google'){setup.append(el('p','muted','Google Drive authorization is not available in this build.'));syncUI();return;}const details=el('details');details.append(el('summary','','One-time account setup'));const p1=el('p','',p==='google'?'Create a Web application OAuth client in Google Cloud Console, enable Drive API, and add your own account as a test user if required. Add this authorized JavaScript origin:':'Create a Scoped access app with App folder access in Dropbox App Console. Enable files.content.read, files.content.write and files.metadata.read. Registration details:');const link=el('a','',p==='google'?'Google Cloud Console':'Dropbox App Console');link.href=p==='google'?'https://console.cloud.google.com/apis/credentials':'https://www.dropbox.com/developers/apps';link.target='_blank';link.rel='noopener noreferrer';if(nativeAvailable())link.onclick=e=>{e.preventDefault();window.MementoNative.openExternal(link.href);};const address=el('p','',p==='google'?location.origin:nativeAvailable()?'Native fallback: no redirect URI is needed.':redirectUri());details.append(p1,address,link,el('p','','Paste the app ID/key above (not a secret), then connect. Use the same app ID and account on your other devices.'));setup.append(details);if(p==='google'&&!nativeAvailable())loadGoogle().catch(()=>{});syncUI();}
-function syncUI(message){if(!state)return;const p=state.prefs.provider,ok=connected(p),saved=hasStoredAuth(p);$('dropboxCode').hidden=p!=='dropbox'||!pendingDropboxCode()||ok;$('connect').hidden=ok;$('disconnect').hidden=!ok&&!saved;$('syncNow').hidden=!ok&&!saved;$('syncNow').disabled=busy;$('syncStatus').textContent=message|| (busy?'Syncing…':p==='none'?'Local storage only':ok?'Connected'+(state.lastSync[p]?' · last sync '+new Date(state.lastSync[p]).toLocaleString():' · ready to sync'):'Not connected. Your notes are still on this device.');$('accountLabel').textContent=p==='none'?'Local account · notes stay on this device.':(p==='google'?'Google Drive':'Dropbox')+(ok?' · connected':' · not connected');$('syncMini').textContent=storageError?'Storage error':busy?'Syncing…':ok&&state.lastSync[p]?'Cloud synced '+new Date(state.lastSync[p]).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'Saved on this device';}
-async function connectProvider(){const p=state.prefs.provider,cfg=nativeConfig(),key=nativeAvailable()&&p==='google'?'native-google':nativeAvailable()&&p==='dropbox'&&cfg.dropboxKey?cfg.dropboxKey:$('clientKey').value.trim();if(!key){toast('One-time developer app registration is required. See account setup below.');return;}if(!confirm('Sync will upload your notebook to the selected cloud account. Continue?'))return;try{state.prefs[p]=key;const saving=persist();if(p==='dropbox')await saving;await authorize(p,key);await saving;syncUI();await sync();}catch(e){syncUI(e.message);toast(e.message);}}
+function updateCloudPanel(){const p=state.prefs.provider;const cfg=nativeConfig();const nativeReady=nativeAvailable()&&(p==='google'&&cfg.google!==false||p==='dropbox'&&cfg.dropboxKey);$('keyLabel').hidden=!!nativeReady;$('cloudConfig').hidden=p==='none';$('cloudAdvanced').hidden=p==='none';if(p==='none'){syncUI();return;}$('keyLabel').firstChild.textContent=p==='google'?'Google OAuth client ID':'Dropbox app key';$('clientKey').value=state.prefs[p]||'';const setup=$('cloudSetup');setup.replaceChildren();if(nativeReady){setup.append(el('p','muted',p==='google'?'Use your Android Google account. Drive permission must be granted.':'Use your Dropbox account.'));if(p==='google'){const d=el('details');d.append(el('summary','','One-time developer registration'),el('p','','In Google Cloud, enable Drive API, configure consent and add your email as a test user. Create an Android OAuth client using:'));d.append(el('p','','Package: '+(cfg.packageName||'com.memento.notes')),el('p','','SHA-1: '+(cfg.sha1||'Read the signing certificate fingerprint from the APK.')));const a=el('a','','Google Cloud Console');a.href='https://console.cloud.google.com/apis/credentials';a.target='_blank';a.rel='noopener noreferrer';a.onclick=e=>{e.preventDefault();window.MementoNative.openExternal(a.href);};d.append(a);setup.append(d);}syncUI();return;}if(nativeAvailable()&&p==='google'){setup.append(el('p','muted','Google Drive authorization is not available in this build.'));syncUI();return;}const details=el('details');details.append(el('summary','','One-time account setup'));const p1=el('p','',p==='google'?'Create a Web application OAuth client in Google Cloud Console, enable Drive API, and add your own account as a test user if required. Add this authorized JavaScript origin:':'Create a Scoped access app with App folder access in Dropbox App Console. Enable files.content.read, files.content.write and files.metadata.read. Registration details:');const link=el('a','',p==='google'?'Google Cloud Console':'Dropbox App Console');link.href=p==='google'?'https://console.cloud.google.com/apis/credentials':'https://www.dropbox.com/developers/apps';link.target='_blank';link.rel='noopener noreferrer';if(nativeAvailable())link.onclick=e=>{e.preventDefault();window.MementoNative.openExternal(link.href);};const address=el('p','',p==='google'?location.origin:nativeAvailable()?'Native fallback: no redirect URI is needed.':redirectUri());details.append(p1,address,link,el('p','','Paste the app ID/key above (not a secret), then connect. Use the same app ID and account on your other devices.'));setup.append(details);if(p==='google'&&!nativeAvailable())loadGoogle().catch(()=>{});syncUI();}
+function syncUI(message){if(!state)return;const p=state.prefs.provider,ok=connected(p),saved=hasStoredAuth(p);$('dropboxCode').hidden=p!=='dropbox'||!pendingDropboxCode()||ok;$('connect').hidden=ok;$('disconnect').hidden=!ok&&!saved;$('syncNow').hidden=!ok&&!saved;$('syncNow').disabled=busy;$('accountBtn').hidden=ok||saved;$('syncStatus').textContent=message|| (busy?'Syncing…':p==='none'?'Local storage only':ok?'Connected'+(state.lastSync[p]?' · last sync '+new Date(state.lastSync[p]).toLocaleString():' · ready to sync'):'Not connected. Your notes are still on this device.');$('accountLabel').textContent=p==='none'?'Local account · notes stay on this device.':(p==='google'?'Google Drive':'Dropbox')+(ok?' · connected':' · not connected');$('syncMini').textContent=storageError?'Storage error':busy?'Syncing…':ok&&state.lastSync[p]?'Cloud synced '+new Date(state.lastSync[p]).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'Saved on this device';}
+async function connectProvider(){const p=state.prefs.provider,cfg=nativeConfig(),key=nativeAvailable()&&p==='google'?'native-google':nativeAvailable()&&p==='dropbox'&&cfg.dropboxKey?cfg.dropboxKey:$('clientKey').value.trim();if(!key){$('syncAdvanced').open=true;toast('Complete the account setup in Advanced settings.');return;}if(!confirm('Sync will upload your notebook to the selected cloud account. Continue?'))return;try{state.prefs[p]=key;const saving=persist();if(p==='dropbox')await saving;await authorize(p,key);await saving;syncUI();await sync();}catch(e){syncUI(e.message);toast(e.message);}}
 $('connect').onclick=connectProvider;
 $('accountBtn').onclick=()=>{settings.close();$('account').showModal();};
 $('localAccount').onclick=()=>{clearAuth();state.prefs.provider='none';state.prefs.accountChosen=true;save();$('account').close();syncUI();toast('Local account ready');};
@@ -827,22 +860,24 @@ async function sync(){
  }catch(e){busy=false;syncUI('Sync failed: '+e.message);if(foreground())toast('Sync failed. Your local notes are safe.');}
  finally{if(busy){busy=false;syncUI();}schedulePoll();}
 }
-window.mementoForeground=active=>{nativeForeground=!!active;if(!active){cancelSyncTimers();}else if(state){scheduleSync();}};
+window.mementoForeground=active=>{nativeForeground=!!active;if(!active){cancelSyncTimers();if(state&&!pickingAttachment&&!nativeUnlockRequest)relockFolder();}else if(state){scheduleSync();}};
 window.addEventListener('online',scheduleSync);
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='hidden'){
+  if(!pickingAttachment&&relockFolder()){cancelSyncTimers();return;}
   closePhoto();
   cancelSyncTimers();
   if(unlocked&&!pickingAttachment&&!navigating){$('editing').hidden=true;leaveEditor('list').then(()=>{if(selected&&unlocked&&document.visibilityState==='visible')$('editing').hidden=false;});}else commitDraft();
  }else{if(selected&&unlocked)$('editing').hidden=false;pickingAttachment=false;scheduleSync();}
 });
+async function authorizeFolderExport(){return !Array.isArray(state.prefs.lockedFolders)||!state.prefs.lockedFolders.length||await authenticateFolder();}
 async function downloadBlob(blob,name){if(nativeAvailable()){try{const id=window.MementoNative.beginExport(name,blob.type||'application/octet-stream');if(!id)throw Error('Cannot create temporary file');for(let o=0;o<blob.size;o+=196608){const arr=new Uint8Array(await blob.slice(o,o+196608).arrayBuffer());let binary='';for(let i=0;i<arr.length;i+=8192)binary+=String.fromCharCode(...arr.subarray(i,i+8192));if(!window.MementoNative.appendExport(id,btoa(binary)))throw Error('Cannot write backup');}window.MementoNative.finishExport(id);toast('Choose where to save your file');}catch(e){toast('Export failed: '+e.message);}return;}const url=URL.createObjectURL(blob);downloadData(url,name);setTimeout(()=>URL.revokeObjectURL(url),10000);}
-$('exportZip').onclick=async()=>{try{if(!await flushDraft())return;const blob=createMarkdownArchive(state,snapshot,listVersions,noteTitle);downloadBlob(blob,'memento-markdown-'+new Date().toISOString().slice(0,10)+'.zip');}catch(e){toast('Export failed: '+e.message);}};
-$('export').onclick=async()=>{if(!await flushDraft())return;downloadBlob(new Blob([JSON.stringify(snapshot(state))],{type:'application/json'}),'memento-backup-'+new Date().toISOString().slice(0,10)+'.json');};
+$('exportZip').onclick=async()=>{try{if(!await authorizeFolderExport()||!await flushDraft())return;const blob=createMarkdownArchive(state,snapshot,listVersions,noteTitle);downloadBlob(blob,'memento-markdown-'+new Date().toISOString().slice(0,10)+'.zip');}catch(e){toast('Export failed: '+e.message);}};
+$('export').onclick=async()=>{if(!await authorizeFolderExport()||!await flushDraft())return;downloadBlob(new Blob([JSON.stringify(snapshot(state))],{type:'application/json'}),'memento-backup-'+new Date().toISOString().slice(0,10)+'.json');};
 $('import').onclick=()=>$('importFile').click();
-$('importFile').onchange=async()=>{const f=$('importFile').files[0];$('importFile').value='';if(!f)return;try{const isZip=f.name.toLowerCase().endsWith('.zip');if(!isZip&&f.size>60_000_000)throw Error('Backup exceeds 60 MB');const raw=isZip?await snapshotFromZip(f):JSON.parse(await f.text());let records;if(raw.schema===1||raw.schema===2){records=safeRecords(raw);}else if(Array.isArray(raw.notes)&&Array.isArray(raw.folders)){const temp=emptyState(),folders=new Map();for(const name of raw.folders){if(typeof name!=='string')continue;const id=uid();folders.set(name,id);edit(temp,'folder',id,{name:name.slice(0,80),deleted:false});}for(const n of raw.notes){if(typeof n.title!=='string'||typeof n.body!=='string')throw Error('Invalid legacy backup');edit(temp,'note',uid(),{title:n.title,body:sanitize(n.body),folder:folders.get(n.folder)||'',pinned:!!n.pinned,trashed:!!n.deleted,deleted:false,attachments:[]});}records=temp.records;}else throw Error('Unsupported backup');if(!confirm('Merge these notes into your notebook? Existing notes will be preserved.'))return;if(!await flushDraft())return;state.records=mergeRecords(state.records,records);await persist();settings.close();chooseFolder('all');toast('Backup imported');scheduleSync();}catch(e){toast('Import failed: '+e.message);}};
-window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;$('installHint').textContent='Install to your home screen or desktop.';});
-$('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else{$('installHint').textContent='Android: Chrome menu > Add to Home screen / Install app. Windows: Edge or Chrome menu > Apps > Install this site as an app.';}};
-async function init(){try{db=await openDb();state=await readDb();if(!state){state=emptyState();await putState(state);}state.prefs={...emptyState().prefs,...state.prefs};if(nativeConfig().lightPalette&&!state.prefs.accountChosen)state.prefs.color='dynamic';applyTheme();renderFolders();renderList();clearEditor();view('list');restoreAuth(state.prefs.provider,state.prefs[state.prefs.provider]);syncUI();if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});if(!nativeAvailable()&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{$('installHint').textContent='Offline installation is unavailable in this browser.';});try{if(await handleRedirect()){showSettings();syncUI();await sync();}else scheduleSync();if(!state.prefs.accountChosen&&Object.keys(state.records).length===0){$('account').showModal();}}catch(e){showSettings();syncUI(e.message);toast(e.message);}}catch(e){toast('Local storage unavailable. Please allow browser storage and reload.');document.querySelectorAll('main button').forEach(b=>b.disabled=true);}}
+$('importFile').onchange=async()=>{const f=$('importFile').files[0];$('importFile').value='';if(!f)return;try{const isZip=f.name.toLowerCase().endsWith('.zip');if(!isZip&&f.size>60_000_000)throw Error('Backup exceeds 60 MB');let raw,markdownImport=false;if(isZip){const entries=await readZip(f);if(entries.has('memento-backup.json'))raw=JSON.parse(new TextDecoder().decode(entries.get('memento-backup.json')));else{const {importMarkdownVault}=await import('./markdown-import.js');raw=importMarkdownVault(entries);markdownImport=true;}}else raw=JSON.parse(await f.text());let records;if(raw.schema===1||raw.schema===2){records=safeRecords(raw);}else if(Array.isArray(raw.notes)&&Array.isArray(raw.folders)){const temp=emptyState(),folders=new Map();for(const name of raw.folders){if(typeof name!=='string')continue;const id=uid();folders.set(name,id);edit(temp,'folder',id,{name:name.slice(0,80),deleted:false});}for(const n of raw.notes){if(typeof n.title!=='string'||typeof n.body!=='string')throw Error('Invalid legacy backup');edit(temp,'note',uid(),{title:n.title,body:sanitize(n.body),folder:folders.get(n.folder)||'',pinned:!!n.pinned,trashed:!!n.deleted,deleted:false,attachments:[]});}records=temp.records;}else throw Error('Unsupported backup');if(!confirm(markdownImport?'Import '+raw.noteCount+' Markdown notes? Existing notes will be preserved.':'Merge these notes into your notebook? Existing notes will be preserved.'))return;if(!await flushDraft())return;state.records=mergeRecords(state.records,records);await persist();settings.close();chooseFolder('all');toast(markdownImport?'Imported '+raw.noteCount+' Markdown notes'+(raw.skipped?' · '+raw.skipped+' empty/oversized files skipped':''):'Backup imported');scheduleSync();}catch(e){toast('Import failed: '+e.message);}};
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});
+$('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else{toast('Use your browser menu to install Notepad.');}};
+async function init(){try{db=await openDb();state=await readDb();if(!state){state=emptyState();await putState(state);}state.prefs={...emptyState().prefs,...state.prefs};if(nativeConfig().lightPalette&&!state.prefs.accountChosen)state.prefs.color='dynamic';applyTheme();renderFolders();renderList();clearEditor();view('list');restoreAuth(state.prefs.provider,state.prefs[state.prefs.provider]);syncUI();if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});if(!nativeAvailable()&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{console.warn('Offline installation unavailable');});try{if(await handleRedirect()){showSettings();syncUI();await sync();}else scheduleSync();if(!state.prefs.accountChosen&&Object.keys(state.records).length===0){$('account').showModal();}}catch(e){showSettings();syncUI(e.message);toast(e.message);}}catch(e){toast('Local storage unavailable. Please allow browser storage and reload.');document.querySelectorAll('main button').forEach(b=>b.disabled=true);}}
 window.mementoBack=()=>{for(const d of [...document.querySelectorAll('dialog[open]')].reverse()){if(d===menu)closeMenu();else if(d===photoViewer)closePhoto();else d.close();return true;}const v=$('main').dataset.view;if(v==='editor'&&mobileKeyboard&&keyboardShown){document.activeElement?.blur();return true;}if(v==='editor'){leaveEditor('list');return true;}if(v==='list'){leaveEditor('folders');return true;}return false;};
 init();

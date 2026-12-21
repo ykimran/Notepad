@@ -53,6 +53,10 @@
 <symbol id="i-divider" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
 <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/></symbol>
 <symbol id="i-handle" viewBox="0 0 24 24"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
 </defs></svg>
 <main id="main" data-view="list">
 <aside id="folders" class="pane">
@@ -90,20 +94,17 @@
 <header class="settings-header"><button type="button" data-close class="settings-back icon-btn" aria-label="Back" autofocus><svg aria-hidden="true"><use href="#i-chevron"/></svg></button><h2 id="settingsTitle">Settings</h2></header>
 <div class="settings-content">
 <section class="settings-section">
-<h3>Appearance</h3>
+<h3><svg aria-hidden="true"><use href="#i-palette"/></svg>Appearance</h3>
 <select id="mode" hidden aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="amoled">AMOLED</option></select>
 <div id="modeChoices" class="settings-choices" role="group" aria-label="Appearance"></div>
 <select id="color" hidden aria-label="Color theme"><option id="dynamicOption" value="dynamic" hidden>Dynamic</option><option value="amber">Amber</option><option value="blue">Blue</option><option value="green">Green</option><option value="purple">Lavender</option><option value="rose">Rose</option></select>
 <div id="colorChoices" class="settings-choices color-choices" role="group" aria-label="Color theme"></div>
 </section>
 <section class="settings-section">
-<h3>Account &amp; sync</h3>
+<h3><svg aria-hidden="true"><use href="#i-cloud"/></svg>Account &amp; sync</h3>
 <p id="accountLabel" class="settings-description">Local account · notes stay on this device.</p>
 <button id="accountBtn" class="settings-pill">Choose account</button>
-<label>Provider<select id="provider"><option value="none">None</option><option value="google">Google Drive</option><option value="dropbox">Dropbox</option></select></label>
 <div id="cloudConfig" hidden>
-<label id="keyLabel">Client ID<input id="clientKey" placeholder="Your app client ID"></label>
-<div id="cloudSetup" class="muted"></div>
 <div class="settings-button-stack">
 <button id="connect" class="settings-pill settings-primary">Connect account</button>
 <button id="disconnect" class="settings-pill" hidden>Disconnect</button>
@@ -113,33 +114,44 @@
 <label class="switch-label">Sync automatically while open<input id="autoSync" type="checkbox"></label>
 <p id="syncStatus" role="status" class="muted"></p>
 </div>
+<details id="syncAdvanced" class="settings-details"><summary>Advanced settings</summary>
+<label>Provider<select id="provider"><option value="none">None</option><option value="google">Google Drive</option><option value="dropbox">Dropbox</option></select></label>
+<div id="cloudAdvanced" hidden><label id="keyLabel">Client ID<input id="clientKey" placeholder="Your app client ID"></label><div id="cloudSetup" class="muted"></div></div>
+</details>
 </section>
 <section class="settings-section">
-<h3>Backup and transfer</h3>
+<h3><svg aria-hidden="true"><use href="#i-download"/></svg>Backup and transfer</h3>
 <p class="settings-description">Save or merge your notes using a backup file.</p>
 <div class="settings-button-stack">
-<button id="import" class="settings-pill settings-primary">Import / merge JSON or ZIP</button>
+<button id="import" class="settings-pill settings-primary">Import / merge Markdown ZIP or JSON</button>
 <button id="export" class="settings-pill">Export JSON backup</button>
 <button id="exportZip" class="settings-pill">Export Markdown ZIP</button>
 <button id="install" class="settings-pill">Install app</button>
 </div>
-<p id="installHint" class="muted">Install using your browser menu on Android or Windows.</p>
-<details class="settings-details"><summary>Backup and privacy information</summary><p class="muted">A Markdown ZIP includes individual .md files, attachments and a full restore file. Keep a backup. Browser data can be cleared by your device or browser. Locked note contents remain encrypted in note snapshots and local exports. Android account recovery keys sync separately to your selected cloud account (access to that account can unlock cloud backups). Unlocked notes and note titles are not encrypted.</p></details>
+<p id="installHint" class="muted" hidden></p>
+
 </section>
 <section id="appLockSettings" class="settings-section" hidden>
-<h3>Privacy</h3>
+<h3><svg aria-hidden="true"><use href="#i-shield"/></svg>Privacy</h3>
 <label class="switch-label">App lock<input type="checkbox" id="appLockToggle"></label>
 <div id="appLockTiming" hidden><p class="settings-field-label">Lock after</p><select id="appLockDelay" hidden aria-label="Lock after"><option value="immediate">Immediately</option><option value="1min">1 minute</option><option value="5min">5 minutes</option><option value="restart">App restart</option></select><div id="lockChoices" class="settings-choices" role="group" aria-label="Lock after"></div></div>
 <p id="appLockStatus" class="muted" role="status">Require device authentication when opening Notepad.</p>
 </section>
 <section class="settings-section">
-<h3>Editing</h3>
+<h3><svg aria-hidden="true"><use href="#i-edit"/></svg>Editing</h3>
 <button id="configureToolbarSettings" class="settings-pill">Customize editing toolbar</button>
 </section>
 <section id="appUpdates" class="settings-section" hidden>
-<h3>App updates</h3>
+<h3><svg aria-hidden="true"><use href="#i-refresh"/></svg>App updates</h3>
 <button id="checkUpdate" class="settings-pill settings-primary">Check for updates</button>
 <p id="updateStatus" class="muted" role="status"></p>
+</section>
+<section class="settings-section" id="aboutSettings">
+<h3><svg aria-hidden="true"><use href="#i-info"/></svg>About</h3>
+<div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.10</p></div></div>
+<p class="settings-description">Developed by Imran Yakub</p>
+<a id="developerWebsite" class="settings-website" href="https://ykimran.github.io" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-link"/></svg>ykimran.github.io</a>
+<p class="settings-description">Kotlin &amp; Jetpack Compose for native lists. Java for Android integration. HTML, CSS &amp; JavaScript for the editor and settings.</p>
 </section>
 </div></dialog>
 <dialog id="account"><div class="dialog-head"><h2>Choose account</h2><button data-close class="action">Close</button></div><p class="muted">Use your notes offline, or sign in to sync to your own cloud.</p>
