@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f8f4"><meta name="description" content="Your private, offline-first notebook">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png">
+<link rel="stylesheet" href="./style.css"><title>Notepad</title>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><defs>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+<symbol id="i-chevron" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M16 3l5 5M10 14l1-5 7-7 5 5-7 7-6 1Z"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="m15 3 6 6-3 1-2 4v3H7v-3l4-4 1-4zM7 17l-4 4"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="17" r="2" fill="currentColor"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/></symbol>
+<symbol id="i-attachment" viewBox="0 0 24 24"><path d="m8 14 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7L14 2"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 6 6v3"/></symbol>
+<symbol id="i-notes" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8Z"/></symbol>
+</defs></svg>
+<main id="main" data-view="folders">
+<aside id="folders" class="pane">
+<header class="topbar"><button id="settingsBtn" class="action"><svg><use href="#i-settings"/></svg><span>Settings</span></button><button id="folderAdd" class="icon-btn" aria-label="New folder"><svg><use href="#i-plus"/></svg></button></header>
+<h1>Folders</h1>
+<nav id="folderRows" aria-label="Folders"></nav>
+<div class="bottom-status"><svg><use href="#i-cloud"/></svg><span id="syncMini">Saved on this device</span></div>
+</aside>
+<section id="list" class="pane">
+<header class="topbar"><button id="foldersBack" class="back action"><svg><use href="#i-chevron"/></svg> Folders</button><div class="spacer"></div><button id="listMenu" class="icon-btn" aria-label="Folder options"><svg><use href="#i-more"/></svg></button></header>
+<h1 id="heading">All Notes</h1>
+<div class="search"><svg><use href="#i-search"/></svg><input type="search" id="search" placeholder="Search notes" aria-label="Search notes"></div>
+<div id="notes" class="notes-list"></div>
+<div class="list-footer"><span id="noteCount">0 notes</span><button id="newNote" class="compose" aria-label="Create note"><svg><use href="#i-edit"/></svg></button></div>
+</section>
+<section id="editor" class="pane">
+<header class="topbar"><button id="back" class="back action"><svg><use href="#i-chevron"/></svg> Notes</button><div class="spacer"></div><button id="editorMenu" class="icon-btn" aria-label="Note options"><svg><use href="#i-more"/></svg></button><button id="done" class="action">Done</button></header>
+<div id="emptyEditor"><svg><use href="#i-notes"/></svg><h2>Make a note.</h2><p>Select a note or create a new one.</p></div>
+<div id="editing" hidden>
+<div class="note-meta" id="date"></div>
+<div id="conflict" class="notice" hidden>Another device edited this note too. Both versions were kept.</div>
+<input id="title" aria-label="Note title" placeholder="Title" autocomplete="off">
+<div id="body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note content" data-placeholder="Start writing..."></div>
+<div id="attachments"></div>
+<div class="editor-status" id="saveState" aria-live="polite">Saved</div>
+</div>
+<div id="tableTools" role="toolbar" aria-label="Table actions" hidden><span>Table</span><button id="rowAdd" aria-label="Add row below">+ Row</button><button id="columnAdd" aria-label="Add column to the right">+ Column</button><button id="tableMore" aria-label="More table actions"><svg><use href="#i-more"/></svg></button></div>
+<footer id="tools" hidden>
+<button id="format" aria-label="Text formatting">Aa</button><button id="check" aria-label="Add checklist"><svg><use href="#i-check"/></svg></button><button id="table" aria-label="Insert or edit table"><svg><use href="#i-table"/></svg></button><button id="attach" aria-label="Attach file"><svg><use href="#i-attachment"/></svg></button><button id="undo" aria-label="Undo"><svg><use href="#i-undo"/></svg></button>
+</footer>
+</section>
+</main>
+<input type="file" id="attachment" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,application/pdf">
+<input type="file" id="importFile" hidden accept="application/json,.json,application/zip,.zip">
+<dialog id="settings"><div class="dialog-head"><h2>Settings</h2><button data-close class="action">Done</button></div>
+<h3>Appearance</h3><label>Color theme<select id="color"><option id="dynamicOption" value="dynamic" hidden>Device colors</option><option value="amber">Amber</option><option value="green">Sage green</option><option value="purple">Lavender</option><option value="blue">Slate blue</option><option value="rose">Rose</option></select></label>
+<label>Appearance<select id="mode"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="amoled">AMOLED (pure black)</option></select></label>
+<h3>Account &amp; sync</h3><p id="accountLabel" class="muted">Local account · notes stay on this device.</p><button id="accountBtn" class="primary">Choose account</button><p class="muted">Choose a cloud provider to sync across devices.</p><label>Provider<select id="provider"><option value="none">None</option><option value="google">Google Drive</option><option value="dropbox">Dropbox</option></select></label>
+<div id="cloudConfig" hidden><label id="keyLabel">Client ID<input id="clientKey" placeholder="Your app client ID"></label><div id="cloudSetup" class="muted"></div><button id="connect" class="primary">Connect account</button> <button id="disconnect" class="secondary" hidden>Disconnect</button><button id="syncNow" class="secondary" hidden>Sync now</button><button id="dropboxCode" class="secondary" hidden>Enter Dropbox code</button><label class="switch-label"><input id="autoSync" type="checkbox"> Sync automatically while open</label><p id="syncStatus" role="status" class="muted"></p></div>
+<h3>Storage &amp; backup</h3><div class="settings-actions"><button id="exportZip">Export Markdown ZIP</button><button id="export">Export JSON backup</button><button id="import">Import ZIP or JSON backup</button><button id="install">Install app</button></div><p id="installHint" class="muted">Install using your browser menu on Android or Windows.</p>
+<p class="muted">A Markdown ZIP includes individual .md files, images and PDFs, plus a full restore file. Keep a backup. Browser data can be cleared by your device or browser. Cloud files are not end-to-end encrypted.</p></dialog>
+<dialog id="account"><div class="dialog-head"><h2>Choose account</h2><button data-close class="action">Close</button></div><p class="muted">Use your notes offline, or sign in to sync to your own cloud.</p>
+<div class="account-options"><button id="localAccount"><span class="account-icon" style="background:var(--tint);color:var(--on-tint)"><svg><use href="#i-notes"/></svg></span><span><strong>Local account</strong><small>No account or internet needed</small></span></button><button id="googleAccount"><span class="account-icon google">G</span><span><strong>Continue with Google</strong><small>Sync with Google Drive</small></span></button><button id="dropboxAccount"><span class="account-icon dropbox">◆</span><span><strong>Continue with Dropbox</strong><small>Sync with Dropbox</small></span></button></div><p class="muted">Cloud authorization requires a registered developer app and your consent.</p></dialog>
+<dialog id="menu"><div class="dialog-head"><h2 id="menuTitle"></h2><button data-close class="action">Close</button></div><div id="menuItems" class="menu-items"></div></dialog>
+<dialog id="entry"><form id="entryForm"><div class="dialog-head"><h2 id="entryTitle"></h2><button data-close type="button" class="action">Cancel</button></div><input id="entryInput" required maxlength="80" autocomplete="off"><button class="primary" type="submit">Save</button><p id="entryError" class="muted"></p></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

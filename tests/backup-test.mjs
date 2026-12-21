@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {zip,readZip,crc32,safeName,snapshotFromZip} from '../dist/backup.js';
+const data={schema:1,records:{}};
+const b=zip([{name:'Work/Note.md',data:'# Test\n\nHello, world! 🌱'},{name:'memento-backup.json',data:JSON.stringify(data)},{name:'Work/attachments/test.pdf',data:new Uint8Array([1,2,3,4])}]);
+const files=await readZip(b);
+assert.equal(new TextDecoder().decode(files.get('Work/Note.md')),'# Test\n\nHello, world! 🌱');
+assert.deepEqual(await snapshotFromZip(b),data);
+assert.deepEqual([...files.get('Work/attachments/test.pdf')],[1,2,3,4]);
+assert.equal(crc32(new TextEncoder().encode('123456789')),0xcbf43926);
+assert.throws(()=>zip([{name:'../escape.md',data:'bad'}]));
+assert.equal(safeName('a/b'),'a_b');
+console.log('PASS ZIP UTF-8, Markdown paths, binary files, JSON restore, CRC32 and traversal protection');

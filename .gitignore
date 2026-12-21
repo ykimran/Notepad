@@ -1,0 +1,23 @@
+# Local builds and machine-specific configuration
+.gradle/
+**/build/
+local.properties
+.idea/
+*.iml
+node_modules/
+*.apk
+*.aab
+
+# Signing material, credentials and private backups
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+.env
+.env.*
+.memento-signing/
+google-services.json
+client_secret*.json
+notepad-backup*
+memento-backup*

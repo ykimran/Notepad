@@ -1,0 +1,101 @@
+const GOOGLE_SCOPE='https://www.googleapis.com/auth/drive.appdata';
+const PREFIX='memento-v1-';
+const enc=new TextEncoder();
+const b64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const random=()=>b64url(crypto.getRandomValues(new Uint8Array(32)));
+export const redirectUri=()=>location.origin+location.pathname;
+let auth=null;
+let nativeWait=null;
+export const nativeAvailable=()=>typeof window.MementoNative!=='undefined';
+export function nativeConfig(){try{return nativeAvailable()?JSON.parse(window.MementoNative.configuration()):{}}catch{return {}}}
+window.mementoNativeAuth=result=>{if(!nativeWait)return;const w=nativeWait;nativeWait=null;clearTimeout(w.timer);if(result.error){w.reject(Error(result.error));return;}try{acceptAuth(w.provider,w.key,result.token,result.expiresIn);w.resolve(true);}catch(e){w.reject(e);}};
+function nativeAuthorize(provider,key,interactive){return new Promise((resolve,reject)=>{if(nativeWait)return reject(Error('Another sign-in is in progress.'));const timer=setTimeout(()=>{nativeWait=null;reject(Error('Sign-in timed out. Try again.'));},180000);nativeWait={provider,key,resolve,reject,timer};try{window.MementoNative.authorize(provider,interactive);}catch(e){clearTimeout(timer);nativeWait=null;reject(e)}})}
+export async function refreshNativeAuth(provider,key){if(!nativeAvailable())return false;if(connected(provider))return true;const cfg=nativeConfig();if(provider==='google'&&cfg.google!==false||provider==='dropbox'&&cfg.dropboxKey&&key===cfg.dropboxKey)return nativeAuthorize(provider,key,false);return false;}
+
+export const connected=provider=>auth?.provider===provider&&auth.expires>Date.now()+15000;
+export const clearAuth=()=>{auth=null;sessionStorage.removeItem('memento-auth');if(nativeAvailable())try{window.MementoNative.disconnect()}catch{}};
+function acceptAuth(provider,key,accessToken,expiresIn){
+ if(!accessToken)throw Error('No access token received');auth={provider,key,token:accessToken,expires:Date.now()+Math.max(0,Number(expiresIn||3600))*1000};
+ // Access token limited to this browser tab/session; no long-lived refresh token.
+ try{sessionStorage.setItem('memento-auth',JSON.stringify(auth))}catch{}
+}
+try{const a=JSON.parse(sessionStorage.getItem('memento-auth'));if(a?.expires>Date.now())auth=a;}catch{}
+export function restoreAuth(provider,key){if(auth?.provider!==provider||auth?.key!==key){auth=null;sessionStorage.removeItem('memento-auth');}}
+let gisPromise=null;
+export function loadGoogle(){
+ if(globalThis.google?.accounts?.oauth2)return Promise.resolve();
+ if(!gisPromise)gisPromise=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=resolve;script.onerror=()=>{gisPromise=null;reject(Error('Google sign-in could not load. Check your connection.'))};document.head.append(script);});
+ return gisPromise;
+}
+export async function authorize(provider,key){
+ if(nativeAvailable()){const cfg=nativeConfig();if(provider==='google'){if(cfg.google===false)throw Error('Native Google authorization is not included in this build.');return nativeAuthorize(provider,key||'native-google',true);}if(provider==='dropbox'&&cfg.dropboxKey&&key===cfg.dropboxKey)return nativeAuthorize(provider,key,true);}
+ if(!key)throw Error('Enter your app client ID first.');
+ if(provider==='google'){
+  await loadGoogle();
+  return new Promise((resolve,reject)=>{const tokenClient=google.accounts.oauth2.initTokenClient({client_id:key,scope:GOOGLE_SCOPE,include_granted_scopes:false,callback:r=>{if(r.error)return reject(Error(r.error_description||r.error));if(!r.scope?.split(' ').includes(GOOGLE_SCOPE))return reject(Error('Google Drive permission was not granted.'));acceptAuth('google',key,r.access_token,r.expires_in);resolve(true)},error_callback:e=>reject(Error(e.type||'Sign-in canceled'))});tokenClient.requestAccessToken({prompt:'consent'});});
+ }
+ const verifier=random(),state=random(),challenge=b64url(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(verifier))));
+ sessionStorage.setItem('memento-pkce',JSON.stringify({verifier,state,key,redirect:redirectUri()}));
+ const params=new URLSearchParams({client_id:key,response_type:'code',redirect_uri:redirectUri(),state,code_challenge:challenge,code_challenge_method:'S256',token_access_type:'online',scope:'files.content.read files.content.write files.metadata.read'});
+ if(nativeAvailable()){
+  params.delete('redirect_uri');sessionStorage.setItem('memento-pkce',JSON.stringify({verifier,state,key,redirect:null}));
+  window.MementoNative.openExternal('https://www.dropbox.com/oauth2/authorize?'+params);
+  throw Error('Complete Dropbox permission in your browser, copy the authorization code, return here and tap Enter Dropbox code.');
+ }
+ location.assign('https://www.dropbox.com/oauth2/authorize?'+params);
+}
+export function pendingDropboxCode(){try{return nativeAvailable()&&!!JSON.parse(sessionStorage.getItem('memento-pkce')||'null')?.verifier}catch{return false}}
+export async function completeDropboxCode(code){const pending=JSON.parse(sessionStorage.getItem('memento-pkce')||'null');if(!pending||pending.redirect!==null)throw Error('Start Dropbox sign-in first.');const resp=await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams({code:code.trim(),grant_type:'authorization_code',client_id:pending.key,code_verifier:pending.verifier})});if(!resp.ok)throw Error('Dropbox code failed or expired. Start sign-in again.');const data=await resp.json();acceptAuth('dropbox',pending.key,data.access_token,data.expires_in);sessionStorage.removeItem('memento-pkce');return true; }
+export async function handleRedirect(){
+ const params=new URLSearchParams(location.search);if(!params.has('code')&&!params.has('error'))return false;
+ const pending=JSON.parse(sessionStorage.getItem('memento-pkce')||'null');if(!pending)return false;
+ sessionStorage.removeItem('memento-pkce');history.replaceState(null,'',location.pathname);
+ if(params.get('state')!==pending.state)throw Error('Sign-in state mismatch. Please reconnect.');
+ if(params.has('error'))throw Error(params.get('error_description')||params.get('error'));
+ const resp=await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams({code:params.get('code'),grant_type:'authorization_code',client_id:pending.key,code_verifier:pending.verifier,redirect_uri:pending.redirect})});
+ if(!resp.ok)throw Error('Dropbox sign-in failed ('+resp.status+'). Verify the app key and redirect URL.');
+ const data=await resp.json();acceptAuth('dropbox',pending.key,data.access_token,data.expires_in);return true;
+}
+async function request(url,init={}){
+ if(!auth||auth.expires<=Date.now())throw Error('Account session expired. Connect again.');
+ const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),45000);
+ try{
+  const response=await fetch(url,{...init,signal:controller.signal,headers:{Authorization:'Bearer '+auth.token,...(init.headers||{})}});
+  if(!response.ok){if(response.status===401){auth=null;sessionStorage.removeItem('memento-auth');}throw Error('Cloud request failed ('+response.status+').'+(response.status===401?' Connect again.':''));}
+  return response;
+ }finally{clearTimeout(timeout)}
+}
+const googleBase='https://www.googleapis.com/drive/v3/files';
+const dropboxBase='https://api.dropboxapi.com/2/files/';
+const contentBase='https://content.dropboxapi.com/2/files/';
+async function dbJson(method,args){return (await request(dropboxBase+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)})).json()}
+export async function cloudList(provider){
+ if(!connected(provider))throw Error('Connect your account first.');
+ let out=[];
+ if(provider==='google'){
+  let pageToken='';do{
+   const q=new URLSearchParams({spaces:'appDataFolder',q:"name contains '"+PREFIX+"' and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'1000'});if(pageToken)q.set('pageToken',pageToken);
+   const r=await (await request(googleBase+'?'+q)).json();out.push(...(r.files||[]).map(f=>({id:f.id,name:f.name})));pageToken=r.nextPageToken||'';
+  }while(pageToken);
+ }else{
+  let r=await dbJson('list_folder',{path:'',recursive:false,include_deleted:false,limit:1000});do{
+   out.push(...r.entries.filter(f=>f['.tag']==='file').map(f=>({id:f.path_lower,name:f.name})));if(!r.has_more)break;r=await dbJson('list_folder/continue',{cursor:r.cursor});
+  }while(true);
+ }
+ return out.filter(f=>/^memento-v1-[a-zA-Z0-9_-]+\.json$/.test(f.name));
+}
+export async function cloudRead(provider,file){
+ const response=provider==='google'?await request(googleBase+'/'+encodeURIComponent(file.id)+'?alt=media'):await request(contentBase+'download',{method:'POST',headers:{'Dropbox-API-Arg':JSON.stringify({path:file.id})}});
+ const text=await response.text();if(text.length>60_000_000)throw Error('Cloud snapshot is too large.');return JSON.parse(text);
+}
+export async function cloudWrite(provider,device,data,files){
+ const name=PREFIX+device+'.json',body=JSON.stringify(data);if(body.length>60_000_000)throw Error('Cloud snapshot exceeds 60 MB. Export a backup and remove large attachments first.');
+ if(provider==='google'){
+  const old=files.find(f=>f.name===name);
+  if(old){await request('https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(old.id)+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json;charset=UTF-8'},body});}
+  else{const boundary='memento_'+random();const payload='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify({name,parents:['appDataFolder'],mimeType:'application/json'})+'\r\n--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+boundary+'--';
+   await request('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body:payload});}
+ }else{
+  await request(contentBase+'upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','Dropbox-API-Arg':JSON.stringify({path:'/'+name,mode:'overwrite',autorename:false,mute:true})},body});
+ }
+}

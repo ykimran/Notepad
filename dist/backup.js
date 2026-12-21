@@ -1,0 +1,76 @@
+// Standard ZIP, stored entries only, UTF-8 file names. No external dependencies.
+const encoder=new TextEncoder(),decoder=new TextDecoder();
+const crcTable=Uint32Array.from({length:256},(_,i)=>{let x=i;for(let j=0;j<8;j++)x=x&1?0xedb88320^(x>>>1):x>>>1;return x>>>0});
+export function crc32(bytes){let crc=0xffffffff;for(const b of bytes)crc=crcTable[(crc^b)&255]^(crc>>>8);return (crc^0xffffffff)>>>0;}
+const header=n=>{const bytes=new Uint8Array(n);return {bytes,d:new DataView(bytes.buffer)}};
+const u16=(d,o,v)=>d.setUint16(o,v,true),u32=(d,o,v)=>d.setUint32(o,v,true);
+const safePath=name=>typeof name==='string'&&name.length>0&&!name.startsWith('/')&&!name.includes('\\')&&!name.split('/').some(p=>p===''||p==='..'||p==='.')&&!/[\u0000-\u001f]/.test(name);
+export function zip(entries){
+ if(entries.length>65534)throw Error('Too many files for one backup.');
+ const parts=[],directory=[],names=new Set();let offset=0,centralSize=0;
+ for(const {name,data} of entries){
+  if(!safePath(name)||names.has(name))throw Error('Invalid or duplicate backup path: '+name);
+  names.add(name);const n=encoder.encode(name),b=typeof data==='string'?encoder.encode(data):data;
+  if(n.length>65535||offset+b.length>250_000_000)throw Error('Backup exceeds 250 MB.');
+  const crc=crc32(b),l=header(30),c=header(46),flags=0x800;
+  u32(l.d,0,0x04034b50);u16(l.d,4,20);u16(l.d,6,flags);u16(l.d,12,0x21);u32(l.d,14,crc);u32(l.d,18,b.length);u32(l.d,22,b.length);u16(l.d,26,n.length);
+  u32(c.d,0,0x02014b50);u16(c.d,4,20);u16(c.d,6,20);u16(c.d,8,flags);u16(c.d,14,0x21);u32(c.d,16,crc);u32(c.d,20,b.length);u32(c.d,24,b.length);u16(c.d,28,n.length);u32(c.d,42,offset);
+  parts.push(l.bytes,n,b);directory.push(c.bytes,n);offset+=30+n.length+b.length;centralSize+=46+n.length;
+ }
+ const end=header(22);u32(end.d,0,0x06054b50);u16(end.d,8,entries.length);u16(end.d,10,entries.length);u32(end.d,12,centralSize);u32(end.d,16,offset);
+ return new Blob([...parts,...directory,end.bytes],{type:'application/zip'});
+}
+export async function readZip(file){
+ if(file.size>250_000_000)throw Error('Backup exceeds 250 MB.');
+ const bytes=new Uint8Array(await file.arrayBuffer()),v=new DataView(bytes.buffer),g16=o=>v.getUint16(o,true),g32=o=>v.getUint32(o,true);
+ let pos=bytes.length-22;while(pos>=Math.max(0,bytes.length-65557)&&(g32(pos)!==0x06054b50||pos+22+g16(pos+20)!==bytes.length))pos--;
+ if(pos<Math.max(0,bytes.length-65557)||g16(pos+4)||g16(pos+6)||g16(pos+8)!==g16(pos+10))throw Error('Unsupported or damaged ZIP.');
+ const count=g16(pos+10),size=g32(pos+12),start=g32(pos+16);if(start+size!==pos)throw Error('Invalid ZIP directory.');
+ let p=start;const files=new Map();
+ for(let i=0;i<count;i++){
+  if(p+46>pos||g32(p)!==0x02014b50)throw Error('Invalid ZIP entry.');
+  const flag=g16(p+8),method=g16(p+10),crc=g32(p+16),packed=g32(p+20),length=g32(p+24),n=g16(p+28),extra=g16(p+30),comment=g16(p+32),o=g32(p+42);
+  if(flag&1||method!==0||packed!==length||p+46+n+extra+comment>pos||o+30>start||g32(o)!==0x04034b50)throw Error('Only Memento uncompressed backups are supported.');
+  const name=decoder.decode(bytes.subarray(p+46,p+46+n));if(!safePath(name)||files.has(name))throw Error('Invalid ZIP path.');
+  const begin=o+30+g16(o+26)+g16(o+28);if(begin+length>start)throw Error('Truncated ZIP entry.');
+  const data=bytes.subarray(begin,begin+length);if(crc32(data)!==crc)throw Error('Backup checksum mismatch.');
+  files.set(name,data);p+=46+n+extra+comment;
+ }
+ if(p!==pos)throw Error('Invalid ZIP size.');return files;
+}
+export const safeName=(s,fallback='Untitled')=>(String(s||'').normalize('NFKC').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').trim().replace(/^[. ]+|[. ]+$/g,'').slice(0,90)||fallback).replace(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i,'_$1');
+const escapeMd=s=>s.replace(/[\\`*_[\]<>]/g,'\\$&');
+export function htmlToMarkdown(html){
+ const t=document.createElement('template');t.innerHTML=html;
+ const walk=(n,depth=0)=>{if(n.nodeType===3)return escapeMd(n.textContent||'');if(n.nodeType!==1)return '';
+  const tag=n.tagName,inside=()=>[...n.childNodes].map(c=>walk(c,depth)).join('');
+  if(tag==='BR')return '\n';
+  if(tag==='INPUT')return n.hasAttribute('checked')?'[x] ':'[ ] ';
+  if(tag==='STRONG'||tag==='B')return '**'+inside()+'**';
+  if(tag==='EM'||tag==='I')return '*'+inside()+'*';
+  if(tag==='S'||tag==='STRIKE')return '~~'+inside()+'~~';
+  if(tag==='H1'||tag==='H2'||tag==='H3')return '\n\n'+'#'.repeat(+tag[1])+' '+inside().trim()+'\n\n';
+  if(tag==='BLOCKQUOTE')return '\n'+inside().trim().split('\n').map(s=>'> '+s).join('\n')+'\n';
+  if(tag==='UL'||tag==='OL')return '\n'+[...n.children].map((li,i)=>'  '.repeat(depth)+(tag==='OL'?(i+1)+'. ':'- ')+[...li.childNodes].map(c=>walk(c,depth+1)).join('').trim()).join('\n')+'\n';
+  if(tag==='TABLE'){const rows=[...n.querySelectorAll('tr')].map(r=>[...r.children].map(c=>[...c.childNodes].map(x=>walk(x,depth)).join('').trim().replace(/\|/g,'\\|').replace(/\n/g,' ')));if(!rows.length)return '';const width=Math.max(...rows.map(r=>r.length));const row=r=>'| '+Array.from({length:width},(_,i)=>r[i]||'').join(' | ')+' |';return '\n\n'+row(rows[0])+'\n'+row(Array(width).fill('---'))+'\n'+rows.slice(1).map(row).join('\n')+'\n\n';}
+  if(tag==='IMG')return '[Embedded image in full backup]';
+  if(tag==='DIV'||tag==='P'){const s=inside();return '\n'+(n.querySelector(':scope > input[type=checkbox]')?'- ':'')+s+'\n';}
+  return inside();
+ };
+ return [...t.content.childNodes].map(n=>walk(n)).join('').replace(/\n{3,}/g,'\n\n').trim();
+}
+function decodeData(s){const data=atob(s.slice(s.indexOf(',')+1));return Uint8Array.from(data,c=>c.charCodeAt(0));}
+export function createMarkdownArchive(state,snapshot,listVersions,noteTitle){
+ const entries=[{name:'memento-backup.json',data:JSON.stringify(snapshot(state))},{name:'README.txt',data:'Notepad backup\nIndividual Markdown notes and attachments are portable. Import the ZIP in Notepad to restore original formatting, folders and revision history.\n'}];
+ const folders=new Map(),used=new Set();
+ for(const f of listVersions(state,'folder'))if(!f.value.deleted&&!folders.has(f.id))folders.set(f.id,safeName(f.value.name)+'--'+f.id.slice(0,8));
+ for(const n of listVersions(state,'note')){
+  const v=n.value;if(v.deleted)continue;const dir=v.trashed?'Recently Deleted':folders.get(v.folder)||'All Notes';
+  const stem=safeName(noteTitle(v))+'--'+n.id.slice(0,8)+(n.conflict?'--'+n.rev.slice(0,8):'');let path=dir+'/'+stem+'.md',i=1;while(used.has(path))path=dir+'/'+stem+'-'+(++i)+'.md';used.add(path);
+  let md='# '+escapeMd(noteTitle(v).replace(/\n/g,' '))+'\n\n'+htmlToMarkdown(v.body);
+  for(const a of v.attachments||[]){const name=safeName(a.name,'attachment'),relative='attachments/'+n.id.slice(0,8)+'-'+a.id.slice(0,8)+'-'+name,absolute=dir+'/'+relative;if(!used.has(absolute)){entries.push({name:absolute,data:decodeData(a.data)});used.add(absolute);}md+='\n\n'+(a.type.startsWith('image/')?'!':'')+'['+escapeMd(name)+']('+relative.split('/').map(encodeURIComponent).join('/')+')';}
+  entries.push({name:path,data:md.trim()+'\n'});
+ }
+ return zip(entries);
+}
+export async function snapshotFromZip(file){const entries=await readZip(file),data=entries.get('memento-backup.json');if(!data)throw Error('This ZIP does not contain a Memento backup.');return JSON.parse(decoder.decode(data));}

@@ -1,0 +1,44 @@
+export const uid=()=>crypto.randomUUID();
+export const emptyState=()=>({schema:1,device:uid(),seq:0,records:{},prefs:{color:'amber',mode:'system',provider:'none',google:'',dropbox:'',autoSync:true},lastSync:{}});
+export const dominates=(a,b)=>Object.keys(b).every(k=>(a[k]||0)>=b[k]);
+export function mergeHeads(a=[],b=[]){
+ const byId=new Map([...a,...b].map(v=>[v.rev,v]));
+ const all=[...byId.values()];
+ return all.filter(v=>!all.some(other=>other.rev!==v.rev&&dominates(other.clock,v.clock)&&!dominates(v.clock,other.clock))).sort((a,b)=>b.updated-a.updated||a.rev.localeCompare(b.rev));
+}
+export function mergeRecords(local,remote){
+ const out={...local};for(const [id,record] of Object.entries(remote)){
+  const prev=out[id];if(prev&&prev.kind!==record.kind)throw Error('Record type mismatch');out[id]={kind:record.kind,heads:mergeHeads(prev?.heads,record.heads)};
+ }return out;
+}
+export function edit(state,kind,id,value,parentRev=null){
+ const existing=state.records[id];const parent=existing?.heads.find(v=>v.rev===parentRev);
+ // A new edit follows its selected version; concurrent versions survive independently.
+ const clock={...(parent?.clock||{})};state.seq=Math.max(state.seq,...(existing?.heads||[]).map(h=>h.clock[state.device]||0))+1;clock[state.device]=state.seq;
+ const head={rev:uid(),clock,updated:Date.now(),value};
+ state.records[id]={kind,heads:mergeHeads(existing?.heads,[head])};return head;
+}
+export function snapshot(state){return {schema:1,records:state.records}}
+export function validateSnapshot(raw){
+ if(!raw||raw.schema!==1||!raw.records||Array.isArray(raw.records)||typeof raw.records!=='object')throw Error('Invalid notes backup');
+ const records={};const idPattern=/^[a-zA-Z0-9_-]{1,100}$/;
+ for(const [id,r] of Object.entries(raw.records)){
+  if(!idPattern.test(id)||['__proto__','constructor','prototype'].includes(id)||!['note','folder'].includes(r?.kind)||!Array.isArray(r.heads)||!r.heads.length)throw Error('Invalid record');
+  const heads=r.heads.map(h=>{
+   if(!h||!idPattern.test(h.rev)||!Number.isFinite(h.updated)||!h.clock||typeof h.clock!=='object'||Array.isArray(h.clock)||!h.value||typeof h.value!=='object')throw Error('Invalid revision');
+   const clock={};for(const [k,n] of Object.entries(h.clock)){if(!idPattern.test(k)||['__proto__','constructor','prototype'].includes(k)||!Number.isSafeInteger(n)||n<1)throw Error('Invalid clock');clock[k]=n;}
+   const v=h.value;
+   if(r.kind==='folder'){
+    if(typeof v.name!=='string'||v.name.length>80)throw Error('Invalid folder');return {rev:h.rev,updated:h.updated,clock,value:{name:v.name,deleted:!!v.deleted}};
+   }
+   if(typeof v.title!=='string'||typeof v.body!=='string'||typeof v.folder!=='string'||(v.attachments!==undefined&&!Array.isArray(v.attachments)))throw Error('Invalid note');
+   const attachments=(v.attachments||[]).filter(a=>a&&typeof a.name==='string'&&typeof a.type==='string'&&typeof a.data==='string'&&/^data:(image\/(png|jpeg|gif|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/.test(a.data)&&a.data.length<12_000_000).map(a=>({id:idPattern.test(a.id||'')?a.id:uid(),name:a.name.slice(0,240),type:a.type,data:a.data}));
+   return {rev:h.rev,updated:h.updated,clock,value:{title:v.title,body:v.body,folder:v.folder,pinned:!!v.pinned,deleted:!!v.deleted,trashed:!!v.trashed,attachments}};
+  });
+  records[id]={kind:r.kind,heads:mergeHeads([],heads)};
+ }
+ return {schema:1,records};
+}
+export function listVersions(state,kind){
+ return Object.entries(state.records).filter(([,r])=>r.kind===kind).flatMap(([id,r])=>r.heads.map((h,i)=>({id,...h,conflict:r.heads.length>1,version:i+1})));
+}
