@@ -1,20 +1,20 @@
 {
-  "version": "v0.10",
-  "target": "aa2407e69e57f7bfe99183507d7e2c07f3146b0c",
-  "sha256": "d03b5532d42003684e1998101e53995b15f367fdf98e61b7d3c1e04956c503a6",
+  "version": "v0.11",
+  "target": "cb50b60e8ae4136fd7523ca27b0c65019412ed6b",
+  "sha256": "eea0734dcc778b73e2720934a5f633f72ff94319f6462cc2df496ac429fd064a",
   "parts": [
-    "10b1a8d17958c4dc5c67b43f2721a36a2182fa97",
-    "73312940474905212e0bb494c1456269a16e3c5d",
-    "9cf9a12ac914b4e1e97838c0ff9aa3992b7e8f31",
-    "ff506d1282c591cb8a1dfb9ea0372bd07ad9ff88",
-    "ce8d79ed069724c9f31e61b4a7c25970772adc98",
-    "9c2869ef85c2ced38ab0f9052eef6e10ce1b093a",
-    "bbcca46622116b639d75f12e2fa5dff0a1c8856d",
-    "9c128bafa6262d4c71cba5a4b496e479e4858a4c",
-    "2ab8afbef39f1b5c144a022bbd89ef229f9920ed",
-    "29aa32cb24dce05d276c98b1f14dbaf8c0b68ee8",
-    "052e346c5c9514e2fe136baff9f803b25d0fa22a",
-    "49e26989b73d1813ce05847f1a913e70432bdbf7"
+    "71502fbb715cba1c2f9f933d4076c95d4997f965",
+    "65ea7bd2e0f46f15c0c9d624f1cb08df5571f9b8",
+    "9cc22cf4d94b48f519ad12f6c83ca9cdd3df5af1",
+    "fadc8a1252957b18f0aaeb2343f4a9f74d7da92f",
+    "18151a711043f0b5c26ad6b920f30d491be23359",
+    "757b5d19cb27e0e390ec0b39193e9707634f1c9d",
+    "e8ce23a29f2d3f95bc26402dff56b33583c6bc6c",
+    "0e518656b6a06841a192e716f25ff10d1a5b66bd",
+    "28540dc8c66a77d2669ef138e83bbba12ed559be",
+    "90c5b0fcfb0f44c62206bbeaed344f485bf97c6f",
+    "41f075a49ea5e6ab078c6c64fcad081f19050248",
+    "a9b7c25e3681de1afee8e0c7d150ba023fb4d355"
   ],
-  "notes": "## What's new\n- Cleaner full-screen Settings, themed section icons, simplified connected account UI, and About with Imran Yakub's website and technology stack.\n- Fingerprint-only note unlocking for new locks, with a safe migration path for older PIN-only notes.\n- Fingerprint folder privacy on this device. Locked folders stay out of All Notes, search and note-link previews. Folder privacy is not encryption; individual note locks remain encrypted.\n- Standard Markdown ZIP and Obsidian vault import: Markdown formatting, folders, local attachments and links. Existing Notepad backups remain supported. Nested paths are shown as named folders.\n- Screenshots enabled throughout the app. App-lock recents thumbnail protection remains.\n\nInstall over the previous signed release to preserve notes and preferences. Existing cloud connection remains in place."
+  "notes": "## What's new\n- Directional slide transitions between Folders, Notes, and the editor, respecting reduced motion.\n- Multi-select notes, select all, bulk move/delete, and restore selected notes from Recently Deleted.\n- Empty Trash icon with an app-styled permanent deletion confirmation. Locked-folder trash remains scoped to its authenticated folder.\n- Resize photos and inline images by dragging a corner. Display widths are saved and undoable; original images are preserved.\n- Folder menu icons with labels, no duplicated Settings, and direct Android fingerprint prompt for locking.\n- Settings button text is no longer selectable.\n- A one-time What's new popup after installing an update; reopen it from Settings → App updates.\n\nInstall over your previous signed release to preserve your notes, settings and cloud connection. The signed build and data/logic tests passed; physical-device UI validation is still needed."
 }
