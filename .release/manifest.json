@@ -1,20 +1,20 @@
 {
-  "version": "v0.9",
-  "target": "6c935fecbf6ed97d85c040089315b75d812c73d0",
-  "sha256": "5fffe618103b82993c9a49312a406b788e8f4fc1e0a8f72d891eadeca0ead238",
+  "version": "v0.10",
+  "target": "aa2407e69e57f7bfe99183507d7e2c07f3146b0c",
+  "sha256": "d03b5532d42003684e1998101e53995b15f367fdf98e61b7d3c1e04956c503a6",
   "parts": [
-    "022c6c7c1677566d642ed507fec10e701c97527e",
-    "d35e76ac022a7093d5fea76baa55b2468c91a9af",
-    "69d3311b2b710231ec60fa7b5869430d3a30e691",
-    "0e33857d0a6ab7a27b7fe66c4a00186bfac75425",
-    "e167bdc7ed59c86a88679359fccb871fdb7df4bd",
-    "7132ed05a9018c0a4a19c10a593196739124e6f0",
-    "e56db0af7c7163fbc0bbf54f729979013404b83d",
-    "838dbc5ef07cdc277c6138dd433e725a6e196317",
-    "ac5bf25daad1ce9bb7506cd64eb4afb9a024e724",
-    "d3e1bf39379b9589266fe456807162847eb9ebd1",
-    "e6505a9a465b5265c79e47e67ff029e34ec9f825",
-    "3cb7b5ff5c58c7d425656dcec1a008dfcec2e8e3"
+    "10b1a8d17958c4dc5c67b43f2721a36a2182fa97",
+    "73312940474905212e0bb494c1456269a16e3c5d",
+    "9cf9a12ac914b4e1e97838c0ff9aa3992b7e8f31",
+    "ff506d1282c591cb8a1dfb9ea0372bd07ad9ff88",
+    "ce8d79ed069724c9f31e61b4a7c25970772adc98",
+    "9c2869ef85c2ced38ab0f9052eef6e10ce1b093a",
+    "bbcca46622116b639d75f12e2fa5dff0a1c8856d",
+    "9c128bafa6262d4c71cba5a4b496e479e4858a4c",
+    "2ab8afbef39f1b5c144a022bbd89ef229f9920ed",
+    "29aa32cb24dce05d276c98b1f14dbaf8c0b68ee8",
+    "052e346c5c9514e2fe136baff9f803b25d0fa22a",
+    "49e26989b73d1813ce05847f1a913e70432bdbf7"
   ],
-  "notes": "## What's new\n- Keyboard-only, horizontally scrollable editing toolbar; customize order and tools, with fixed Undo and Redo.\n- Compact checklists and bullet lists, static tinted note selection, and wider icon-only navigation.\n- Consistent, bundled Lucide icons.\n- Optional native app lock with device authentication and immediate, 1-minute, 5-minute or app-restart timing.\n- Install over the previous Notepad app to preserve data and settings. Manual updates remain available in Settings.\n\nSigned with the existing certificate. Automated data regression tests passed; physical-device keyboard and biometric behavior not yet tested."
+  "notes": "## What's new\n- Cleaner full-screen Settings, themed section icons, simplified connected account UI, and About with Imran Yakub's website and technology stack.\n- Fingerprint-only note unlocking for new locks, with a safe migration path for older PIN-only notes.\n- Fingerprint folder privacy on this device. Locked folders stay out of All Notes, search and note-link previews. Folder privacy is not encryption; individual note locks remain encrypted.\n- Standard Markdown ZIP and Obsidian vault import: Markdown formatting, folders, local attachments and links. Existing Notepad backups remain supported. Nested paths are shown as named folders.\n- Screenshots enabled throughout the app. App-lock recents thumbnail protection remains.\n\nInstall over the previous signed release to preserve notes and preferences. Existing cloud connection remains in place."
 }
