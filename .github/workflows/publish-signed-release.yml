@@ -1,0 +1,45 @@
+name: Publish signed release
+on:
+  push:
+    branches: [release-publish]
+    paths: ['.release/manifest.json']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: signed-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Assemble and publish pre-signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/contents/.release/manifest.json?ref=$HEAD_SHA" --jq .content | base64 -d > manifest.json
+          VERSION=$(jq -er '.version' manifest.json)
+          TARGET=$(jq -er '.target' manifest.json)
+          SHA256=$(jq -er '.sha256' manifest.json)
+          [[ "$VERSION" =~ ^v[0-9]+(\.[0-9]+){1,2}$ ]]
+          [[ "$TARGET" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$SHA256" =~ ^[a-f0-9]{64}$ ]]
+          APK="Notepad-$VERSION.apk"
+          : > "$APK"
+          while read -r BLOB; do
+            [[ "$BLOB" =~ ^[a-f0-9]{40}$ ]]
+            gh api "repos/$REPO/git/blobs/$BLOB" --jq .content | base64 -d >> "$APK"
+          done < <(jq -er '.parts[]' manifest.json)
+          echo "$SHA256  $APK" | sha256sum -c -
+          if gh release view "$VERSION" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to replace it."
+            exit 1
+          fi
+          jq -er '.notes' manifest.json > release-notes.md
+          gh release create "$VERSION" "$APK" --repo "$REPO" --target "$TARGET" --title "Notepad $VERSION" --notes-file release-notes.md
