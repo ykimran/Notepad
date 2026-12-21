@@ -86,10 +86,11 @@ class MainActivity : NotesHostActivity() {
 }
 
 private data class NoteRow(val id: String, val rev: String, val title: String, val summary: String,
-                           val pinned: Boolean, val locked: Boolean)
+                           val pinned: Boolean, val locked: Boolean, val chosen: Boolean)
 private data class NativeListModel(val folder: String,val heading: String,val search: String,
                                    val rows: List<NoteRow>, val bg: Color,val ink: Color,val muted: Color,
-                                   val line: Color,val accent: Color,val tint: Color,val onTint: Color) {
+                                   val line: Color,val accent: Color,val tint: Color,val onTint: Color,val danger: Color,
+                                   val selecting: Boolean,val selectionCount: Int,val hasTrash: Boolean) {
     companion object {
         fun parse(o: JSONObject): NativeListModel {
             val palette = o.getJSONObject("palette")
@@ -102,8 +103,8 @@ private data class NativeListModel(val folder: String,val heading: String,val se
             return NativeListModel(o.getString("folder"),o.getString("heading"),o.getString("search"),
                 (0 until rows.length()).map { i -> rows.getJSONObject(i).let {
                     NoteRow(it.getString("id"),it.getString("rev"),it.getString("title"),it.getString("summary"),
-                        it.getBoolean("pinned"),it.getBoolean("locked"))
-                } },color("bg"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"))
+                        it.getBoolean("pinned"),it.getBoolean("locked"),it.optBoolean("chosen"))
+                } },color("bg"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"),color("danger"),o.optBoolean("selecting"),o.optInt("selectionCount"),o.optBoolean("hasTrash"))
         }
     }
 }
@@ -119,9 +120,22 @@ private data class NativeListModel(val folder: String,val heading: String,val se
         "lock"->R.drawable.lucide_lock
         "pin"->R.drawable.lucide_pin
         "notes"->R.drawable.lucide_notes
+        "select"->R.drawable.lucide_select
+        "square"->R.drawable.lucide_square
+        "check"->R.drawable.lucide_check
+        "move"->R.drawable.lucide_move
+        "restore"->R.drawable.lucide_restore
+        "trash"->R.drawable.lucide_trash
+        "close"->R.drawable.lucide_close
         else->R.drawable.lucide_edit
     }
     Image(painterResource(resource),contentDescription=null,modifier=modifier,colorFilter=ColorFilter.tint(color))
+}
+@Composable private fun ListAction(name:String,label:String,color:Color,enabled:Boolean=true,action:()->Unit){
+    Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription=label }
+        .clickable(enabled=enabled,role=Role.Button,onClick=action),contentAlignment=Alignment.Center){
+        NotebookIcon(name,if(enabled)color else color.copy(alpha=.4f))
+    }
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable private fun NativeNoteList(model: NativeListModel, action: (String,String,String,Float?)->Unit) {
@@ -134,14 +148,20 @@ private data class NativeListModel(val folder: String,val heading: String,val se
     Column(Modifier.fillMaxSize().background(model.bg).padding(start=16.dp,end=16.dp,top=9.dp)) {
         Row(Modifier.height(42.dp).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Box(Modifier.size(width=48.dp,height=42.dp).clip(RoundedCornerShape(12.dp))
-                .semantics { contentDescription="Back to folders" }
+                .semantics { contentDescription=if(model.selecting)"Cancel selection" else "Back to folders" }
                 .clickable(role=Role.Button){action("folders","","",null)},contentAlignment=Alignment.Center) {
-                NotebookIcon("chevron",model.accent,Modifier.size(28.dp))
+                NotebookIcon(if(model.selecting)"close" else "chevron",model.accent,Modifier.size(28.dp))
             }
-            Spacer(Modifier.weight(1f))
-            Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription="Folder options" }
-                .clickable(role=Role.Button){action("menu","","",null)},contentAlignment=Alignment.Center) {
-                NotebookIcon("more",model.accent)
+            if(model.selecting){
+                Label(model.selectionCount.toString()+" selected",model.ink,15,Modifier.weight(1f),FontWeight.SemiBold)
+                ListAction("check",if(model.rows.isNotEmpty()&&model.rows.all{it.chosen})"Deselect all notes" else "Select all notes",model.accent,model.rows.isNotEmpty()){action("selectAll","","",null)}
+                ListAction(if(trash)"restore" else "move",if(trash)"Restore selected notes" else "Move selected notes",model.accent,model.selectionCount>0){action(if(trash)"bulkRestore" else "bulkMove","","",null)}
+                ListAction("trash","Delete selected notes",model.danger,model.selectionCount>0){action("bulkDelete","","",null)}
+            }else{
+                Spacer(Modifier.weight(1f))
+                ListAction("select","Select notes",model.accent,model.rows.isNotEmpty()){action("select","","",null)}
+                if(trash)ListAction("trash","Empty trash",model.danger,model.hasTrash){action("emptyTrash","","",null)}
+                ListAction("more","Folder options",model.accent){action("menu","","",null)}
             }
         }
         BasicText(model.heading,Modifier.padding(start=5.dp,top=15.dp,bottom=20.dp),
@@ -169,9 +189,10 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                         val bounds=remember { arrayOfNulls<Rect>(1) }
                         Row(Modifier.animateItem(fadeInSpec=tween(140),placementSpec=tween(180),fadeOutSpec=tween(120)).fillMaxWidth().heightIn(min=78.dp).onGloballyPositioned{bounds[0]=it.boundsInRoot()}.padding(end=6.dp,bottom=3.dp),
                             verticalAlignment=Alignment.CenterVertically){
-                            Row(Modifier.weight(1f).heightIn(min=78.dp).clip(RoundedCornerShape(12.dp))
+                            Row(Modifier.weight(1f).heightIn(min=78.dp).clip(RoundedCornerShape(12.dp)).background(if(row.chosen&&model.selecting)model.tint else Color.Transparent)
                                 .combinedClickable(onClick={action("open",row.id,row.rev,null)},onLongClick={action("actions",row.id,row.rev,bounds[0]?.top)})
                                 .padding(horizontal=12.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                                if(model.selecting)NotebookIcon(if(row.chosen)"check" else "square",model.accent,Modifier.size(22.dp))
                                 if(row.pinned)NotebookIcon("pin",model.accent,Modifier.size(17.dp))
                                 if(row.locked)NotebookIcon("lock",model.accent,Modifier.size(17.dp))
                                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -179,7 +200,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                                     Label(row.summary,model.muted,13)
                                 }
                             }
-                            Box(Modifier.size(36.dp,40.dp).clip(RoundedCornerShape(9.dp)).semantics { contentDescription="Actions for "+row.title }
+                            if(!model.selecting)Box(Modifier.size(36.dp,40.dp).clip(RoundedCornerShape(9.dp)).semantics { contentDescription="Actions for "+row.title }
                                 .clickable(role=Role.Button){action("actions",row.id,row.rev,bounds[0]?.top)},contentAlignment=Alignment.Center){
                                 NotebookIcon("more",model.muted,Modifier.size(19.dp))
                             }
@@ -190,7 +211,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
         }
         Row(Modifier.fillMaxWidth().heightIn(min=70.dp).padding(start=3.dp,end=3.dp,top=5.dp,bottom=12.dp),verticalAlignment=Alignment.CenterVertically){
             Label(model.rows.size.toString()+if(model.rows.size==1)" note" else " notes",model.muted,13,Modifier.weight(1f))
-            Box(Modifier.size(52.dp).clip(RoundedCornerShape(17.dp)).background(model.tint)
+            if(!model.selecting&&!trash)Box(Modifier.size(52.dp).clip(RoundedCornerShape(17.dp)).background(model.tint)
                 .semantics { contentDescription="Create note" }.clickable(enabled=!trash,role=Role.Button){action("create","","",null)},contentAlignment=Alignment.Center){
                 NotebookIcon("edit",model.onTint,Modifier.size(24.dp))
             }
