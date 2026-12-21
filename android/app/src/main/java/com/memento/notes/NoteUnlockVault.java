@@ -186,7 +186,7 @@ final class NoteUnlockVault {
         if(alternative!=null)builder.setNeutralButton(alternative,(d,w)->alternate.run());
         AlertDialog d=builder.create(); dialog=d;
         d.setOnCancelListener(x->finish("cancel",null));
-        d.show();d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        d.show();
         d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
         fields[0].requestFocus();
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{

@@ -15,7 +15,6 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -86,9 +85,9 @@ final class AppLock {
         icon.setColorFilter(ink);title.setTextColor(ink);description.setTextColor(ink);
     }
     private void setRecentsPrivacy(){
+        // Do not block screenshots. Recents thumbnails are separately suppressed
+        // when app lock is enabled so the task switcher cannot expose private notes.
         if(Build.VERSION.SDK_INT>=33)host.setRecentsScreenshotEnabled(!enabled());
-        else if(enabled())host.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        else host.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
     }
     private void lock(){
         locked=true;contents.setVisibility(View.INVISIBLE);
