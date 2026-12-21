@@ -23,5 +23,5 @@ export function continueChecklist(editor,selection){
  const tail=doc.createRange();tail.selectNodeContents(row);tail.setStart(r.startContainer,r.startOffset);
  const contents=tail.extractContents();
  const next=doc.createElement(row.tagName==='LI'?'li':'div'),box=doc.createElement('input'),gap=doc.createTextNode('\u00a0');
- box.type='checkbox';box.contentEditable='false';next.append(box,gap,contents);row.after(next);position(gap,1);return true;
+ if(row.dataset.indent)next.dataset.indent=row.dataset.indent;box.type='checkbox';box.contentEditable='false';next.append(box,gap,contents);row.after(next);position(gap,1);return true;
 }

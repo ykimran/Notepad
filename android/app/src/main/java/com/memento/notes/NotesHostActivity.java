@@ -15,6 +15,7 @@ import android.util.Base64;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowInsetsAnimation;
 import android.webkit.*;
 import android.widget.FrameLayout;
 import android.widget.Toast;
@@ -55,8 +56,10 @@ public class NotesHostActivity extends ComponentActivity {
     private SharedPreferences prefs;
     private NoteUnlockVault noteVault;
     private AppUpdater updater;
+    private AppLock appLock;
     private boolean awaitingDropbox=false, dropboxPaused=false;
     private boolean googleInteractive=false;
+    private boolean imeVisible=false;
     private static class Export {
         File file; String name,mime; long bytes;
         Export(File f,String n,String m){file=f;name=n;mime=m;}
@@ -67,14 +70,17 @@ public class NotesHostActivity extends ComponentActivity {
         noteVault=new NoteUnlockVault(this);updater=new AppUpdater(this);
         root=new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(245,246,243));
-        setContentView(root);
+        FrameLayout shell=new FrameLayout(this);shell.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(shell);
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((v,i)->{
-                android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-                android.graphics.Insets b=i.getInsets(WindowInsets.Type.ime());
-                v.setPadding(a.left,a.top,a.right,Math.max(a.bottom,b.bottom));
+                applyEditorInsets(i);
                 return WindowInsets.CONSUMED;
+            });
+            root.setWindowInsetsAnimationCallback(new WindowInsetsAnimation.Callback(WindowInsetsAnimation.Callback.DISPATCH_MODE_STOP){
+                @Override public WindowInsets onProgress(WindowInsets insets,List<WindowInsetsAnimation> animations){
+                    applyEditorInsets(insets);return insets;
+                }
             });
         }
         getWindow().setNavigationBarColor(Color.rgb(245,246,243));
@@ -88,6 +94,10 @@ public class NotesHostActivity extends ComponentActivity {
         s.setSafeBrowsingEnabled(true);
         web.addJavascriptInterface(new Bridge(),"MementoNative");
         web.setWebViewClient(new WebViewClient(){
+            @Override public void onPageFinished(WebView view,String url){
+                if(Build.VERSION.SDK_INT>=30)sendKeyboardVisibility();
+                if(appLock!=null&&appLock.locked())setNotebookForeground(false);
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest req){
                 Uri uri=req.getUrl();
                 if(!"https".equals(uri.getScheme())||!"appassets.androidplatform.net".equals(uri.getHost()))return null;
@@ -116,7 +126,21 @@ public class NotesHostActivity extends ComponentActivity {
                 catch(Exception e){fileCallback.onReceiveValue(null);fileCallback=null;return false;}
             }
         });
+        appLock=new AppLock(this,shell,root);
         web.loadUrl(ORIGIN+"index.html");
+    }
+    @android.annotation.TargetApi(30)
+    private void applyEditorInsets(WindowInsets insets){
+        android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+        android.graphics.Insets keyboard=insets.getInsets(WindowInsets.Type.ime());
+        int bottom=Math.max(bars.bottom,keyboard.bottom);
+        if(root.getPaddingLeft()!=bars.left||root.getPaddingTop()!=bars.top||root.getPaddingRight()!=bars.right||root.getPaddingBottom()!=bottom)
+            root.setPadding(bars.left,bars.top,bars.right,bottom);
+        boolean visible=keyboard.bottom>bars.bottom;
+        if(visible!=imeVisible){imeVisible=visible;sendKeyboardVisibility();}
+    }
+    private void sendKeyboardVisibility(){
+        if(web!=null)web.evaluateJavascript("window.mementoKeyboardChanged?.("+imeVisible+")",null);
     }
     private void openBrowser(Uri uri){if(!"https".equals(uri.getScheme()))return;try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception e){Toast.makeText(this,"No browser is available.",Toast.LENGTH_SHORT).show();}}
     private void jsResult(String token,long expires,String error){runOnUiThread(()->{if(web==null)return;JSONObject result=new JSONObject();try{if(error!=null)result.put("error",error);else{result.put("token",token);result.put("expiresIn",expires);}}catch(Exception ignored){}web.evaluateJavascript("window.mementoNativeAuth&&window.mementoNativeAuth("+result.toString()+")",null);});}
@@ -160,14 +184,14 @@ public class NotesHostActivity extends ComponentActivity {
         if(interactive){try{awaitingDropbox=true;dropboxPaused=false;Auth.startOAuth2PKCE(this,DROPBOX_KEY,DBX_CONFIG,Arrays.asList(DROPBOX_SCOPES));}catch(Exception e){awaitingDropbox=false;jsResult(null,0,"Could not start Dropbox authorization. Check the app key.");}return;}
         executor.execute(()->{try{DbxCredential d=readDropbox();if(d==null){jsResult(null,0,"Dropbox is not connected.");return;}if(d.aboutToExpire())d.refresh(DBX_CONFIG);dropboxResult(d);}catch(Exception e){jsResult(null,0,"Dropbox session expired. Reconnect in Settings.");}});
     }
-    @Override protected void onPause(){super.onPause();if(web!=null){web.evaluateJavascript("window.mementoForeground?.(false)",null);web.onPause();}if(awaitingDropbox)dropboxPaused=true;}
-    @Override protected void onResume(){super.onResume();if(web!=null){web.onResume();web.evaluateJavascript("window.mementoForeground?.(true)",null);}if(awaitingDropbox&&dropboxPaused){awaitingDropbox=false;dropboxPaused=false;DbxCredential d=Auth.getDbxCredential();if(d!=null)executor.execute(()->dropboxResult(d));else jsResult(null,0,"Dropbox authorization canceled or incomplete.");}}
+    @Override protected void onPause(){super.onPause();if(appLock!=null)appLock.pause();if(web!=null){web.evaluateJavascript("window.mementoForeground?.(false)",null);web.onPause();}if(awaitingDropbox)dropboxPaused=true;}
+    @Override protected void onResume(){super.onResume();if(web!=null){web.onResume();setNotebookForeground(appLock==null||!appLock.locked());}if(appLock!=null)appLock.resume();if(awaitingDropbox&&dropboxPaused){awaitingDropbox=false;dropboxPaused=false;DbxCredential d=Auth.getDbxCredential();if(d!=null)executor.execute(()->dropboxResult(d));else jsResult(null,0,"Dropbox authorization canceled or incomplete.");}}
     private String color(String name,String fallback){if(Build.VERSION.SDK_INT<31)return fallback;int res=getResources().getIdentifier(name,"color","android");return res==0?fallback:String.format("#%06X",0xffffff&getColor(res));}
     private JSONObject palette(boolean dark)throws Exception{JSONObject p=new JSONObject();p.put("accent",color(dark?"system_accent1_200":"system_accent1_600",dark?"#b7d5a7":"#49653e"));p.put("tint",color(dark?"system_accent1_700":"system_accent1_100",dark?"#354b2d":"#dbe9d0"));p.put("on-tint",color(dark?"system_accent1_100":"system_accent1_900",dark?"#dbe9d0":"#172e12"));return p;}
     private String certificateSha1(){try{android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),Build.VERSION.SDK_INT>=28?android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES:android.content.pm.PackageManager.GET_SIGNATURES);android.content.pm.Signature[] signatures=Build.VERSION.SDK_INT>=28?info.signingInfo.getApkContentsSigners():info.signatures;byte[] digest=java.security.MessageDigest.getInstance("SHA-1").digest(signatures[0].toByteArray());StringBuilder out=new StringBuilder();for(byte b:digest){if(out.length()>0)out.append(':');out.append(String.format("%02X",b&255));}return out.toString();}catch(Exception e){return "";}}
     protected void onNativeList(String payload) {}
     protected void onNativeListHidden() {}
-    @Override protected void onStop(){if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();super.onStop();}
+    @Override protected void onStop(){if(appLock!=null)appLock.stop();if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();super.onStop();}
     private void noteUnlockResult(String request,String status,String secret){
         if(web==null||isDestroyed())return;
         try{JSONObject result=new JSONObject();result.put("request",request);result.put("status",status);if(secret!=null)result.put("secret",secret);
@@ -178,7 +202,15 @@ public class NotesHostActivity extends ComponentActivity {
         if(web==null||isDestroyed())return;
         web.evaluateJavascript("window.mementoUpdateStatus?.("+JSONObject.quote(message)+","+busy+")",null);
     }
+    void setNotebookForeground(boolean active){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoForeground?.("+active+")",null);}
+    void appLockStatus(boolean enabled,String message){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoAppLockStatus?.("+enabled+","+JSONObject.quote(message)+")",null);}
     private class Bridge {
+        @JavascriptInterface public boolean appLockEnabled(){return appLock!=null&&appLock.enabled();}
+        @JavascriptInterface public String appLockDelay(){return appLock==null?"immediate":appLock.delay();}
+        @JavascriptInterface public void setAppLockDelay(String delay){runOnUiThread(()->{if(appLock!=null)appLock.setDelay(delay);});}
+        @JavascriptInterface public boolean appLocked(){return appLock!=null&&appLock.locked();}
+        @JavascriptInterface public void setAppLock(boolean enabled){runOnUiThread(()->{if(appLock!=null)appLock.setEnabled(enabled);});}
+
         @JavascriptInterface public void checkForUpdates(){runOnUiThread(()->{if(updater!=null)updater.check();});}
 
         @JavascriptInterface public boolean hasNoteRecovery(String id,String salt){return noteVault!=null&&noteVault.hasRecovery(id,salt);}
@@ -205,7 +237,7 @@ public class NotesHostActivity extends ComponentActivity {
             if(background==null||!background.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?"))return;
             final String hex=background.length()==4?"#"+background.charAt(1)+background.charAt(1)+background.charAt(2)+background.charAt(2)+background.charAt(3)+background.charAt(3):background;
             runOnUiThread(()->{
-                int color=Color.parseColor(hex);root.setBackgroundColor(color);web.setBackgroundColor(color);
+                int color=Color.parseColor(hex);root.setBackgroundColor(color);web.setBackgroundColor(color);if(appLock!=null)appLock.updateAppearance(color,dark);
                 getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
                 if(Build.VERSION.SDK_INT>=29)getWindow().setNavigationBarContrastEnforced(false);
                 if(Build.VERSION.SDK_INT>=30){
@@ -219,13 +251,14 @@ public class NotesHostActivity extends ComponentActivity {
                 }
             });
         }
-        @JavascriptInterface public String configuration(){JSONObject result=new JSONObject();try{result.put("google",true);result.put("nativeListPreview",BuildConfig.NATIVE_LIST_PREVIEW);result.put("dropboxKey",DROPBOX_KEY);result.put("packageName",getPackageName());result.put("version",BuildConfig.VERSION_NAME);result.put("sha1",certificateSha1());if(Build.VERSION.SDK_INT>=31){result.put("lightPalette",palette(false));result.put("darkPalette",palette(true));}}catch(Exception ignored){}return result.toString();}
+        @JavascriptInterface public String configuration(){JSONObject result=new JSONObject();try{result.put("google",true);result.put("imeInsets",Build.VERSION.SDK_INT>=30);result.put("nativeListPreview",BuildConfig.NATIVE_LIST_PREVIEW);result.put("dropboxKey",DROPBOX_KEY);result.put("packageName",getPackageName());result.put("version",BuildConfig.VERSION_NAME);result.put("sha1",certificateSha1());if(Build.VERSION.SDK_INT>=31){result.put("lightPalette",palette(false));result.put("darkPalette",palette(true));}}catch(Exception ignored){}return result.toString();}
         @JavascriptInterface public boolean hasStoredAuthorization(String provider){
             if("google".equals(provider))return prefs.getBoolean("google-linked",false);
             return "dropbox".equals(provider)&&!DROPBOX_KEY.isEmpty()&&prefs.contains("dropbox-encrypted");
         }
         @JavascriptInterface public void authorize(String provider,boolean interactive){runOnUiThread(()->{if("google".equals(provider))googleAuthorize(interactive);else if("dropbox".equals(provider))dropboxAuthorize(interactive);else jsResult(null,0,"Unknown provider.");});}
         @JavascriptInterface public void disconnect(){prefs.edit().remove("google-linked").remove("dropbox-encrypted").apply();}
+        @JavascriptInterface public void openNoteLink(String url){runOnUiThread(()->{try{Uri uri=Uri.parse(url);if("https".equals(uri.getScheme())&&uri.getHost()!=null&&uri.getUserInfo()==null)openBrowser(uri);}catch(Exception ignored){}});}
         @JavascriptInterface public void openExternal(String url){runOnUiThread(()->{try{Uri u=Uri.parse(url);if("https".equals(u.getScheme())&&("www.dropbox.com".equals(u.getHost())||"developers.dropbox.com".equals(u.getHost())||"console.cloud.google.com".equals(u.getHost())))openBrowser(u);}catch(Exception ignored){}});}
         @JavascriptInterface public synchronized String beginExport(String name,String mime){
             try{if(exports.size()>5||pendingExport!=null)return "";String clean=name.replaceAll("[/\\\\\r\n\u0000]","_");if(clean.length()>140)clean=clean.substring(0,140);String id=UUID.randomUUID().toString();File f=File.createTempFile("memento-export-",".tmp",getCacheDir());exports.put(id,new Export(f,clean,mime));return id;}catch(Exception e){return "";}
@@ -237,11 +270,12 @@ public class NotesHostActivity extends ComponentActivity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==AppLock.CREDENTIAL_REQUEST){if(appLock!=null)appLock.credentialResult(result);return;}
         if(request==AppUpdater.INSTALL_PERMISSION_REQUEST){if(updater!=null)updater.permissionResult();return;}
         if(request==GOOGLE_REQUEST){if(result!=RESULT_OK){jsResult(null,0,"Google authorization canceled.");return;}try{googleResult(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data));}catch(Exception e){jsResult(null,0,"Google authorization failed. Check the Android OAuth registration.");}}
         if(request==PICK_FILE&&fileCallback!=null){Uri[] uris=null;if(result==RESULT_OK&&data!=null){if(data.getClipData()!=null){int n=data.getClipData().getItemCount();uris=new Uri[n];for(int i=0;i<n;i++)uris[i]=data.getClipData().getItemAt(i).getUri();}else if(data.getData()!=null)uris=new Uri[]{data.getData()};}fileCallback.onReceiveValue(uris);fileCallback=null;}
         if(request==SAVE_FILE){Export export=pendingExport;pendingExport=null;if(export==null)return;if(result!=RESULT_OK||data==null||data.getData()==null){export.file.delete();return;}Uri destination=data.getData();executor.execute(()->{boolean ok=false;try(InputStream in=new FileInputStream(export.file);OutputStream out=getContentResolver().openOutputStream(destination,"w")){if(out==null)throw new IOException();byte[] buffer=new byte[64*1024];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);ok=true;}catch(Exception e){}finally{export.file.delete();}boolean success=ok;runOnUiThread(()->Toast.makeText(this,success?"File saved":"Could not save file",Toast.LENGTH_SHORT).show());});}
     }
-    @Override public void onBackPressed(){if(web!=null)web.evaluateJavascript("window.mementoBack&&window.mementoBack()",result->{if(!"true".equals(result))super.onBackPressed();});else super.onBackPressed();}
-    @Override public void onDestroy(){if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
+    @Override public void onBackPressed(){if(appLock!=null&&appLock.locked()){moveTaskToBack(true);return;}if(web!=null)web.evaluateJavascript("window.mementoBack&&window.mementoBack()",result->{if(!"true".equals(result))super.onBackPressed();});else super.onBackPressed();}
+    @Override public void onDestroy(){if(appLock!=null)appLock.destroy();if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
 }

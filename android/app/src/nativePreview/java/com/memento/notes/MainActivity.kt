@@ -3,7 +3,7 @@ package com.memento.notes
 import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,17 +20,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.semantics.Role
@@ -116,30 +112,16 @@ private data class NativeListModel(val folder: String,val heading: String,val se
     BasicText(text,modifier,style=TextStyle(color=color,fontSize=size.sp,fontWeight=weight),maxLines=maxLines,overflow=TextOverflow.Ellipsis)
 }
 @Composable private fun NotebookIcon(name: String,color: Color,modifier: Modifier=Modifier.size(24.dp)) {
-    Canvas(modifier) {
-        val step=size.minDimension/24f
-        scale(step,step,pivot=Offset.Zero) {
-            fun line(x:Float,y:Float,a:Float,b:Float) = drawLine(color,Offset(x,y),Offset(a,b),1.7f,StrokeCap.Round)
-            fun circle(x:Float,y:Float,r:Float)=drawCircle(color,r,Offset(x,y),style=Stroke(1.7f))
-            fun path(points: List<Pair<Float,Float>>, closed:Boolean=false) {
-                val p=Path();p.moveTo(points.first().first,points.first().second)
-                points.drop(1).forEach{p.lineTo(it.first,it.second)};if(closed)p.close()
-                drawPath(p,color,style=Stroke(1.7f,cap=StrokeCap.Round))
-            }
-            when(name) {
-                "search"->{circle(10.5f,10.5f,6.5f);line(16f,16f,21f,21f)}
-                "chevron"->path(listOf(15f to 6f,9f to 12f,15f to 18f))
-                "more"->{circle(5f,12f,1f);circle(12f,12f,1f);circle(19f,12f,1f)}
-                "lock"->{drawRoundRect(color,Offset(5f,10f),Size(14f,11f),androidx.compose.ui.geometry.CornerRadius(2f),style=Stroke(1.7f))
-                    path(listOf(8f to 10f,8f to 6f,10f to 4f,14f to 4f,16f to 6f,16f to 10f));line(12f,14f,12f,17f)}
-                "pin"->{path(listOf(15f to 3f,21f to 9f,18f to 10f,16f to 14f,16f to 17f,7f to 17f,7f to 14f,11f to 10f,12f to 6f),true);line(7f,17f,3f,21f)}
-                "notes"->{drawRoundRect(color,Offset(4f,3f),Size(16f,18f),androidx.compose.ui.geometry.CornerRadius(3f),style=Stroke(1.7f))
-                    line(8f,8f,16f,8f);line(8f,12f,16f,12f);line(8f,16f,13f,16f)}
-                "edit"->{path(listOf(12f to 4f,4f to 4f,2f to 6f,2f to 20f,4f to 22f,18f to 22f,20f to 20f,20f to 12f))
-                    path(listOf(16f to 3f,21f to 8f,14f to 15f,9f to 16f,10f to 11f,17f to 4f),true)}
-            }
-        }
+    val resource=when(name) {
+        "search"->R.drawable.lucide_search
+        "chevron"->R.drawable.lucide_chevron
+        "more"->R.drawable.lucide_more
+        "lock"->R.drawable.lucide_lock
+        "pin"->R.drawable.lucide_pin
+        "notes"->R.drawable.lucide_notes
+        else->R.drawable.lucide_edit
     }
+    Image(painterResource(resource),contentDescription=null,modifier=modifier,colorFilter=ColorFilter.tint(color))
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable private fun NativeNoteList(model: NativeListModel, action: (String,String,String,Float?)->Unit) {
@@ -151,10 +133,10 @@ private data class NativeListModel(val folder: String,val heading: String,val se
         listOf("Pinned" to model.rows.filter { it.pinned }, "Notes" to model.rows.filterNot { it.pinned })
     Column(Modifier.fillMaxSize().background(model.bg).padding(start=16.dp,end=16.dp,top=9.dp)) {
         Row(Modifier.height(42.dp).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role=Role.Button){action("folders","","",null)}
-                .padding(9.dp),verticalAlignment=Alignment.CenterVertically) {
-                NotebookIcon("chevron",model.accent,Modifier.size(24.dp))
-                Label("Folders",model.accent,16)
+            Box(Modifier.size(width=48.dp,height=42.dp).clip(RoundedCornerShape(12.dp))
+                .semantics { contentDescription="Back to folders" }
+                .clickable(role=Role.Button){action("folders","","",null)},contentAlignment=Alignment.Center) {
+                NotebookIcon("chevron",model.accent,Modifier.size(28.dp))
             }
             Spacer(Modifier.weight(1f))
             Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription="Folder options" }

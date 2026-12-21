@@ -35,7 +35,7 @@ export function validateSnapshot(raw){
    if(typeof v.title!=='string'||typeof v.body!=='string'||typeof v.folder!=='string'||(v.attachments!==undefined&&!Array.isArray(v.attachments)))throw Error('Invalid note');
    const lock=v.lock===undefined?null:validateLock(v.lock);
    if(lock&&raw.schema!==2)throw Error('Locked notes require a version 2 backup.');
-   const attachments=(lock?[]:(v.attachments||[])).filter(a=>a&&typeof a.name==='string'&&typeof a.type==='string'&&typeof a.data==='string'&&/^data:(image\/(png|jpeg|gif|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/.test(a.data)&&a.data.length<12_000_000).map(a=>({id:idPattern.test(a.id||'')?a.id:uid(),name:a.name.slice(0,240),type:a.type,data:a.data}));
+   const attachments=(lock?[]:(v.attachments||[])).filter(a=>a&&typeof a.name==='string'&&typeof a.type==='string'&&typeof a.data==='string'&&/^data:(image\/(png|jpeg|gif|webp)|application\/(pdf|octet-stream));base64,[A-Za-z0-9+/=]+$/.test(a.data)&&a.data.startsWith('data:'+a.type+';base64,')&&a.data.length<12_000_000).map(a=>({id:idPattern.test(a.id||'')?a.id:uid(),name:a.name.slice(0,240),type:a.type,data:a.data}));
    return {rev:h.rev,updated:h.updated,clock,value:{title:v.title,body:lock?'':v.body,folder:v.folder,pinned:!!v.pinned,deleted:!!v.deleted,trashed:!!v.trashed,attachments,...(lock?{lock}:{})}};
   });
   records[id]={kind:r.kind,heads:mergeHeads([],heads)};

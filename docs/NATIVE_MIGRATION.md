@@ -42,3 +42,9 @@ Existing model, encrypted-lock and backup tests must pass. Optional integration 
 - Settings → Check for updates uses public GitHub Releases, without GitHub credentials or background polling. It accepts only numbered releases with an exact Notepad APK name, bounded HTTPS downloads, the correct package, a strictly newer version code, and the same signing certificate. A GitHub SHA-256 digest is checked when supplied. Android installation permission and the installer confirmation are required; app updates preserve the same application ID and release signing certificate. Downloads cancel if the app goes to the background, and verified packages are staged privately in app cache.
 - Release convention: tag v0.8 (or subsequent numbered version), attach Notepad-v0.8.apk (or matching version), and keep the existing signing certificate. The version code must increase for every release. Numbered test prereleases are eligible for manual checks, so only publish builds intended for this app's users.
 - Android build and automated data/history/crypto tests run before release; native keyboard, menu positioning, permission and actual install checks need on-device testing.
+
+### v0.9 editor and app lock
+- The keyboard editing strip uses local preferences and keeps Undo/Redo fixed. Android reports IME insets; older Android falls back to viewport resize.
+- Lucide 1.8.0 icons are bundled under the ISC license, without adding a runtime dependency.
+- App lock is an optional native screen gate using Android authentication. Lock immediately, after 1 minute, after 5 minutes, or on app restart; grace periods use elapsed time when resuming, never a background timer. It is device-local; it does not replace encrypted individual notes.
+- File attachments under 8 MB are stored as opaque files unless supported image/PDF content.
