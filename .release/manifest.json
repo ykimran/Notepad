@@ -1,20 +1,20 @@
 {
-  "version": "v0.12",
-  "target": "4758a1a07840ff63d62c754a13fc5dc4211d79d3",
-  "sha256": "b794f00be4fc752cd6f21eb8be97e901f6bff9f065a0381cfddd34736d3bdb2e",
+  "version": "v0.13",
+  "target": "b16f732a7fb4b8e38346a201a6219f1d396e08a9",
+  "sha256": "896754746505be478d50a075ebc3765a441df3d5a7ba4446b3a06fc8c8d0a10e",
   "parts": [
-    "74c1904202160a430852f2481b65387a0b0dfe04",
-    "9f77430d58c0fdbef6c2fc41b6874a24a84beb30",
-    "0abd2a5773a0fd5cb7b7a34e90c2626d2e80af6b",
-    "5ac44e724695333c16c047a039252beb40a5dc3e",
-    "8b6058b46b6576ac052906f3f798fc39905f3075",
-    "ea51fe79c5eead8e2f6bad5310d1f05c3bbbde3c",
-    "10de4fc44d1dd77aea5e0ddbf57a9e639672d89f",
-    "e0c14532abdae7707d7c702251df6581024d5eab",
-    "4be37518d2eecf7ad293f7513fef5742f0de0292",
-    "19e5c418c49c865aa4f5f4d6b44a3cbad61fe986",
-    "30dc3c6811100139b053ea8a9585c2ef484854b1",
-    "e2678d5a968446f7b230759623c04480ccd96e24"
+    "da7cc0f7d94e59459df89c43b95832497493b064",
+    "318bf769618fb95306cfd6c7be7b6a7bccfce0c3",
+    "1de14537c99e280d3b604722afe02d8e85484ce8",
+    "e0ff1c2d5b8a0760e0f9ae39f43df5c913e284f2",
+    "b79f5232895cce1c1a8b48842108b973afedb512",
+    "efe35af2e33d557827797324a7307353af8e9f69",
+    "46a00487d37b23ded20efecae9a9927ad3197982",
+    "f079b4380457245129a3bbc4fd6d1839b69b4219",
+    "1c532c26e841e014bb3739e82c7012e4f754049a",
+    "f2b534d91a63cbe1d6458a9c7c381f42646964a8",
+    "b4c0f845a0f3e0df2bc49ec2dcf421a83a92e25f",
+    "ce8e23aceee15dbfa9b5c6fa4da98e30f24b35b6"
   ],
-  "notes": "## What's new\n- Removed unwanted blue WebView tap highlights; keyboard focus remains visible.\n- Centered the note count in the list header and removed the bottom footer bar.\n- Circular floating plus button for creating notes; more space for scrolling. Hidden during multi-selection and in Recently Deleted.\n\nInstall over the previous signed version to preserve notes and settings. Signed build and data/logic tests verified; physical-device UI testing remains pending."
+  "notes": "## What's new\n- Removed the Folders bottom bar and centered cloud sync status in its header.\n- Matched Android system bars to the active screen and light, dark or AMOLED theme.\n- Native Compose list menus now open without changing renderers. Simplified page and popup animations, coalesced list updates and removed redundant redraws.\n- No new dependencies or background tasks.\n\nInstall over the existing signed version. Build, signing and regression checks passed; animation performance has not been measured on a physical phone."
 }
