@@ -1031,14 +1031,14 @@ function resetCloudReceipts(){
 }
 function renderCloudBadge(badge,text,value,success=false){
  const b=$(badge),t=$(text);if(t.textContent!==value)t.textContent=value;
- b.hidden=!value;b.querySelector('.sync-ok').hidden=!success;
+ b.hidden=!value;b.querySelector('.sync-ok').toggleAttribute('hidden',!success);
 }
 function syncBadgeState(confirmed,p,available){
  if(storageError)return ['Save failed',false];
  if(p==='none')return ['',false];
- if(busy)return ['Syncing…',false];
  if(syncFailed)return ['Sync failed',false];
  if(confirmed)return ['Synced to cloud',true];
+ if(busy)return ['Syncing…',false];
  if(!available)return ['Cloud disconnected',false];
  return ['Sync pending',false];
 }
