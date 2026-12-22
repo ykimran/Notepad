@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
-  "notes": "## Windows preview\n- Rust + Tauri desktop build with Notepad's existing three-pane editor, themes, and Markdown tools.\n- Installer and portable EXE for Windows x64. Portable notes live beside the executable in Notepad-data.\n- Offline SQLite storage, JSON/Markdown ZIP backup and the existing Google Drive/Dropbox snapshot format. Configure the same cloud app and account in Settings.\n- Google Drive requires a Desktop OAuth client from the Android app's Google Cloud project. Portable authorization lasts for the current session only.\n\nFingerprint-protected notes remain encrypted and must be unlocked on Android for now. Windows app/folder locking and Windows Hello are not implemented in this preview. The Windows executables are not Authenticode-signed; Windows may show a publisher warning. Physical Windows device and real cloud account testing remain pending. Android releases and data format are unchanged.",
+  "version": "0.1.1",
+  "notes": "## What's new\n- A compact themed title bar, integrated with Notepad's light, dark and AMOLED palettes.\n- Minimize, maximize/restore, drag and close controls with safe note-saving on close.\n- Existing Windows notes and settings remain in the same SQLite data directory.\n\nUnsigned Windows preview. Native Windows 11 snap-layout hover and physical-device testing are pending. Fingerprint-protected notes still require Android. Portable users should replace the EXE in the same folder without deleting Notepad-data.",
   "attempt": 1
 }

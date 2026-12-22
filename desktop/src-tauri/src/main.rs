@@ -110,6 +110,8 @@ fn main() {
             app.manage(Desktop{storage:Arc::new(store),auth:Arc::new(Auth::new(portable)),portable,closing:AtomicBool::new(false)});
             WebviewWindowBuilder::new(app,"main",WebviewUrl::App("index.html".into()))
                 .title(if portable {"Notepad (Portable)"} else {"Notepad"})
+                .decorations(false)
+                .shadow(true)
                 .inner_size(1200.0,780.0)
                 .min_inner_size(870.0,520.0)
                 .data_directory(profile)

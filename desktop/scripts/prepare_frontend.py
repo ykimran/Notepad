@@ -23,13 +23,27 @@ def segment(text, start, end, new):
 p = out / "index.html"
 s = p.read_text(encoding="utf-8")
 s = replacement(s, '<link rel="stylesheet" href="./style.css">','<link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./desktop.css">')
+# Desktop-only window chrome. Keep native Android HTML unchanged.
+s = replacement(s, '<main id="main" data-view="list">', """<header id="desktopTitlebar" class="desktop-titlebar" aria-label="Window title bar">
+  <div class="desktop-drag" data-tauri-drag-region>
+    <img src="./icon-192.png" width="20" height="20" alt="" draggable="false" aria-hidden="true">
+    <span id="desktopWindowName">Notepad</span>
+  </div>
+  <div class="desktop-window-controls">
+    <button type="button" id="desktopMinimize" class="window-control" aria-label="Minimize" title="Minimize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    <button type="button" id="desktopMaximize" class="window-control" aria-label="Maximize" title="Maximize"><svg class="maximize-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="1"/></svg><svg class="restore-glyph" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M9 5V3h12v12h-2"/><rect x="3" y="9" width="12" height="12" rx="1"/></svg></button>
+    <button type="button" id="desktopClose" class="window-control close-window" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+</header>
+<main id="main" data-view="list">""")
+s = replacement(s, '<script type="module" src="./app.js"></script>', '<script type="module" src="./window-chrome.js"></script><script type="module" src="./app.js"></script>')
 s = replacement(s, '<div id="cloudSetup" class="muted"></div>', '<label id="desktopSecretLabel" hidden>Desktop client secret<input id="desktopGoogleSecret" type="password" autocomplete="off" spellcheck="false"></label><div id="cloudSetup" class="muted"></div>')
 s = replacement(s, 'Kotlin &amp; Jetpack Compose for native lists. Java for Android integration. HTML, CSS &amp; JavaScript for the editor and settings.', 'Rust &amp; Tauri 2 for Windows. SQLite for local notes. Shared HTML, CSS &amp; JavaScript editor.')
 import json, re
 version = json.loads((desktop/'src-tauri/tauri.conf.json').read_text())['version']
 s = re.sub(r'(id="(?:aboutVersion|whatsNewVersion)"[^>]*>Version )[^<]+', lambda m: m[1]+version, s)
 s = segment(s, '<ul class="release-notes">', '</ul></dialog>', '''<ul class="release-notes">
-<li><svg aria-hidden="true"><use href="#i-notes"/></svg><span><strong>Notepad for Windows</strong><small>Native desktop packaging, SQLite storage and the familiar editor.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>Integrated window title bar</strong><small>Window controls and title follow Notepad’s light, dark, and AMOLED themes.</small></span></li>
 <li><svg aria-hidden="true"><use href="#i-cloud"/></svg><span><strong>Cross-device sync</strong><small>Use the same cloud app and account as Android.</small></span></li>
 <li><svg aria-hidden="true"><use href="#i-shield"/></svg><span><strong>Desktop preview</strong><small>Fingerprint-protected notes stay encrypted; unlock on Android.</small></span></li>
 ''')

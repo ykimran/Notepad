@@ -18,3 +18,19 @@
 }
 #desktopGoogleSecret{width:100%;min-width:0}
 #desktopNote{font-size:13px;color:var(--muted)}
+
+/* The window title bar is part of Notepad, sharing its palette, border and type. */
+:root{--desktop-titlebar-height:42px}
+.desktop-titlebar{display:flex;align-items:stretch;height:var(--desktop-titlebar-height);width:100%;background:var(--bg);color:var(--ink);border-bottom:1px solid var(--line);user-select:none;-webkit-user-select:none;flex-shrink:0}
+.desktop-titlebar .desktop-drag{display:flex;align-items:center;gap:9px;flex:1;min-width:0;padding:0 15px;cursor:default;app-region:drag}
+.desktop-drag>*{pointer-events:none}
+.desktop-drag img{width:20px;height:20px;object-fit:contain}
+#desktopWindowName{font-size:12.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desktop-window-controls{display:flex;align-items:stretch;gap:2px;padding:3px 6px 3px 2px;app-region:no-drag}
+.desktop-window-controls .window-control{display:grid;place-items:center;width:44px;height:34px;border-radius:7px;padding:0;color:var(--muted);background:transparent}
+.desktop-window-controls .window-control svg{width:15px;height:15px;stroke-width:1.7}
+.desktop-window-controls .window-control:hover{color:var(--ink);background:var(--hover)}
+.desktop-window-controls .close-window:hover{color:#fff;background:#bb271d}
+.desktop-window-controls .window-control:active{opacity:.78}
+.desktop-titlebar+.pane, .desktop-titlebar+main{min-height:0}
+#main{height:calc(100dvh - var(--desktop-titlebar-height))}

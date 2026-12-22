@@ -28,3 +28,27 @@ assert.match(app,/Fingerprint-protected note\. Unlock it on Android/);
 assert.match(app,/window\.notepadPrepareClose=async/);
 assert.doesNotMatch(app,/navigator\.serviceWorker\.register/);
 console.log('PASS desktop SQLite bridge, save dialog bridge, credential state, close and protected-note safeguards');
+
+const {bindWindowChrome}=await import('../frontend/window-chrome.js');
+function mockControl(){
+ return {listeners:{},attributes:{},addEventListener(type,handler){this.listeners[type]=handler},setAttribute(key,value){this.attributes[key]=value},toggleAttribute(key,hidden){this.attributes[key]=!!hidden}};
+}
+const min=mockControl(),max=mockControl(),close=mockControl(),maxIcon=mockControl(),restoreIcon=mockControl();
+max.querySelector=selector=>selector==='.maximize-glyph'?maxIcon:restoreIcon;
+let maximized=false;const interactions=[];
+bindWindowChrome({
+ minimize:async()=>interactions.push('minimize'),
+ toggleMaximize:async()=>{interactions.push('toggle');maximized=!maximized},
+ close:async()=>interactions.push('close'),
+ isMaximized:async()=>maximized,
+ onResized:async()=>()=>{},
+},{getElementById:id=>({desktopMinimize:min,desktopMaximize:max,desktopClose:close})[id]},error=>{throw error});
+const tick=()=>new Promise(r=>setTimeout(r,0));
+await tick();assert.equal(max.attributes['aria-label'],'Maximize');
+min.listeners.click();max.listeners.click();await tick();assert.equal(max.attributes['aria-label'],'Restore');assert.equal(restoreIcon.attributes.hidden,false);
+max.listeners.click();await tick();assert.equal(max.attributes['aria-label'],'Maximize');close.listeners.click();await tick();
+assert.deepEqual(interactions,['minimize','toggle','toggle','close']);
+const html=readFileSync(new URL('../frontend/index.html',import.meta.url),'utf8');
+const css=readFileSync(new URL('../frontend/desktop.css',import.meta.url),'utf8');
+assert.match(html,/id="desktopTitlebar"/);assert.match(html,/data-tauri-drag-region/);assert.match(css,/height:calc\(100dvh - var\(--desktop-titlebar-height\)\)/);
+console.log('PASS themed titlebar markup, window controls, maximize and restore labels');

@@ -148,16 +148,26 @@ final class AppUpdater {
     }
     private void verify(File apk) throws Exception{
         PackageManager pm=activity.getPackageManager();
-        int flag=Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
+        // Android 9's archive parser collects certificates only when GET_SIGNATURES is
+        // present, even when GET_SIGNING_CERTIFICATES was requested. Request both
+        // so the platform actually verifies the archive and returns signer data.
+        int flag=PackageManager.GET_SIGNATURES;
+        if(Build.VERSION.SDK_INT>=28)flag|=PackageManager.GET_SIGNING_CERTIFICATES;
         PackageInfo installed=pm.getPackageInfo(activity.getPackageName(),flag),candidate=pm.getPackageArchiveInfo(apk.getAbsolutePath(),flag);
         if(candidate==null||!activity.getPackageName().equals(candidate.packageName))throw new IOException("APK is not Notepad");
         long old=Build.VERSION.SDK_INT>=28?installed.getLongVersionCode():installed.versionCode;
         long newer=Build.VERSION.SDK_INT>=28?candidate.getLongVersionCode():candidate.versionCode;
         if(newer<=old)throw new IOException("APK is not a newer version");
-        Set<String> signers=signers(installed);if(signers.isEmpty()||!signers.equals(signers(candidate)))throw new IOException("APK signature does not match this app");
+        Set<String> installedSigners=signers(installed),candidateSigners=signers(candidate);
+        if(installedSigners.isEmpty()||candidateSigners.isEmpty())throw new IOException("Could not verify APK signature. Download from Notepad GitHub Releases and install over the existing app.");
+        if(!installedSigners.equals(candidateSigners))throw new IOException("APK signature does not match this app");
     }
     private static Set<String> signers(PackageInfo info)throws Exception{
-        Signature[] signatures=Build.VERSION.SDK_INT>=28?(info.signingInfo==null?null:info.signingInfo.getApkContentsSigners()):info.signatures;
+        Signature[] signatures=null;
+        if(Build.VERSION.SDK_INT>=28&&info.signingInfo!=null)signatures=info.signingInfo.getApkContentsSigners();
+        // Some older framework/OEM builds return only the legacy field even
+        // after certificate collection. Never accept missing certificates.
+        if(signatures==null||signatures.length==0)signatures=info.signatures;
         Set<String> out=new HashSet<>();if(signatures!=null)for(Signature s:signatures)out.add(hex(MessageDigest.getInstance("SHA-256").digest(s.toByteArray())));
         return out;
     }
