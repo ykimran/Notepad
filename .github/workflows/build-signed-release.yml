@@ -1,0 +1,140 @@
+name: Build and publish signed Notepad
+on:
+  push:
+    branches: [biometric-pin-motion]
+    paths: ['.github/notepad-release.json']
+permissions:
+  contents: read
+concurrency:
+  group: notepad-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'ykimran/Notepad' && github.ref == 'refs/heads/biometric-pin-motion'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Check release request
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, re
+          with open('.github/notepad-release.json') as f:
+              request = json.load(f)
+          assert re.fullmatch(r'v[0-9]+\.[0-9]+(?:\.[0-9]+)?', request['tag'])
+          assert type(request['version_code']) is int and 1 <= request['version_code'] <= 2147483647
+          assert isinstance(request['notes'], str) and 0 < len(request['notes']) <= 20000
+          PY
+      - name: Android SDK
+        shell: bash
+        run: sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Build unsigned APK
+        working-directory: android
+        shell: bash
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Stage unsigned artifact
+        shell: bash
+        run: |
+          mkdir release-input
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk release-input/unsigned.apk
+          cp .github/notepad-release.json release-input/request.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unsigned-notepad
+          path: release-input/
+          if-no-files-found: error
+          retention-days: 1
+
+  sign-and-publish:
+    needs: build
+    if: github.repository == 'ykimran/Notepad' && github.ref == 'refs/heads/biometric-pin-motion'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # Do not check out or execute repository build code in the signing job.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: unsigned-notepad
+          path: release-input
+      - name: Install signing tools
+        shell: bash
+        run: sdkmanager --install 'build-tools;35.0.0'
+      - name: Sign and verify APK
+        id: sign
+        shell: bash
+        env:
+          SIGNING_BUNDLE: ${{ secrets.NOTEPAD_SIGNING_BUNDLE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$SIGNING_BUNDLE" || { echo 'Configure NOTEPAD_SIGNING_BUNDLE before releasing.'; exit 1; }
+          export SIGN_DIR
+          SIGN_DIR="$(mktemp -d "$RUNNER_TEMP/notepad-signing.XXXXXX")"
+          trap 'rm -rf "$SIGN_DIR"' EXIT
+          python3 - <<'PY'
+          import base64, json, os, pathlib, re
+          request = json.loads(pathlib.Path('release-input/request.json').read_text())
+          assert re.fullmatch(r'v[0-9]+\.[0-9]+(?:\.[0-9]+)?', request['tag'])
+          assert type(request['version_code']) is int and 1 <= request['version_code'] <= 2147483647
+          assert isinstance(request['notes'], str) and 0 < len(request['notes']) <= 20000
+          bundle = json.loads(os.environ['SIGNING_BUNDLE'])
+          dest = pathlib.Path(os.environ['SIGN_DIR'])
+          dest.joinpath('key.p12').write_bytes(base64.b64decode(bundle['keystore'], validate=True))
+          dest.joinpath('password').write_text(bundle['password'] + '\n')
+          pathlib.Path('release-notes.md').write_text(request['notes'])
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print('tag=' + request['tag'], file=output)
+              print('version_code=' + str(request['version_code']), file=output)
+          PY
+          unset SIGNING_BUNDLE
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          TAG="$(python3 -c 'import json; print(json.load(open("release-input/request.json"))["tag"])')"
+          "$TOOLS/zipalign" -f -P 16 4 release-input/unsigned.apk "$SIGN_DIR/aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$SIGN_DIR/key.p12" --ks-type PKCS12 --ks-key-alias memento \
+            --ks-pass "file:$SIGN_DIR/password" --key-pass "file:$SIGN_DIR/password" \
+            --out "Notepad-$TAG.apk" "$SIGN_DIR/aligned.apk"
+          CERT="$("$TOOLS/apksigner" verify --print-certs "Notepad-$TAG.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          test "$CERT" = 'f40b35b1ff49c48febd6a279713a6c68772586f2d71ba4062042517ee2b25719' || { echo 'Release certificate mismatch'; exit 1; }
+          "$TOOLS/zipalign" -c -P 16 4 "Notepad-$TAG.apk"
+          "$TOOLS/aapt" dump badging "Notepad-$TAG.apk" > "$SIGN_DIR/badging"
+          python3 - <<'PY'
+          import json, os, pathlib, re
+          request = json.loads(pathlib.Path('release-input/request.json').read_text())
+          line = pathlib.Path(os.environ['SIGN_DIR'], 'badging').read_text().splitlines()[0]
+          fields = dict(re.findall(r"(\w+)='([^']*)'", line))
+          assert fields['name'] == 'com.memento.notes', 'Incorrect package'
+          assert fields['versionName'] == request['tag'][1:], 'Incorrect version name'
+          assert fields['versionCode'] == str(request['version_code']), 'Incorrect version code'
+          PY
+          sha256sum "Notepad-$TAG.apk"
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.sign.outputs.tag }}
+        run: |
+          set -euo pipefail
+          LATEST="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          python3 - "$LATEST" "$TAG" <<'PY'
+          import sys
+          def version(tag):
+              parts = [int(x) for x in tag.removeprefix('v').split('.')]
+              return tuple((parts + [0, 0, 0])[:3])
+          assert version(sys.argv[2]) > version(sys.argv[1]), 'Release must be newer than the current latest version'
+          PY
+          gh release create "$TAG" "Notepad-$TAG.apk" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Notepad $TAG" --notes-file release-notes.md --latest
