@@ -1,20 +1,20 @@
 {
-  "version": "v0.15",
-  "target": "2cac6cb9d208200e446895149407bed7fb4cb4fa",
-  "sha256": "76791877e5de8518a2d41a3da1b3c0869ece1d5b9121544092c76075418e1ba8",
+  "version": "v0.16",
+  "target": "482db9b12483c491b00496de046c6d575fb01cfe",
+  "sha256": "90477a2fb27f6a5043d3a0f4ff9bb96ad0dd9e6e8dcf1863e1ad829d809cde2e",
   "parts": [
-    "ed01e196045e056645e4464a9891db5572980ffa",
-    "588f0603793beb6439a89061565fee8fe53d2e64",
-    "6e2ebf17739606e777dc83f53214d7bdcef3bf06",
-    "b48094557dc6fae43c901fc21751f3a0db430788",
-    "058b584d7eff63c4609098de786e046a0ff29f34",
-    "e5b25332f5899f06c4e2030538ece76e97c771f2",
-    "c9a77a41a001d5a724b59d964e5f35f1f534022f",
-    "e0f88852b81a3a8265d534c5278f31dfa418eb6f",
-    "11cf9931c6a9c1670a4bf57dc2fdcb2221bf2c1a",
-    "1cfbd4c8c4e66b40008f4011d41ea3652a92c89c",
-    "d2795a40248e9f2909cd0496be55bdde46be1a2d",
-    "8847ef90ae0b85b823a344ed2a0799a4bf70ef7f"
+    "2c124b0dcd40d6329e1f387abf9f48cd32d1df68",
+    "318bf769618fb95306cfd6c7be7b6a7bccfce0c3",
+    "1de14537c99e280d3b604722afe02d8e85484ce8",
+    "e0ff1c2d5b8a0760e0f9ae39f43df5c913e284f2",
+    "b79f5232895cce1c1a8b48842108b973afedb512",
+    "76cd15b4252687534648a0c104b370cda66af5a0",
+    "6cd71f6e4715ca4eab0b686308d1a450b8191133",
+    "d54d868a38f683187513f60c84c9ca2f50cef35d",
+    "9d3779c848788846ebf0cc36676597c4df76e1ea",
+    "afdcc8229e183dc7fa3fd345e12ebef350c700f9",
+    "a27ad2bcf9e629805df03558dc7deb01e854deb6",
+    "bcbb038b6d858f2777400db7324d12625ab326ef"
   ],
-  "notes": "## What's new\n- Pull up at the bottom of a note to reveal creation and modification timestamps. The footer springs back out of sight when you release.\n- AMOLED is now a toggle under Dark and System dark modes. Existing AMOLED preferences are preserved, and the toggle is remembered when switching themes.\n\nInstall over v0.14 to keep notes, settings and any existing cloud connection. Build, signing and logic checks passed. Physical-device UI testing is pending."
+  "notes": "## What's new\n- Google Drive access now renews silently during sync. Expired access tokens are cleared and refreshed when a cloud request returns an authorization error, then retried once.\n- Saved accounts no longer appear disconnected simply because the short-lived token expired. Temporary connection errors retain the authorization.\n- Dropbox custom app accounts can obtain offline access and save their refresh credentials encrypted by Android Keystore. Existing short-lived Dropbox authorizations may require one reconnect.\n- No new background polling or battery activity.\n\nInstall over v0.15 to preserve notes, settings and existing Google Drive authorization. Build, signing, and mocked cloud-session checks passed; physical-device and live account testing remain pending. Revoked access or removed accounts still require reconnection."
 }
