@@ -1,20 +1,20 @@
 {
-  "version": "v0.13",
-  "target": "b16f732a7fb4b8e38346a201a6219f1d396e08a9",
-  "sha256": "896754746505be478d50a075ebc3765a441df3d5a7ba4446b3a06fc8c8d0a10e",
+  "version": "v0.14",
+  "target": "fe1899742308b56bc6dc7dff4429707d9862eecc",
+  "sha256": "cfa1a872a60809bd0cf83bfe8b56026690a37f9a7f851114f28d5a36626933d8",
   "parts": [
-    "da7cc0f7d94e59459df89c43b95832497493b064",
+    "272edef1fe6d2c10d09ec72ed1b8c816bea47b95",
     "318bf769618fb95306cfd6c7be7b6a7bccfce0c3",
     "1de14537c99e280d3b604722afe02d8e85484ce8",
     "e0ff1c2d5b8a0760e0f9ae39f43df5c913e284f2",
     "b79f5232895cce1c1a8b48842108b973afedb512",
-    "efe35af2e33d557827797324a7307353af8e9f69",
-    "46a00487d37b23ded20efecae9a9927ad3197982",
-    "f079b4380457245129a3bbc4fd6d1839b69b4219",
-    "1c532c26e841e014bb3739e82c7012e4f754049a",
-    "f2b534d91a63cbe1d6458a9c7c381f42646964a8",
-    "b4c0f845a0f3e0df2bc49ec2dcf421a83a92e25f",
-    "ce8e23aceee15dbfa9b5c6fa4da98e30f24b35b6"
+    "5c96a69ec8c2f2b6dc75794a2a302700a8ad7f31",
+    "1522ca1cd1ffe8e2606c33716a09cac8811c3cbc",
+    "623e210779e9ac1376602707bb2cffc9de06c67f",
+    "58b80cd46c720ac0e707a381c2d63afcd0d267b5",
+    "36d1aae414e089f777f3d0e5fc63dede830de7fe",
+    "42bccb47895fbab7227622b1f732f7284d86824a",
+    "6a858ce2e3b4927b5814b289a3be6c9d92a7c2bc"
   ],
-  "notes": "## What's new\n- Removed the Folders bottom bar and centered cloud sync status in its header.\n- Matched Android system bars to the active screen and light, dark or AMOLED theme.\n- Native Compose list menus now open without changing renderers. Simplified page and popup animations, coalesced list updates and removed redundant redraws.\n- No new dependencies or background tasks.\n\nInstall over the existing signed version. Build, signing and regression checks passed; animation performance has not been measured on a physical phone."
+  "notes": "## What's new\n- Fixed System theme to follow Android light/dark changes.\n- Cloud sync status in editor and Folders headers with a green check for confirmed uploaded revisions.\n- Swipe up past the note to reveal timestamps. Creation date is recorded for new notes; older notes show modification date if creation is unknown.\n\nInstall over the previous signed build to preserve notes, settings and existing cloud connection. Build, signing and regression checks passed; physical-device UI testing is pending."
 }
