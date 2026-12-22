@@ -66,7 +66,7 @@
 </defs></svg>
 <main id="main" data-view="list">
 <aside id="folders" class="pane">
-<header class="topbar"><button id="settingsBtn" class="icon-btn" aria-label="Settings"><svg aria-hidden="true"><use href="#i-settings"/></svg></button><div class="folder-sync"><svg aria-hidden="true"><use href="#i-cloud"/></svg><span id="syncMini" role="status">Saved on this device</span></div><button id="folderAdd" class="icon-btn" aria-label="New folder"><svg><use href="#i-plus"/></svg></button></header>
+<header class="topbar"><button id="settingsBtn" class="icon-btn" aria-label="Settings"><svg aria-hidden="true"><use href="#i-settings"/></svg></button><div id="folderSyncBadge" class="folder-sync cloud-status" role="status" hidden><svg class="sync-ok" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="11"/><path d="m7 12 3.5 3.5 6.5-7"/></svg><span id="syncMini"></span></div><button id="folderAdd" class="icon-btn" aria-label="New folder"><svg><use href="#i-plus"/></svg></button></header>
 <h1>Folders</h1>
 <nav id="folderRows" aria-label="Folders"></nav>
 
@@ -79,14 +79,19 @@
 <button id="newNote" class="compose" aria-label="Create note"><svg><use href="#i-plus"/></svg></button>
 </section>
 <section id="editor" class="pane">
-<header class="topbar"><button id="back" class="back action" aria-label="Back to notes"><svg><use href="#i-chevron"/></svg></button><time id="date" class="toolbar-date" hidden></time><button id="editorMenu" class="icon-btn" aria-label="Note options"><svg><use href="#i-more"/></svg></button><button id="done" class="action">Done</button></header>
+<header class="topbar"><button id="back" class="back action" aria-label="Back to notes"><svg><use href="#i-chevron"/></svg></button><div id="editorSyncBadge" class="editor-sync cloud-status" role="status" hidden><svg class="sync-ok" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="11"/><path d="m7 12 3.5 3.5 6.5-7"/></svg><span id="saveState"></span></div><button id="editorMenu" class="icon-btn" aria-label="Note options"><svg><use href="#i-more"/></svg></button><button id="done" class="action">Done</button></header>
 <div id="emptyEditor"><svg><use href="#i-notes"/></svg><h2>Make a note.</h2><p>Select a note or create a new one.</p></div>
 <div id="editing" hidden>
+<div id="noteContent">
 <div id="conflict" class="notice" hidden>Another device edited this note too. Both versions were kept.</div>
 <input id="title" aria-label="Note title" placeholder="Title" autocomplete="off">
 <div id="body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note content" data-placeholder="Start writing..."></div>
 <div id="attachments"></div>
-<div class="editor-status" id="saveState" aria-live="polite">Saved</div>
+</div>
+<div id="noteDates" class="note-dates" hidden>
+ <span id="createdDateRow" hidden>Created <time id="createdDate"></time></span>
+ <span>Modified <time id="date"></time></span>
+</div>
 </div>
 <div id="tableTools" role="toolbar" aria-label="Table actions" hidden><span>Table</span><button id="rowAdd" aria-label="Add row below">+ Row</button><button id="columnAdd" aria-label="Add column to the right">+ Column</button><button id="tableMore" aria-label="More table actions"><svg><use href="#i-more"/></svg></button></div>
 <footer id="tools" hidden>
@@ -155,7 +160,7 @@
 </section>
 <section class="settings-section" id="aboutSettings">
 <h3><svg aria-hidden="true"><use href="#i-info"/></svg>About</h3>
-<div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.13</p></div></div>
+<div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.14</p></div></div>
 <p class="settings-description">Developed by Imran Yakub</p>
 <a id="developerWebsite" class="settings-website" href="https://ykimran.github.io" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-link"/></svg>ykimran.github.io</a>
 <p class="settings-description">Kotlin &amp; Jetpack Compose for native lists. Java for Android integration. HTML, CSS &amp; JavaScript for the editor and settings.</p>
@@ -165,11 +170,11 @@
 <div class="account-options"><button id="localAccount"><span class="account-icon" style="background:var(--tint);color:var(--on-tint)"><svg><use href="#i-notes"/></svg></span><span><strong>Local account</strong><small>No account or internet needed</small></span></button><button id="googleAccount"><span class="account-icon google">G</span><span><strong>Continue with Google</strong><small>Sync with Google Drive</small></span></button><button id="dropboxAccount"><span class="account-icon dropbox">◆</span><span><strong>Continue with Dropbox</strong><small>Sync with Dropbox</small></span></button></div><p class="muted">Cloud authorization requires a registered developer app and your consent.</p></dialog>
 <dialog id="menu" aria-labelledby="menuTitle"><div id="menuSurface"><div class="dialog-head"><h2 id="menuTitle"></h2><button data-close class="action">Close</button></div><div id="menuItems" class="menu-items"></div><div id="menuTip" role="status" aria-live="polite" hidden></div></div></dialog>
 <dialog id="whatsNewDialog" aria-labelledby="whatsNewTitle"><div class="dialog-head"><h2 id="whatsNewTitle">What’s new</h2><button type="button" data-close class="action" autofocus>Done</button></div>
-<p id="whatsNewVersion" class="muted">Version 0.13</p>
+<p id="whatsNewVersion" class="muted">Version 0.14</p>
 <ul class="release-notes">
-<li><svg aria-hidden="true"><use href="#i-cloud"/></svg><span><strong>Cleaner Folders header</strong><small>Sync status is now centered at the top, with no bottom bar.</small></span></li>
-<li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>Matching system bars</strong><small>Status and navigation bars follow the active screen and theme.</small></span></li>
-<li><svg aria-hidden="true"><use href="#i-notes"/></svg><span><strong>Smoother navigation</strong><small>Lighter page motion, native list menus and fewer redundant redraws.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>System theme fixed</strong><small>Notepad follows Android light and dark mode, including live changes.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-cloud"/></svg><span><strong>Cloud sync in the header</strong><small>A green check confirms the current revision was uploaded successfully.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-clock"/></svg><span><strong>Note timestamps</strong><small>Scroll past the bottom of your note to see its available creation and modification dates.</small></span></li>
 </ul></dialog>
 <dialog id="permanentDeleteDialog" aria-labelledby="permanentDeleteTitle"><h2 id="permanentDeleteTitle">Delete permanently?</h2><p id="permanentDeleteText"></p><div class="confirm-actions"><button type="button" data-close class="action" autofocus>Cancel</button><button type="button" id="confirmPermanentDelete" class="danger-confirm">Delete permanently</button></div></dialog>
 <dialog id="photoViewer" aria-label="Photo preview"><div class="photo-viewer-bar"><button class="icon-btn" data-close aria-label="Close photo"><svg><use href="#i-close"/></svg></button></div><img id="previewPhoto" alt=""></dialog>

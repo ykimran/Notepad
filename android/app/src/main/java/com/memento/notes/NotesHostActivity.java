@@ -92,10 +92,12 @@ public class NotesHostActivity extends ComponentActivity {
         s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);
         s.setBuiltInZoomControls(false);s.setDisplayZoomControls(false);
         s.setSafeBrowsingEnabled(true);
+        if(Build.VERSION.SDK_INT>=33)s.setAlgorithmicDarkeningAllowed(false);
         web.addJavascriptInterface(new Bridge(),"MementoNative");
         web.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView view,String url){
                 if(Build.VERSION.SDK_INT>=30)sendKeyboardVisibility();
+                sendSystemTheme();
                 if(appLock!=null&&appLock.locked())setNotebookForeground(false);
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest req){
@@ -138,6 +140,16 @@ public class NotesHostActivity extends ComponentActivity {
             root.setPadding(bars.left,bars.top,bars.right,bottom);
         boolean visible=keyboard.bottom>bars.bottom;
         if(visible!=imeVisible){imeVisible=visible;sendKeyboardVisibility();}
+    }
+    private boolean systemDark(){
+        return (getApplicationContext().getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+    }
+    private void sendSystemTheme(){
+        if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoSystemThemeChanged?.("+systemDark()+")",null);
+    }
+    @Override public void onConfigurationChanged(Configuration config){
+        super.onConfigurationChanged(config);
+        sendSystemTheme();
     }
     private void sendKeyboardVisibility(){
         if(web!=null)web.evaluateJavascript("window.mementoKeyboardChanged?.("+imeVisible+")",null);
@@ -185,7 +197,7 @@ public class NotesHostActivity extends ComponentActivity {
         executor.execute(()->{try{DbxCredential d=readDropbox();if(d==null){jsResult(null,0,"Dropbox is not connected.");return;}if(d.aboutToExpire())d.refresh(DBX_CONFIG);dropboxResult(d);}catch(Exception e){jsResult(null,0,"Dropbox session expired. Reconnect in Settings.");}});
     }
     @Override protected void onPause(){super.onPause();if(appLock!=null)appLock.pause();if(web!=null){web.evaluateJavascript("window.mementoForeground?.(false)",null);web.onPause();}if(awaitingDropbox)dropboxPaused=true;}
-    @Override protected void onResume(){super.onResume();if(web!=null){web.onResume();setNotebookForeground(appLock==null||!appLock.locked());}if(appLock!=null)appLock.resume();if(awaitingDropbox&&dropboxPaused){awaitingDropbox=false;dropboxPaused=false;DbxCredential d=Auth.getDbxCredential();if(d!=null)executor.execute(()->dropboxResult(d));else jsResult(null,0,"Dropbox authorization canceled or incomplete.");}}
+    @Override protected void onResume(){super.onResume();if(web!=null){web.onResume();sendSystemTheme();setNotebookForeground(appLock==null||!appLock.locked());}if(appLock!=null)appLock.resume();if(awaitingDropbox&&dropboxPaused){awaitingDropbox=false;dropboxPaused=false;DbxCredential d=Auth.getDbxCredential();if(d!=null)executor.execute(()->dropboxResult(d));else jsResult(null,0,"Dropbox authorization canceled or incomplete.");}}
     private String color(String name,String fallback){if(Build.VERSION.SDK_INT<31)return fallback;int res=getResources().getIdentifier(name,"color","android");return res==0?fallback:String.format("#%06X",0xffffff&getColor(res));}
     private JSONObject palette(boolean dark)throws Exception{JSONObject p=new JSONObject();p.put("accent",color(dark?"system_accent1_200":"system_accent1_600",dark?"#b7d5a7":"#49653e"));p.put("tint",color(dark?"system_accent1_700":"system_accent1_100",dark?"#354b2d":"#dbe9d0"));p.put("on-tint",color(dark?"system_accent1_100":"system_accent1_900",dark?"#dbe9d0":"#172e12"));return p;}
     private String certificateSha1(){try{android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),Build.VERSION.SDK_INT>=28?android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES:android.content.pm.PackageManager.GET_SIGNATURES);android.content.pm.Signature[] signatures=Build.VERSION.SDK_INT>=28?info.signingInfo.getApkContentsSigners():info.signatures;byte[] digest=java.security.MessageDigest.getInstance("SHA-1").digest(signatures[0].toByteArray());StringBuilder out=new StringBuilder();for(byte b:digest){if(out.length()>0)out.append(':');out.append(String.format("%02X",b&255));}return out.toString();}catch(Exception e){return "";}}
@@ -273,7 +285,7 @@ public class NotesHostActivity extends ComponentActivity {
                 }
             });
         }
-        @JavascriptInterface public String configuration(){JSONObject result=new JSONObject();try{result.put("google",true);result.put("imeInsets",Build.VERSION.SDK_INT>=30);result.put("nativeListPreview",BuildConfig.NATIVE_LIST_PREVIEW);result.put("dropboxKey",DROPBOX_KEY);result.put("packageName",getPackageName());result.put("version",BuildConfig.VERSION_NAME);result.put("sha1",certificateSha1());if(Build.VERSION.SDK_INT>=31){result.put("lightPalette",palette(false));result.put("darkPalette",palette(true));}}catch(Exception ignored){}return result.toString();}
+        @JavascriptInterface public String configuration(){JSONObject result=new JSONObject();try{result.put("google",true);result.put("systemDark",systemDark());result.put("imeInsets",Build.VERSION.SDK_INT>=30);result.put("nativeListPreview",BuildConfig.NATIVE_LIST_PREVIEW);result.put("dropboxKey",DROPBOX_KEY);result.put("packageName",getPackageName());result.put("version",BuildConfig.VERSION_NAME);result.put("sha1",certificateSha1());if(Build.VERSION.SDK_INT>=31){result.put("lightPalette",palette(false));result.put("darkPalette",palette(true));}}catch(Exception ignored){}return result.toString();}
         @JavascriptInterface public boolean hasStoredAuthorization(String provider){
             if("google".equals(provider))return prefs.getBoolean("google-linked",false);
             return "dropbox".equals(provider)&&!DROPBOX_KEY.isEmpty()&&prefs.contains("dropbox-encrypted");

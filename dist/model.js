@@ -17,7 +17,8 @@ export function edit(state,kind,id,value,parentRev=null){
  const existing=state.records[id];const parent=existing?.heads.find(v=>v.rev===parentRev);
  // A new edit follows its selected version; concurrent versions survive independently.
  const clock={...(parent?.clock||{})};state.seq=Math.max(state.seq,...(existing?.heads||[]).map(h=>h.clock[state.device]||0))+1;clock[state.device]=state.seq;
- const head={rev:uid(),clock,updated:Date.now(),value};
+ const updated=Date.now(),created=kind==='note'?(parent?.created??(existing?undefined:updated)):undefined;
+ const head={rev:uid(),clock,updated,...(created!==undefined?{created}:{}),value};
  state.records[id]={kind,heads:mergeHeads(existing?.heads,[head])};return head;
 }
 export function snapshot(state){return {schema:Object.values(state.records).some(r=>r.kind==='note'&&r.heads.some(h=>h.value.lock))?2:1,records:state.records}}
@@ -37,7 +38,7 @@ export function validateSnapshot(raw){
    const lock=v.lock===undefined?null:validateLock(v.lock);
    if(lock&&raw.schema!==2)throw Error('Locked notes require a version 2 backup.');
    const attachments=(lock?[]:(v.attachments||[])).filter(a=>a&&typeof a.name==='string'&&typeof a.type==='string'&&typeof a.data==='string'&&/^data:(image\/(png|jpeg|gif|webp)|application\/(pdf|octet-stream));base64,[A-Za-z0-9+/=]+$/.test(a.data)&&a.data.startsWith('data:'+a.type+';base64,')&&a.data.length<12_000_000).map(a=>({id:idPattern.test(a.id||'')?a.id:uid(),name:a.name.slice(0,240),type:a.type,data:a.data,...(a.type.startsWith('image/')&&imageWidth(a.width)!==undefined?{width:a.width}:{})}));
-   return {rev:h.rev,updated:h.updated,clock,value:{title:v.title,body:lock?'':v.body,folder:v.folder,pinned:!!v.pinned,deleted:!!v.deleted,trashed:!!v.trashed,attachments,...(lock?{lock}:{})}};
+   return {rev:h.rev,updated:h.updated,...(Number.isFinite(h.created)&&h.created>=0?{created:h.created}:{}),clock,value:{title:v.title,body:lock?'':v.body,folder:v.folder,pinned:!!v.pinned,deleted:!!v.deleted,trashed:!!v.trashed,attachments,...(lock?{lock}:{})}};
   });
   records[id]={kind:r.kind,heads:mergeHeads([],heads)};
  }
@@ -45,4 +46,17 @@ export function validateSnapshot(raw){
 }
 export function listVersions(state,kind){
  return Object.entries(state.records).filter(([,r])=>r.kind===kind).flatMap(([id,r])=>r.heads.map((h,i)=>({id,...h,conflict:r.heads.length>1,version:i+1})));
+}
+
+export function cloudHeadKeys(records){
+ return Object.entries(records).flatMap(([id,r])=>r.heads.map(h=>id+':'+h.rev));
+}
+export function cloudReceipt(records,key){return {key,heads:cloudHeadKeys(records)};}
+export function receiptContains(receipt,key,note){
+ return !!(receipt?.key===key&&Array.isArray(receipt.heads)&&note&&receipt.heads.includes(note.id+':'+note.rev));
+}
+export function receiptMatches(receipt,key,records){
+ if(receipt?.key!==key||!Array.isArray(receipt.heads))return false;
+ const keys=new Set(receipt.heads),current=cloudHeadKeys(records);
+ return keys.size===current.length&&current.every(k=>keys.has(k));
 }
