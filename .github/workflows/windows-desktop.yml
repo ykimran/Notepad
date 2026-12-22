@@ -1,0 +1,95 @@
+name: Windows desktop release
+on:
+  push:
+    branches: [biometric-pin-motion]
+    paths: ['.github/desktop-release.json']
+permissions:
+  contents: read
+concurrency:
+  group: notepad-windows-desktop
+  cancel-in-progress: false
+jobs:
+  build-windows:
+    if: github.repository == 'ykimran/Notepad' && github.ref == 'refs/heads/biometric-pin-motion'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Prepare and validate desktop UI
+        shell: pwsh
+        run: |
+          python desktop/scripts/prepare_frontend.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check desktop/frontend/app.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check desktop/frontend/cloud.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node desktop/scripts/test-desktop.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $request=Get-Content .github/desktop-release.json -Raw | ConvertFrom-Json
+          $config=Get-Content desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          if ($request.version -notmatch '^\d+\.\d+\.\d+$' -or $request.version -ne $config.version) {throw 'Invalid desktop release version'}
+      - name: Build Windows x64
+        shell: pwsh
+        working-directory: desktop
+        run: |
+          rustup default stable-x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm install --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build -- --bundles nsis
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --release --manifest-path src-tauri/Cargo.toml storage::tests::sqlite_roundtrip_and_invalid_snapshot
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Stage installer and portable executable
+        shell: pwsh
+        run: |
+          $request=Get-Content .github/desktop-release.json -Raw | ConvertFrom-Json
+          $version=$request.version
+          $dir='desktop/src-tauri/target/release'
+          New-Item -ItemType Directory -Path release-desktop
+          $setup=Get-ChildItem "$dir/bundle/nsis/*-setup.exe"
+          if (@($setup).Count -ne 1) {throw 'Expected one NSIS installer'}
+          Copy-Item $setup.FullName "release-desktop/Notepad-$version-windows-x64-setup.exe"
+          Copy-Item "$dir/notepad-desktop.exe" "release-desktop/Notepad-$version-windows-x64-portable.exe"
+          $files=Get-ChildItem release-desktop/*.exe
+          if (@($files).Count -ne 2) {throw 'Expected two executable assets'}
+          $hashes=$files | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
+          $hashes | Set-Content -Encoding ascii release-desktop/SHA256SUMS.txt
+          Copy-Item .github/desktop-release.json release-desktop/request.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: notepad-windows-x64
+          path: release-desktop/
+          if-no-files-found: error
+          retention-days: 3
+  publish:
+    needs: build-windows
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: notepad-windows-x64
+          path: release-desktop
+      - name: Publish separate Windows preview
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd release-desktop
+          VERSION="$(jq -er '.version' request.json)"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          TAG="desktop-v$VERSION"
+          sha256sum -c SHA256SUMS.txt
+          jq -er '.notes' request.json > release-notes.md
+          gh release create "$TAG" "Notepad-$VERSION-windows-x64-setup.exe" "Notepad-$VERSION-windows-x64-portable.exe" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Notepad Desktop $VERSION (Windows preview)" \
+            --notes-file release-notes.md --prerelease --latest=false

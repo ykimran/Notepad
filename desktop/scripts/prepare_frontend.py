@@ -1,0 +1,150 @@
+"""Generate the Windows frontend from the Android/PWA editor without modifying dist."""
+from pathlib import Path
+import shutil
+
+desktop = Path(__file__).resolve().parents[1]
+root = desktop.parent
+out = desktop / "frontend"
+if out.exists():
+    shutil.rmtree(out)
+shutil.copytree(root / "dist", out)
+for path in (desktop / "ui").iterdir():
+    shutil.copy2(path, out / path.name)
+
+def replacement(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError(f"Expected one source anchor: {old[:90]!r}; got {text.count(old)}")
+    return text.replace(old, new, 1)
+
+def segment(text, start, end, new):
+    a, b = text.index(start), text.index(end, text.index(start) + len(start))
+    return text[:a] + new + text[b:]
+
+p = out / "index.html"
+s = p.read_text(encoding="utf-8")
+s = replacement(s, '<link rel="stylesheet" href="./style.css">','<link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./desktop.css">')
+s = replacement(s, '<div id="cloudSetup" class="muted"></div>', '<label id="desktopSecretLabel" hidden>Desktop client secret<input id="desktopGoogleSecret" type="password" autocomplete="off" spellcheck="false"></label><div id="cloudSetup" class="muted"></div>')
+s = replacement(s, 'Kotlin &amp; Jetpack Compose for native lists. Java for Android integration. HTML, CSS &amp; JavaScript for the editor and settings.', 'Rust &amp; Tauri 2 for Windows. SQLite for local notes. Shared HTML, CSS &amp; JavaScript editor.')
+import json, re
+version = json.loads((desktop/'src-tauri/tauri.conf.json').read_text())['version']
+s = re.sub(r'(id="(?:aboutVersion|whatsNewVersion)"[^>]*>Version )[^<]+', lambda m: m[1]+version, s)
+s = segment(s, '<ul class="release-notes">', '</ul></dialog>', '''<ul class="release-notes">
+<li><svg aria-hidden="true"><use href="#i-notes"/></svg><span><strong>Notepad for Windows</strong><small>Native desktop packaging, SQLite storage and the familiar editor.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-cloud"/></svg><span><strong>Cross-device sync</strong><small>Use the same cloud app and account as Android.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-shield"/></svg><span><strong>Desktop preview</strong><small>Fingerprint-protected notes stay encrypted; unlock on Android.</small></span></li>
+''')
+# The Windows desktop instance, not the installable web version.
+s = replacement(s, '<button id="install" class="settings-pill">Install app</button>', '<button id="install" class="settings-pill" hidden>Install app</button>')
+p.write_text(s, encoding="utf-8")
+
+p = out / "cloud.js"
+s = "import {desktop} from './desktop.js';\n" + p.read_text(encoding="utf-8")
+s = replacement(s, "JSON.parse(window.MementoNative.configuration()):{}", "JSON.parse(window.MementoNative.configuration()):desktop.info")
+# Replace entire function to avoid unreachable native-only code and comments.
+s = segment(s, "export async function refreshNativeAuth(", "\n\nexport const connected", "export async function refreshNativeAuth(provider,key){if(connected(provider))return true;const result=await desktop.refresh(provider,key);acceptAuth(provider,key,result.token,result.expiresIn);return true;}")
+s = replacement(s, "export const clearAuth=()=>{auth=null;", "export const clearAuth=()=>{desktop.clearAuth();auth=null;")
+s = replacement(s, "try{sessionStorage.setItem('memento-auth',JSON.stringify(auth))}catch{}", "// Desktop access tokens remain in memory; refresh tokens use Windows credentials.")
+s = replacement(s, "try{const a=JSON.parse(sessionStorage.getItem('memento-auth'));if(a?.expires>Date.now())auth=a;}catch{}", "sessionStorage.removeItem('memento-auth');")
+s = replacement(s, "export function restoreAuth(provider,key){", "export function restoreAuth(provider,key){desktop.restoreStored(provider,key);")
+s = segment(s, "export async function authorize(provider,key){", "export async function handleRedirect()", '''export async function authorize(provider,key){
+ if(!key)throw Error('Enter your cloud app client ID first.');
+ const verifier=random(),state=random(),challenge=b64url(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(verifier))));
+ if(provider==='google'){
+  const field=document.getElementById('desktopGoogleSecret'),secret=field.value.trim();
+  if(!secret)throw Error('Enter the Google Desktop OAuth client secret in Advanced settings.');
+  field.value='';
+  const result=await desktop.google(key,secret,verifier,challenge,state);
+  acceptAuth(provider,key,result.token,result.expiresIn);return;
+ }
+ if(provider!=='dropbox')throw Error('Choose a cloud provider.');
+ sessionStorage.setItem('memento-pkce',JSON.stringify({verifier,state,key,redirect:null}));
+ const params=new URLSearchParams({client_id:key,response_type:'code',state,code_challenge:challenge,code_challenge_method:'S256',token_access_type:'offline',scope:'files.content.read files.content.write files.metadata.read'});
+ await desktop.open('https://www.dropbox.com/oauth2/authorize?'+params);
+ throw Error('Finish Dropbox permission in your browser, then tap Enter Dropbox code.');
+}
+export function pendingDropboxCode(){try{return !!JSON.parse(sessionStorage.getItem('memento-pkce')||'null')?.verifier}catch{return false}}
+export async function completeDropboxCode(code){
+ const pending=JSON.parse(sessionStorage.getItem('memento-pkce')||'null');
+ if(!pending||pending.redirect!==null)throw Error('Start Dropbox sign-in first.');
+ const result=await desktop.dropbox(pending.key,code.trim(),pending.verifier);
+ acceptAuth('dropbox',pending.key,result.token,result.expiresIn);
+ sessionStorage.removeItem('memento-pkce');return true;
+}
+''')
+# Drop browser redirect handling, unnecessary in the Tauri shell.
+s = segment(s, 'export async function handleRedirect(){','async function request(', 'export async function handleRedirect(){return false;}\n')
+s = replacement(s, "export const clearAuth=()=>{desktop.clearAuth();auth=null;sessionStorage.removeItem('memento-auth');", "export const clearAuth=()=>{desktop.clearAuth();auth=null;sessionStorage.removeItem('memento-auth');sessionStorage.removeItem('memento-pkce');")
+p.write_text(s,encoding="utf-8")
+
+p=out/"app.js"
+s="import {desktop} from './desktop.js';\n"+p.read_text(encoding="utf-8")
+s=segment(s,'function putState(next){','// Serialize database writes', '''function putState(next){return desktop.write(next);}
+function openDb(){return desktop.init();}
+function readDb(){return desktop.read();}
+''')
+s=replacement(s,"function downloadData(data,name){if(nativeAvailable()", "function downloadData(data,name){if(data.startsWith('data:')){fetch(data).then(r=>r.blob()).then(blob=>downloadBlob(blob,name)).catch(()=>toast('Could not save attachment'));return;}if(nativeAvailable()")
+s=segment(s,"async function downloadBlob(blob,name){","$('exportZip').onclick",'''async function downloadBlob(blob,name){try{if(await desktop.saveBlob(blob,name))toast('File saved');}catch(e){toast('Export failed: '+e.message);}}
+''')
+s=replacement(s,"else window.open(href,'_blank','noopener,noreferrer');","else desktop.open(href).catch(e=>toast(e.message));")
+s=replacement(s,"$('developerWebsite').onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink('https://ykimran.github.io');}};","$('developerWebsite').onclick=e=>{e.preventDefault();desktop.open('https://ykimran.github.io').catch(e=>toast(e.message));};")
+s=replacement(s,"async function openLockedNote(note){","async function openLockedNote(note){\n if(note.value.lock.account){toast('Fingerprint-protected note. Unlock it on Android.');return null;}")
+s=replacement(s,"async function accountRecovery(note){","async function accountRecovery(note){return null; /* Account recovery is intentionally unavailable on Windows until local device authentication is implemented. */\n")
+s=segment(s,"async function accountRecovery(note){","async function decryptAuthenticated(", "async function accountRecovery(note){return null;}\n")
+
+# Hide unavailable new lock action; locked notes may be opened only if password-based legacy.
+s=replacement(s,"if(isUnlocked)items.push(['Remove lock'", "if(!v.lock)items.splice(2,1);\n if(isUnlocked)items.push(['Remove lock'")
+s=replacement(s,"if(!startupReady||!nativeAvailable()||!state||!foreground()", "if(!startupReady||!state||!foreground()")
+s=replacement(s,"function showSettings(){$('aboutVersion').textContent","function showSettings(){$('appUpdates').hidden=false;$('install').hidden=true;$('installHint').hidden=true;$('aboutVersion').textContent")
+s=replacement(s,"function hasStoredAuth(p){","function hasStoredAuth(p){return desktop.hasStoredAuth(p,state?.prefs?.[p]);\n")
+s=segment(s,"function hasStoredAuth(p){","function canSync()", "function hasStoredAuth(p){return desktop.hasStoredAuth(p,state?.prefs?.[p]);}\n")
+s=segment(s,"function updateCloudPanel(){","function resetCloudReceipts()",'''function updateCloudPanel(){
+ const p=state.prefs.provider;
+ $('cloudConfig').hidden=p==='none';$('cloudAdvanced').hidden=p==='none';$('desktopSecretLabel').hidden=p!=='google';$('desktopGoogleSecret').value='';
+ if(p==='none'){syncUI();return;}
+ $('keyLabel').hidden=false;$('keyLabel').firstChild.textContent=p==='google'?'Google Desktop OAuth client ID':'Dropbox app key';$('clientKey').value=state.prefs[p]||'';
+ const setup=$('cloudSetup');setup.replaceChildren();
+ const details=el('details');details.append(el('summary','','One-time account setup'));
+ details.append(el('p','',p==='google'?'In the same Google Cloud project used by Android, enable Drive API and create a Desktop app OAuth client. Enter that client ID and secret above. Sign-in opens your system browser.':'Use the same Dropbox App folder app key as Android, with files.content.read, files.content.write and files.metadata.read scopes. Sign-in opens your browser and gives you an authorization code.'));
+ const link=el('a','',p==='google'?'Google Cloud Console':'Dropbox App Console');link.href=p==='google'?'https://console.cloud.google.com/apis/credentials':'https://www.dropbox.com/developers/apps';
+ link.onclick=e=>{e.preventDefault();desktop.open(link.href).catch(e=>toast(e.message));};
+ details.append(link);setup.append(details);
+ if(desktop.info.portable)setup.append(el('p','muted','Portable mode: sign-in is kept only during this session.'));
+ syncUI();
+}
+''')
+s=replacement(s,"if(!nativeAvailable()&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{console.warn('Offline installation unavailable');});","/* Windows uses bundled offline assets and native storage; no service worker. */")
+s=replacement(s,"if(!state){state=emptyState();state.prefs.whatsNewVersion=installedVersion();", "if(!state){state=emptyState();state.prefs.autoSync=false;state.prefs.whatsNewVersion=installedVersion();")
+s=segment(s,"$('checkUpdate').onclick=()=>{","// Keep the existing settings inputs",'''$('checkUpdate').onclick=async()=>{
+ window.mementoUpdateStatus('Checking GitHub…',true);
+ try{const update=await desktop.checkUpdates();
+  if(update){window.mementoUpdateStatus('Desktop v'+update.version+' available.',false);if(confirm('Open the release page to download the new version?'))await desktop.open(update.url);}
+  else window.mementoUpdateStatus('You have the latest desktop version.',false);
+ }catch(e){window.mementoUpdateStatus(e.message,false);}
+};
+''')
+# Native account/disk bridge is never installed on desktop. Keep all Android code out of the generated active paths.
+s=replacement(s,"\ninit();",'''window.addEventListener('notepad-desktop-auth-changed',()=>{if(state){syncUI();scheduleSync();}});
+window.addEventListener('notepad-desktop-error',e=>toast(e.detail||'Desktop operation failed'));
+window.addEventListener('focus',()=>{nativeForeground=true;if(state)scheduleSync();});
+window.addEventListener('blur',()=>{nativeForeground=false;cancelSyncTimers();});
+document.addEventListener('click',e=>{
+ const link=e.target.closest?.('a[href]');
+ if(link && !editor.contains(link) && safeExternalUrl(link.href) && !e.defaultPrevented){e.preventDefault();desktop.open(link.href).catch(err=>toast(err.message));}
+});
+document.addEventListener('keydown',e=>{
+ if(!(e.ctrlKey||e.metaKey)||e.altKey||document.querySelector('dialog[open]')||!state)return;
+ const k=e.key.toLowerCase();
+ if(k==='n'){e.preventDefault();createNote();}
+ if(k==='f'){e.preventDefault();$('search').focus();$('search').select();}
+ if(k==='s'){e.preventDefault();flushDraft().then(ok=>{if(ok)toast('Note saved');});}
+ if(k===','){e.preventDefault();flushDraft().then(ok=>{if(ok)showSettings();});}
+});
+let desktopClosing=false;
+window.notepadPrepareClose=async()=>{
+ if(desktopClosing)return;desktopClosing=true;
+ try{if(state&&!await flushDraft())throw Error('Could not save your note.');await queue;await desktop.finishClose();}
+ catch(e){toast(e.message||'Could not close safely.');desktopClosing=false;}
+};
+init();''')
+p.write_text(s, encoding="utf-8")
+print("Desktop frontend generated.")

@@ -1,0 +1,134 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod oauth;
+mod storage;
+use base64::{Engine, engine::general_purpose::STANDARD};
+use oauth::{Auth, Token};
+use serde::Serialize;
+use std::{path::{Path,PathBuf}, sync::{Arc,atomic::{AtomicBool,Ordering}}};
+use storage::Storage;
+use tauri::{Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_dialog::DialogExt;
+
+struct Desktop {
+    storage: Arc<Storage>,
+    auth: Arc<Auth>,
+    portable: bool,
+    closing: AtomicBool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all="camelCase")]
+struct Info {
+    version: &'static str,
+    portable: bool,
+}
+#[tauri::command]
+fn desktop_info(state: State<'_, Desktop>) -> Info {
+    Info {version:env!("CARGO_PKG_VERSION"),portable:state.portable}
+}
+#[tauri::command]
+async fn desktop_read(state: State<'_, Desktop>) -> Result<Option<String>,String> {
+    let store=state.storage.clone();
+    tauri::async_runtime::spawn_blocking(move || store.read()).await.map_err(|_| "Read failed".to_string())?
+}
+#[tauri::command]
+async fn desktop_write(state: State<'_, Desktop>, notebook: String) -> Result<(),String> {
+    let store=state.storage.clone();
+    tauri::async_runtime::spawn_blocking(move || store.write(notebook)).await.map_err(|_| "Save failed".to_string())?
+}
+#[tauri::command]
+async fn desktop_save_file(app: tauri::AppHandle, name: String, data: String) -> Result<bool,String> {
+    let clean=Path::new(&name).file_name().and_then(|n|n.to_str()).filter(|n|!n.is_empty()&&n.len()<=240).ok_or("Invalid file name")?.to_owned();
+    if data.len()>256_000_000 {return Err("Export exceeds 192 MB.".into());}
+    tauri::async_runtime::spawn_blocking(move || {
+        let bytes=STANDARD.decode(data).map_err(|_| "Invalid export data")?;
+        let selected=app.dialog().file().set_file_name(clean).blocking_save_file();
+        if let Some(path)=selected {
+            let path=path.into_path().map_err(|_| "Invalid destination")?;
+            std::fs::write(path,bytes).map_err(|e|e.to_string())?;
+            Ok(true)
+        } else {Ok(false)}
+    }).await.map_err(|_| "Export failed".to_string())?
+}
+#[tauri::command]
+fn desktop_open_url(url: String) -> Result<(),String> {
+    let parsed=url::Url::parse(&url).map_err(|_| "Invalid link")?;
+    if parsed.scheme()!="https" || parsed.host_str().is_none() || !parsed.username().is_empty() || parsed.password().is_some() {return Err("Only HTTPS links are allowed.".into());}
+    open::that(parsed.as_str()).map_err(|_|"Could not open your browser.".into())
+}
+#[tauri::command]
+async fn desktop_auth_present(state: State<'_, Desktop>,provider:String,client_id:String) -> Result<bool,String> {
+    let auth=state.auth.clone();
+    tauri::async_runtime::spawn_blocking(move ||auth.has(&provider,&client_id)).await.map_err(|_|"Credential check failed".into())
+}
+#[tauri::command]
+async fn desktop_clear_auth(state: State<'_, Desktop>) -> Result<(),String> {
+    let auth=state.auth.clone();
+    tauri::async_runtime::spawn_blocking(move ||auth.clear()).await.map_err(|_|"Credential removal failed".to_string())?
+}
+#[tauri::command]
+async fn desktop_google_auth(state: State<'_, Desktop>,client_id:String,client_secret:String,verifier:String,challenge:String,csrf_state:String) -> Result<Token,String> {
+    let auth=state.auth.clone();
+    tauri::async_runtime::spawn_blocking(move ||auth.google(client_id,client_secret,verifier,challenge,csrf_state)).await.map_err(|_|"Authorization failed".to_string())?
+}
+#[tauri::command]
+async fn desktop_dropbox_auth(state: State<'_, Desktop>,client_id:String,code:String,verifier:String) -> Result<Token,String> {
+    let auth=state.auth.clone();
+    tauri::async_runtime::spawn_blocking(move ||auth.dropbox(client_id,code,verifier)).await.map_err(|_|"Authorization failed".to_string())?
+}
+#[tauri::command]
+async fn desktop_refresh_auth(state: State<'_, Desktop>,provider:String,client_id:String) -> Result<Token,String> {
+    let auth=state.auth.clone();
+    tauri::async_runtime::spawn_blocking(move ||auth.refresh(&provider,&client_id)).await.map_err(|_|"Authorization failed".to_string())?
+}
+#[tauri::command]
+fn desktop_finish_close(window: WebviewWindow,state:State<'_,Desktop>) -> Result<(),String> {
+    state.closing.store(true,Ordering::SeqCst);
+    window.close().map_err(|e|e.to_string())
+}
+
+fn data_location(app:&tauri::App) -> Result<(PathBuf,bool),Box<dyn std::error::Error>> {
+    let exe=std::env::current_exe()?;
+    let portable=std::env::args().any(|a|a=="--portable") ||
+        exe.file_stem().and_then(|s|s.to_str()).is_some_and(|s|s.to_ascii_lowercase().ends_with("-portable"));
+    let dir=if portable {exe.parent().ok_or("Missing executable directory")?.join("Notepad-data")} else {app.path().app_local_data_dir()?};
+    Ok((dir,portable))
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let (dir,portable)=data_location(app)?;
+            let store=Storage::open(&dir).map_err(|e| {
+                app.dialog().message(format!("Could not open your notebook.\n{e}")).title("Notepad").blocking_show();
+                std::io::Error::other(e)
+            })?;
+            let profile=dir.join("webview");
+            std::fs::create_dir_all(&profile)?;
+            app.manage(Desktop{storage:Arc::new(store),auth:Arc::new(Auth::new(portable)),portable,closing:AtomicBool::new(false)});
+            WebviewWindowBuilder::new(app,"main",WebviewUrl::App("index.html".into()))
+                .title(if portable {"Notepad (Portable)"} else {"Notepad"})
+                .inner_size(1200.0,780.0)
+                .min_inner_size(870.0,520.0)
+                .data_directory(profile)
+                .on_navigation(|url| url.port().is_none() && ((url.scheme()=="tauri" && url.host_str()==Some("localhost")) || (matches!(url.scheme(),"http"|"https") && url.host_str()==Some("tauri.localhost"))))
+                .on_new_window(|_,_|tauri::webview::NewWindowResponse::Deny)
+                .build()?;
+            Ok(())
+        })
+        .on_window_event(|window,event| {
+            if let WindowEvent::CloseRequested{api,..}=event {
+                if !window.state::<Desktop>().closing.load(Ordering::SeqCst) {
+                    api.prevent_close();
+                    if let Some(webview)=window.app_handle().get_webview_window("main") {
+                        let _=webview.eval("window.notepadPrepareClose ? window.notepadPrepareClose() : window.__TAURI__.core.invoke('desktop_finish_close')");
+                    }
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![desktop_info,desktop_read,desktop_write,desktop_save_file,desktop_open_url,desktop_auth_present,desktop_clear_auth,desktop_google_auth,desktop_dropbox_auth,desktop_refresh_auth,desktop_finish_close])
+        .run(tauri::generate_context!())
+        .expect("Notepad could not start");
+}

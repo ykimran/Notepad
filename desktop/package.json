@@ -1,0 +1,12 @@
+{
+  "name": "notepad-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tauri build",
+    "dev": "python scripts/prepare_frontend.py && tauri dev"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.0"
+  }
+}

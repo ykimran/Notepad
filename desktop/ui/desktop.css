@@ -1,0 +1,20 @@
+/* Desktop extends the existing Notepad color palette and typography. */
+@media(min-width:851px){
+ main{grid-template-columns:minmax(185px,235px) minmax(245px,320px) minmax(360px,1fr)}
+ #folders,#list,#editor{padding-top:16px}
+ #folders h1,#list h1{font-size:29px;margin:13px 6px 19px}
+ #folders>.topbar,#list>.topbar,#editor>.topbar{min-height:42px}
+ #folderRows{scrollbar-width:thin}
+ .note-row{min-height:67px;padding:12px 10px}
+ #editor{padding-inline:24px}
+ #noteContent{width:min(100%,840px);margin:0 auto;padding:12px 12px 20px}
+ #title{font-size:30px}
+ #body{font-size:16px;line-height:1.6}
+ #tools{width:100%;max-width:870px;margin-inline:auto}
+ #list .compose{bottom:20px;right:19px}
+ #settings{max-height:min(85vh,760px)}
+ #editor .cloud-status{flex:1}
+ #folders .folder-sync{font-size:11px}
+}
+#desktopGoogleSecret{width:100%;min-width:0}
+#desktopNote{font-size:13px;color:var(--muted)}
