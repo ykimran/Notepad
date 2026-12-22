@@ -1,20 +1,20 @@
 {
-  "version": "v0.16",
-  "target": "482db9b12483c491b00496de046c6d575fb01cfe",
-  "sha256": "90477a2fb27f6a5043d3a0f4ff9bb96ad0dd9e6e8dcf1863e1ad829d809cde2e",
+  "version": "v0.17",
+  "target": "c4af4b8fb8b5f62b1af4f9735dd5b135c88d56c4",
+  "sha256": "ef1baef2e0e2215f4ca2e90772682da1bcf472b3a664369369bd8f2fa2f66a92",
   "parts": [
-    "2c124b0dcd40d6329e1f387abf9f48cd32d1df68",
+    "2dc98c042ae1a1d37b02959e9e3defe458d6cf2c",
     "318bf769618fb95306cfd6c7be7b6a7bccfce0c3",
     "1de14537c99e280d3b604722afe02d8e85484ce8",
     "e0ff1c2d5b8a0760e0f9ae39f43df5c913e284f2",
     "b79f5232895cce1c1a8b48842108b973afedb512",
-    "76cd15b4252687534648a0c104b370cda66af5a0",
-    "6cd71f6e4715ca4eab0b686308d1a450b8191133",
-    "d54d868a38f683187513f60c84c9ca2f50cef35d",
-    "9d3779c848788846ebf0cc36676597c4df76e1ea",
-    "afdcc8229e183dc7fa3fd345e12ebef350c700f9",
-    "a27ad2bcf9e629805df03558dc7deb01e854deb6",
-    "bcbb038b6d858f2777400db7324d12625ab326ef"
+    "c2fb01200e607e60f5bdd26c67cfed97dd1df78f",
+    "d3b7ecf7a902ba920d1d7bdf7e6d3f4d7fa84685",
+    "0f980ceed2f8473b083e272535b8a3362d49e9c0",
+    "c3e295c4e222e5317bb67c7936be1676020b7824",
+    "d0a1d88c8ab2a7b4c85c475c0472eefadd1b87f1",
+    "dbc5e0ea92249269880e94b88d1c5e77281fd14f",
+    "84befe6b68a5f134237c89df91081c8d8763e16d"
   ],
-  "notes": "## What's new\n- Google Drive access now renews silently during sync. Expired access tokens are cleared and refreshed when a cloud request returns an authorization error, then retried once.\n- Saved accounts no longer appear disconnected simply because the short-lived token expired. Temporary connection errors retain the authorization.\n- Dropbox custom app accounts can obtain offline access and save their refresh credentials encrypted by Android Keystore. Existing short-lived Dropbox authorizations may require one reconnect.\n- No new background polling or battery activity.\n\nInstall over v0.15 to preserve notes, settings and existing Google Drive authorization. Build, signing, and mocked cloud-session checks passed; physical-device and live account testing remain pending. Revoked access or removed accounts still require reconnection."
+  "notes": "## What's new\n- Fixed APK signature verification on Android 9 and affected older/OEM Android frameworks by requesting both compatible signing certificate flags.\n- Same-package, newer-version and exact signing-certificate checks remain mandatory; unsigned/wrongly signed packages are rejected.\n\nIf your existing in-app updater incorrectly reports a signature mismatch, download this official APK and install it over Notepad without uninstalling. Existing notes, settings and authorization remain in place. If Android's actual installer rejects it, stop rather than uninstalling. Signature verified for Android API 28 and 34; simulated updater regression checks passed. Physical Android 9 testing is pending."
 }
