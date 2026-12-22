@@ -62,7 +62,9 @@ jobs:
       - name: Build unsigned APK
         working-directory: android
         shell: bash
-        run: gradle :app:assembleRelease --no-daemon
+        env:
+          NOTEPAD_CI_MAVEN_MIRROR: 'true'
+        run: gradle :app:assembleRelease --no-daemon --max-workers=4
       - name: Stage unsigned artifact
         shell: bash
         run: |
