@@ -1,20 +1,20 @@
 {
-  "version": "v0.14",
-  "target": "fe1899742308b56bc6dc7dff4429707d9862eecc",
-  "sha256": "cfa1a872a60809bd0cf83bfe8b56026690a37f9a7f851114f28d5a36626933d8",
+  "version": "v0.15",
+  "target": "2cac6cb9d208200e446895149407bed7fb4cb4fa",
+  "sha256": "76791877e5de8518a2d41a3da1b3c0869ece1d5b9121544092c76075418e1ba8",
   "parts": [
-    "272edef1fe6d2c10d09ec72ed1b8c816bea47b95",
-    "318bf769618fb95306cfd6c7be7b6a7bccfce0c3",
-    "1de14537c99e280d3b604722afe02d8e85484ce8",
-    "e0ff1c2d5b8a0760e0f9ae39f43df5c913e284f2",
-    "b79f5232895cce1c1a8b48842108b973afedb512",
-    "5c96a69ec8c2f2b6dc75794a2a302700a8ad7f31",
-    "1522ca1cd1ffe8e2606c33716a09cac8811c3cbc",
-    "623e210779e9ac1376602707bb2cffc9de06c67f",
-    "58b80cd46c720ac0e707a381c2d63afcd0d267b5",
-    "36d1aae414e089f777f3d0e5fc63dede830de7fe",
-    "42bccb47895fbab7227622b1f732f7284d86824a",
-    "6a858ce2e3b4927b5814b289a3be6c9d92a7c2bc"
+    "ed01e196045e056645e4464a9891db5572980ffa",
+    "588f0603793beb6439a89061565fee8fe53d2e64",
+    "6e2ebf17739606e777dc83f53214d7bdcef3bf06",
+    "b48094557dc6fae43c901fc21751f3a0db430788",
+    "058b584d7eff63c4609098de786e046a0ff29f34",
+    "e5b25332f5899f06c4e2030538ece76e97c771f2",
+    "c9a77a41a001d5a724b59d964e5f35f1f534022f",
+    "e0f88852b81a3a8265d534c5278f31dfa418eb6f",
+    "11cf9931c6a9c1670a4bf57dc2fdcb2221bf2c1a",
+    "1cfbd4c8c4e66b40008f4011d41ea3652a92c89c",
+    "d2795a40248e9f2909cd0496be55bdde46be1a2d",
+    "8847ef90ae0b85b823a344ed2a0799a4bf70ef7f"
   ],
-  "notes": "## What's new\n- Fixed System theme to follow Android light/dark changes.\n- Cloud sync status in editor and Folders headers with a green check for confirmed uploaded revisions.\n- Swipe up past the note to reveal timestamps. Creation date is recorded for new notes; older notes show modification date if creation is unknown.\n\nInstall over the previous signed build to preserve notes, settings and existing cloud connection. Build, signing and regression checks passed; physical-device UI testing is pending."
+  "notes": "## What's new\n- Pull up at the bottom of a note to reveal creation and modification timestamps. The footer springs back out of sight when you release.\n- AMOLED is now a toggle under Dark and System dark modes. Existing AMOLED preferences are preserved, and the toggle is remembered when switching themes.\n\nInstall over v0.14 to keep notes, settings and any existing cloud connection. Build, signing and logic checks passed. Physical-device UI testing is pending."
 }
