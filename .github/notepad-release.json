@@ -1,5 +1,6 @@
 {
   "tag": "v0.18",
   "version_code": 18,
-  "notes": "## What's new\n- Removed the redundant cloud connection confirmation popup. Selecting a cloud provider proceeds directly to its authorization flow.\n- Existing Google Drive and Dropbox authorization, notes, settings and Android update signature checks remain intact."
+  "notes": "## What's new\n- Removed the redundant cloud connection confirmation popup. Selecting a cloud provider proceeds directly to its authorization flow.\n- Existing Google Drive and Dropbox authorization, notes, settings and Android update signature checks remain intact.",
+  "attempt": 2
 }

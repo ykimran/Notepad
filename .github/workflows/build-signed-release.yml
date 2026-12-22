@@ -39,7 +39,26 @@ jobs:
           PY
       - name: Android SDK
         shell: bash
-        run: sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0'
+        run: |
+          set -euo pipefail
+          # The Ubuntu runner may not come with an Android SDK. Use a pinned
+          # Google command-line tools archive and verify its published checksum.
+          SDK_ROOT="$RUNNER_TEMP/notepad-android-sdk"
+          SDK_ZIP="$RUNNER_TEMP/notepad-sdk-tools.zip"
+          curl --fail --location --retry 3 --silent --show-error https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$SDK_ZIP"
+          echo "7ec965280a073311c339e571cd5de778b9975026cfbe79f2b1dcb1e15317ee  $SDK_ZIP" | sha256sum -c -
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          unzip -q "$SDK_ZIP" -d "$SDK_ROOT/cmdline-tools"
+          mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+          rm "$SDK_ZIP"
+          export ANDROID_HOME="$SDK_ROOT" ANDROID_SDK_ROOT="$SDK_ROOT"
+          SDK="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$SDK" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+          set -o pipefail
+          "$SDK" --sdk_root="$SDK_ROOT" --install 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
       - name: Build unsigned APK
         working-directory: android
         shell: bash
@@ -72,7 +91,26 @@ jobs:
           path: release-input
       - name: Install signing tools
         shell: bash
-        run: sdkmanager --install 'build-tools;35.0.0'
+        run: |
+          set -euo pipefail
+          # The Ubuntu runner may not come with an Android SDK. Use a pinned
+          # Google command-line tools archive and verify its published checksum.
+          SDK_ROOT="$RUNNER_TEMP/notepad-android-sdk"
+          SDK_ZIP="$RUNNER_TEMP/notepad-sdk-tools.zip"
+          curl --fail --location --retry 3 --silent --show-error https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$SDK_ZIP"
+          echo "7ec965280a073311c339e571cd5de778b9975026cfbe79f2b1dcb1e15317ee  $SDK_ZIP" | sha256sum -c -
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          unzip -q "$SDK_ZIP" -d "$SDK_ROOT/cmdline-tools"
+          mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+          rm "$SDK_ZIP"
+          export ANDROID_HOME="$SDK_ROOT" ANDROID_SDK_ROOT="$SDK_ROOT"
+          SDK="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$SDK" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+          set -o pipefail
+          "$SDK" --sdk_root="$SDK_ROOT" --install 'build-tools;35.0.0'
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
       - name: Sign and verify APK
         id: sign
         shell: bash
@@ -110,6 +148,8 @@ jobs:
             --out "Notepad-$TAG.apk" "$SIGN_DIR/aligned.apk"
           CERT="$("$TOOLS/apksigner" verify --print-certs "Notepad-$TAG.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
           test "$CERT" = 'f40b35b1ff49c48febd6a279713a6c68772586f2d71ba4062042517ee2b25719' || { echo 'Release certificate mismatch'; exit 1; }
+          "$TOOLS/apksigner" verify --min-sdk-version 28 --max-sdk-version 28 "Notepad-$TAG.apk"
+          "$TOOLS/apksigner" verify --min-sdk-version 34 --max-sdk-version 34 "Notepad-$TAG.apk"
           "$TOOLS/zipalign" -c -P 16 4 "Notepad-$TAG.apk"
           "$TOOLS/aapt" dump badging "Notepad-$TAG.apk" > "$SIGN_DIR/badging"
           python3 - <<'PY'
