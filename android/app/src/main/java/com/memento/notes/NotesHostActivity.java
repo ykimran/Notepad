@@ -21,11 +21,14 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import com.google.android.gms.auth.api.identity.AuthorizationRequest;
 import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.ClearTokenRequest;
 import com.google.android.gms.auth.api.identity.Identity;
 import com.google.android.gms.common.api.Scope;
 import com.dropbox.core.DbxRequestConfig;
 import com.dropbox.core.android.Auth;
 import com.dropbox.core.oauth.DbxCredential;
+import com.dropbox.core.oauth.DbxOAuthException;
+import com.dropbox.core.oauth.DbxOAuthError;
 import org.json.JSONObject;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -58,7 +61,8 @@ public class NotesHostActivity extends ComponentActivity {
     private AppUpdater updater;
     private AppLock appLock;
     private boolean awaitingDropbox=false, dropboxPaused=false;
-    private boolean googleInteractive=false;
+    private volatile String activeAuthId="";
+    private String googlePendingId="",dropboxPendingId="";
     private boolean imeVisible=false;
     private static class Export {
         File file; String name,mime; long bytes;
@@ -155,22 +159,39 @@ public class NotesHostActivity extends ComponentActivity {
         if(web!=null)web.evaluateJavascript("window.mementoKeyboardChanged?.("+imeVisible+")",null);
     }
     private void openBrowser(Uri uri){if(!"https".equals(uri.getScheme()))return;try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception e){Toast.makeText(this,"No browser is available.",Toast.LENGTH_SHORT).show();}}
-    private void jsResult(String token,long expires,String error){runOnUiThread(()->{if(web==null)return;JSONObject result=new JSONObject();try{if(error!=null)result.put("error",error);else{result.put("token",token);result.put("expiresIn",expires);}}catch(Exception ignored){}web.evaluateJavascript("window.mementoNativeAuth&&window.mementoNativeAuth("+result.toString()+")",null);});}
-    private void googleAuthorize(boolean interactive){
-        if(!interactive&&!prefs.getBoolean("google-linked",false)){jsResult(null,0,"Google is not connected.");return;}
-        googleInteractive=interactive;
+    private void jsResult(String id,String token,long expires,String error,boolean reconnect){
+        runOnUiThread(()->{if(web==null||!id.equals(activeAuthId))return;JSONObject result=new JSONObject();
+            try{result.put("requestId",id);if(error!=null){result.put("error",error);result.put("reconnect",reconnect);}else{result.put("token",token);result.put("expiresIn",expires);}}catch(Exception ignored){}
+            web.evaluateJavascript("window.mementoNativeAuth&&window.mementoNativeAuth("+result.toString()+")",null);});
+    }
+    private void authError(String id,String error,boolean reconnect){jsResult(id,null,0,error,reconnect);}
+    private void googleAuthorize(String id,boolean interactive,String staleToken){
+        if(!id.equals(activeAuthId))return;
+        if(!interactive&&!prefs.getBoolean("google-linked",false)){authError(id,"Google Drive is not connected.",true);return;}
         try{
+            if(!staleToken.isEmpty()){
+                Identity.getAuthorizationClient(this).clearToken(ClearTokenRequest.builder().setToken(staleToken).build())
+                    .addOnSuccessListener(ignored->googleAuthorize(id,interactive,""))
+                    .addOnFailureListener(e->authError(id,"Could not renew Google Drive access. Try syncing again.",false));
+                return;
+            }
             AuthorizationRequest request=AuthorizationRequest.builder().setRequestedScopes(Collections.singletonList(new Scope(DRIVE_SCOPE))).build();
             Identity.getAuthorizationClient(this).authorize(request).addOnSuccessListener(result->{
+                if(!id.equals(activeAuthId))return;
                 if(result.hasResolution()){
-                    if(!googleInteractive){jsResult(null,0,"Reconnect Google Drive in Settings.");return;}
-                    try{PendingIntent pi=result.getPendingIntent();if(pi==null)throw new IllegalStateException();startIntentSenderForResult(pi.getIntentSender(),GOOGLE_REQUEST,null,0,0,0);}
-                    catch(Exception e){jsResult(null,0,"Could not open Google authorization.");}
-                }else googleResult(result);
-            }).addOnFailureListener(e->jsResult(null,0,"Google authorization failed. Register the Android OAuth client for this package and signing certificate, enable Drive API, and use an authorized test account. ("+e.getClass().getSimpleName()+")"));
-        }catch(Exception e){jsResult(null,0,"Google Play services authorization is not available on this device.");}
+                    if(!interactive){authError(id,"Reconnect Google Drive in Settings.",true);return;}
+                    if(!googlePendingId.isEmpty()){authError(id,"Finish the previous Google authorization first.",false);return;}
+                    try{PendingIntent pi=result.getPendingIntent();if(pi==null)throw new IllegalStateException();googlePendingId=id;startIntentSenderForResult(pi.getIntentSender(),GOOGLE_REQUEST,null,0,0,0);}
+                    catch(Exception e){googlePendingId="";authError(id,"Could not open Google authorization.",false);}
+                }else googleResult(id,result);
+            }).addOnFailureListener(e->authError(id,"Google Drive authorization unavailable. Check your connection and try again.",false));
+        }catch(Exception e){authError(id,"Google Play services authorization is unavailable.",false);}
     }
-    private void googleResult(AuthorizationResult r){String token=r.getAccessToken();if(token==null||token.isEmpty()){jsResult(null,0,"Drive permission was not granted.");return;}prefs.edit().putBoolean("google-linked",true).apply();jsResult(token,3300,null);}
+    private synchronized void googleResult(String id,AuthorizationResult r){
+        if(!id.equals(activeAuthId))return;
+        String token=r.getAccessToken();if(token==null||token.isEmpty()){authError(id,"Drive permission was not granted.",true);return;}
+        prefs.edit().putBoolean("google-linked",true).apply();jsResult(id,token,3300,null,false);
+    }
     private SecretKey credentialKey() throws Exception{
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
         if(!ks.containsAlias("memento-dropbox-token")){
@@ -187,17 +208,27 @@ public class NotesHostActivity extends ComponentActivity {
         String s=prefs.getString("dropbox-encrypted","");if(s.isEmpty())return null;String[] parts=s.split("\\.",2);Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,credentialKey(),new GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));JSONObject o=new JSONObject(new String(c.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),StandardCharsets.UTF_8));if(!DROPBOX_KEY.equals(o.optString("key")))return null;
         return new DbxCredential(o.getString("access"),o.optLong("expires"),o.optString("refresh"),DROPBOX_KEY);
     }
-    private void dropboxResult(DbxCredential d){
-        try{if(d==null||d.getAccessToken()==null)throw new IllegalStateException();saveDropbox(d);Long expires=d.getExpiresAt();jsResult(d.getAccessToken(),expires==null?3300:Math.max(30,(expires-System.currentTimeMillis())/1000),null);}
-        catch(Exception e){jsResult(null,0,"Dropbox permission could not be saved. Please reconnect.");}
+    private void dropboxResult(String id,DbxCredential d){
+        runOnUiThread(()->{synchronized(NotesHostActivity.this){if(!id.equals(activeAuthId))return;
+            try{if(d==null||d.getAccessToken()==null)throw new IllegalStateException();saveDropbox(d);Long expires=d.getExpiresAt();jsResult(id,d.getAccessToken(),expires==null?3300:Math.max(1,(expires-System.currentTimeMillis())/1000),null,false);}
+            catch(Exception e){authError(id,"Dropbox permission could not be saved. Please reconnect.",true);}
+        }});
     }
-    private void dropboxAuthorize(boolean interactive){
-        if(DROPBOX_KEY.isEmpty()){jsResult(null,0,"Dropbox app registration must be configured first.");return;}
-        if(interactive){try{awaitingDropbox=true;dropboxPaused=false;Auth.startOAuth2PKCE(this,DROPBOX_KEY,DBX_CONFIG,Arrays.asList(DROPBOX_SCOPES));}catch(Exception e){awaitingDropbox=false;jsResult(null,0,"Could not start Dropbox authorization. Check the app key.");}return;}
-        executor.execute(()->{try{DbxCredential d=readDropbox();if(d==null){jsResult(null,0,"Dropbox is not connected.");return;}if(d.aboutToExpire())d.refresh(DBX_CONFIG);dropboxResult(d);}catch(Exception e){jsResult(null,0,"Dropbox session expired. Reconnect in Settings.");}});
+    private void dropboxAuthorize(String id,boolean interactive,String staleToken){
+        if(DROPBOX_KEY.isEmpty()){authError(id,"Dropbox app registration must be configured first.",true);return;}
+        if(interactive){if(awaitingDropbox){authError(id,"Finish the previous Dropbox authorization first.",false);return;}try{dropboxPendingId=id;awaitingDropbox=true;dropboxPaused=false;Auth.startOAuth2PKCE(this,DROPBOX_KEY,DBX_CONFIG,Arrays.asList(DROPBOX_SCOPES));}catch(Exception e){awaitingDropbox=false;dropboxPendingId="";authError(id,"Could not start Dropbox authorization.",false);}return;}
+        executor.execute(()->{try{
+            DbxCredential d=readDropbox();if(d==null){authError(id,"Dropbox is not connected.",true);return;}
+            if(d.aboutToExpire()||!staleToken.isEmpty()){
+                if(d.getRefreshToken()==null||d.getRefreshToken().isEmpty()){authError(id,"Reconnect Dropbox in Settings.",true);return;}
+                d.refresh(DBX_CONFIG);
+            }
+            dropboxResult(id,d);
+        }catch(DbxOAuthException e){boolean revoked=e.getDbxOAuthError()!=null&&DbxOAuthError.INVALID_GRANT.equals(e.getDbxOAuthError().getError());authError(id,revoked?"Reconnect Dropbox in Settings.":"Could not renew Dropbox access. Try syncing again.",revoked);}
+        catch(Exception e){authError(id,"Could not renew Dropbox access. Check your connection and try again.",false);}});
     }
     @Override protected void onPause(){super.onPause();if(appLock!=null)appLock.pause();if(web!=null){web.evaluateJavascript("window.mementoForeground?.(false)",null);web.onPause();}if(awaitingDropbox)dropboxPaused=true;}
-    @Override protected void onResume(){super.onResume();if(web!=null){web.onResume();sendSystemTheme();setNotebookForeground(appLock==null||!appLock.locked());}if(appLock!=null)appLock.resume();if(awaitingDropbox&&dropboxPaused){awaitingDropbox=false;dropboxPaused=false;DbxCredential d=Auth.getDbxCredential();if(d!=null)executor.execute(()->dropboxResult(d));else jsResult(null,0,"Dropbox authorization canceled or incomplete.");}}
+    @Override protected void onResume(){super.onResume();if(web!=null){web.onResume();sendSystemTheme();setNotebookForeground(appLock==null||!appLock.locked());}if(appLock!=null)appLock.resume();if(awaitingDropbox&&dropboxPaused){awaitingDropbox=false;dropboxPaused=false;String id=dropboxPendingId;dropboxPendingId="";DbxCredential d=Auth.getDbxCredential();if(d!=null)dropboxResult(id,d);else authError(id,"Dropbox authorization canceled or incomplete.",true);}}
     private String color(String name,String fallback){if(Build.VERSION.SDK_INT<31)return fallback;int res=getResources().getIdentifier(name,"color","android");return res==0?fallback:String.format("#%06X",0xffffff&getColor(res));}
     private JSONObject palette(boolean dark)throws Exception{JSONObject p=new JSONObject();p.put("accent",color(dark?"system_accent1_200":"system_accent1_600",dark?"#b7d5a7":"#49653e"));p.put("tint",color(dark?"system_accent1_700":"system_accent1_100",dark?"#354b2d":"#dbe9d0"));p.put("on-tint",color(dark?"system_accent1_100":"system_accent1_900",dark?"#dbe9d0":"#172e12"));return p;}
     private String certificateSha1(){try{android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),Build.VERSION.SDK_INT>=28?android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES:android.content.pm.PackageManager.GET_SIGNATURES);android.content.pm.Signature[] signatures=Build.VERSION.SDK_INT>=28?info.signingInfo.getApkContentsSigners():info.signatures;byte[] digest=java.security.MessageDigest.getInstance("SHA-1").digest(signatures[0].toByteArray());StringBuilder out=new StringBuilder();for(byte b:digest){if(out.length()>0)out.append(':');out.append(String.format("%02X",b&255));}return out.toString();}catch(Exception e){return "";}}
@@ -290,8 +321,8 @@ public class NotesHostActivity extends ComponentActivity {
             if("google".equals(provider))return prefs.getBoolean("google-linked",false);
             return "dropbox".equals(provider)&&!DROPBOX_KEY.isEmpty()&&prefs.contains("dropbox-encrypted");
         }
-        @JavascriptInterface public void authorize(String provider,boolean interactive){runOnUiThread(()->{if("google".equals(provider))googleAuthorize(interactive);else if("dropbox".equals(provider))dropboxAuthorize(interactive);else jsResult(null,0,"Unknown provider.");});}
-        @JavascriptInterface public void disconnect(){prefs.edit().remove("google-linked").remove("dropbox-encrypted").apply();}
+        @JavascriptInterface public void authorizeSession(String provider,boolean interactive,String id,String staleToken){runOnUiThread(()->{activeAuthId=id;if("google".equals(provider))googleAuthorize(id,interactive,staleToken);else if("dropbox".equals(provider))dropboxAuthorize(id,interactive,staleToken);else authError(id,"Unknown provider.",true);});}
+        @JavascriptInterface public void disconnect(){synchronized(NotesHostActivity.this){activeAuthId="";prefs.edit().remove("google-linked").remove("dropbox-encrypted").apply();}}
         @JavascriptInterface public void openNoteLink(String url){runOnUiThread(()->{try{Uri uri=Uri.parse(url);if("https".equals(uri.getScheme())&&uri.getHost()!=null&&uri.getUserInfo()==null)openBrowser(uri);}catch(Exception ignored){}});}
         @JavascriptInterface public void openExternal(String url){runOnUiThread(()->{try{Uri u=Uri.parse(url);if("https".equals(u.getScheme())&&("www.dropbox.com".equals(u.getHost())||"developers.dropbox.com".equals(u.getHost())||"console.cloud.google.com".equals(u.getHost())))openBrowser(u);}catch(Exception ignored){}});}
         @JavascriptInterface public synchronized String beginExport(String name,String mime){
@@ -306,7 +337,7 @@ public class NotesHostActivity extends ComponentActivity {
         super.onActivityResult(request,result,data);
         if(request==AppLock.CREDENTIAL_REQUEST){if(appLock!=null)appLock.credentialResult(result);return;}
         if(request==AppUpdater.INSTALL_PERMISSION_REQUEST){if(updater!=null)updater.permissionResult();return;}
-        if(request==GOOGLE_REQUEST){if(result!=RESULT_OK){jsResult(null,0,"Google authorization canceled.");return;}try{googleResult(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data));}catch(Exception e){jsResult(null,0,"Google authorization failed. Check the Android OAuth registration.");}}
+        if(request==GOOGLE_REQUEST){String id=googlePendingId;googlePendingId="";if(!id.equals(activeAuthId))return;if(result!=RESULT_OK){authError(id,"Google authorization canceled.",true);return;}try{googleResult(id,Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data));}catch(Exception e){authError(id,"Google authorization failed. Try again.",false);}}
         if(request==PICK_FILE&&fileCallback!=null){Uri[] uris=null;if(result==RESULT_OK&&data!=null){if(data.getClipData()!=null){int n=data.getClipData().getItemCount();uris=new Uri[n];for(int i=0;i<n;i++)uris[i]=data.getClipData().getItemAt(i).getUri();}else if(data.getData()!=null)uris=new Uri[]{data.getData()};}fileCallback.onReceiveValue(uris);fileCallback=null;}
         if(request==SAVE_FILE){Export export=pendingExport;pendingExport=null;if(export==null)return;if(result!=RESULT_OK||data==null||data.getData()==null){export.file.delete();return;}Uri destination=data.getData();executor.execute(()->{boolean ok=false;try(InputStream in=new FileInputStream(export.file);OutputStream out=getContentResolver().openOutputStream(destination,"w")){if(out==null)throw new IOException();byte[] buffer=new byte[64*1024];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);ok=true;}catch(Exception e){}finally{export.file.delete();}boolean success=ok;runOnUiThread(()->Toast.makeText(this,success?"File saved":"Could not save file",Toast.LENGTH_SHORT).show());});}
     }

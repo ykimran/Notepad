@@ -8,17 +8,37 @@ const b64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').repla
 const random=()=>b64url(crypto.getRandomValues(new Uint8Array(32)));
 export const redirectUri=()=>location.origin+location.pathname;
 let auth=null;
-let nativeWait=null;
+let nativeWait=null,authGeneration=0,requestSerial=0,needsReconnect=false;
 export const nativeAvailable=()=>typeof window.MementoNative!=='undefined';
 export function nativeConfig(){try{return nativeAvailable()?JSON.parse(window.MementoNative.configuration()):{}}catch{return {}}}
-window.mementoNativeAuth=result=>{if(!nativeWait)return;const w=nativeWait;nativeWait=null;clearTimeout(w.timer);if(result.error){w.reject(Error(result.error));return;}try{acceptAuth(w.provider,w.key,result.token,result.expiresIn);w.resolve(true);}catch(e){w.reject(e);}};
-function nativeAuthorize(provider,key,interactive){return new Promise((resolve,reject)=>{if(nativeWait)return reject(Error('Another sign-in is in progress.'));const timer=setTimeout(()=>{nativeWait=null;reject(Error('Sign-in timed out. Try again.'));},180000);nativeWait={provider,key,resolve,reject,timer};try{window.MementoNative.authorize(provider,interactive);}catch(e){clearTimeout(timer);nativeWait=null;reject(e)}})}
-export async function refreshNativeAuth(provider,key){if(!nativeAvailable())return false;if(connected(provider))return true;const cfg=nativeConfig();if(provider==='google'&&cfg.google!==false||provider==='dropbox'&&cfg.dropboxKey&&key===cfg.dropboxKey)return nativeAuthorize(provider,key,false);return false;}
+export const reauthorizationRequired=()=>needsReconnect;
+function forgetAccess(){auth=null;sessionStorage.removeItem('memento-auth');}
+window.mementoNativeAuth=result=>{
+ const w=nativeWait;if(!w||result.requestId!==w.id)return;
+ nativeWait=null;clearTimeout(w.timer);
+ if(result.error){needsReconnect=!!result.reconnect;if(needsReconnect)forgetAccess();w.reject(Error(result.error));return;}
+ try{acceptAuth(w.provider,w.key,result.token,result.expiresIn);w.resolve(true);}catch(e){w.reject(e);}
+};
+function nativeAuthorize(provider,key,interactive,staleToken=''){
+ if(nativeWait){if(nativeWait.provider===provider&&nativeWait.key===key)return nativeWait.promise;return Promise.reject(Error('Another sign-in is in progress.'));}
+ const id=String(++requestSerial),w={provider,key,id};
+ const promise=new Promise((resolve,reject)=>{w.resolve=resolve;w.reject=reject;w.timer=setTimeout(()=>{if(nativeWait===w)nativeWait=null;reject(Error('Authorization timed out. Try again.'));},180000);});
+ w.promise=promise;nativeWait=w;
+ try{window.MementoNative.authorizeSession(provider,interactive,id,staleToken);}catch(e){clearTimeout(w.timer);nativeWait=null;w.reject(e);}
+ return promise;
+}
+export async function refreshNativeAuth(provider,key,staleToken=''){
+ if(!nativeAvailable())return false;
+ if(connected(provider)&&!staleToken)return true;
+ const cfg=nativeConfig();
+ if(provider==='google'&&cfg.google!==false||provider==='dropbox'&&cfg.dropboxKey&&key===cfg.dropboxKey)return nativeAuthorize(provider,key,false,staleToken);
+ return false;
+}
 
-export const connected=provider=>auth?.provider===provider&&auth.expires>Date.now()+15000;
-export const clearAuth=()=>{auth=null;sessionStorage.removeItem('memento-auth');if(nativeAvailable())try{window.MementoNative.disconnect()}catch{}};
+export const connected=provider=>!needsReconnect&&auth?.provider===provider&&auth.expires>Date.now()+15000;
+export const clearAuth=()=>{authGeneration++;needsReconnect=false;forgetAccess();sessionStorage.removeItem('memento-pkce');if(nativeWait){const w=nativeWait;nativeWait=null;clearTimeout(w.timer);w.reject(Error('Cloud account changed.'));}if(nativeAvailable())try{window.MementoNative.disconnect()}catch{}};
 function acceptAuth(provider,key,accessToken,expiresIn){
- if(!accessToken)throw Error('No access token received');auth={provider,key,token:accessToken,expires:Date.now()+Math.max(0,Number(expiresIn||3600))*1000};
+ if(!accessToken)throw Error('No access token received');needsReconnect=false;auth={provider,key,token:accessToken,expires:Date.now()+Math.max(0,Number(expiresIn||3600))*1000};
  // Access token limited to this browser tab/session; no long-lived refresh token.
  try{sessionStorage.setItem('memento-auth',JSON.stringify(auth))}catch{}
 }
@@ -60,13 +80,23 @@ export async function handleRedirect(){
  const data=await resp.json();acceptAuth('dropbox',pending.key,data.access_token,data.expires_in);return true;
 }
 async function request(url,init={}){
- if(!auth||auth.expires<=Date.now())throw Error('Account session expired. Connect again.');
- const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),45000);
- try{
-  const response=await fetch(url,{...init,signal:controller.signal,headers:{Authorization:'Bearer '+auth.token,...(init.headers||{})}});
-  if(!response.ok){if(response.status===401){auth=null;sessionStorage.removeItem('memento-auth');}throw Error('Cloud request failed ('+response.status+').'+(response.status===401?' Connect again.':''));}
-  return response;
- }finally{clearTimeout(timeout)}
+ if(!auth)throw Error('Account session expired. Sync again.');
+ const {provider,key}=auth,generation=authGeneration;
+ const ensureSame=()=>{if(generation!==authGeneration||auth?.provider!==provider||auth?.key!==key)throw Error('Cloud account changed. Sync canceled.');};
+ for(let attempt=0;attempt<2;attempt++){
+  if(!connected(provider)){if(!await refreshNativeAuth(provider,key))throw Error('Account session expired. Connect again.');}
+  ensureSame();const token=auth.token,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);
+  try{
+   const response=await fetch(url,{...init,signal:controller.signal,headers:{Authorization:'Bearer '+token,...(init.headers||{})}});
+   ensureSame();
+   if(response.ok)return response;
+   if(response.status===401){
+    if(attempt===0&&await refreshNativeAuth(provider,key,token)){ensureSame();continue;}
+    forgetAccess();needsReconnect=true;throw Error('Cloud authorization needs attention. Reconnect in Settings.');
+   }
+   throw Error('Cloud request failed ('+response.status+').');
+  }finally{clearTimeout(timeout);}
+ }
 }
 const googleBase='https://www.googleapis.com/drive/v3/files';
 const dropboxBase='https://api.dropboxapi.com/2/files/';

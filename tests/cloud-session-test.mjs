@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+const stored=new Map();
+globalThis.sessionStorage={getItem:k=>stored.get(k)||null,setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)};
+let requests=[],pending=[],calls=[],mode='recover';
+globalThis.window={MementoNative:{configuration:()=>JSON.stringify({google:true,dropboxKey:'dropbox-key'}),authorizeSession:(provider,interactive,requestId,staleToken)=>pending.push({provider,interactive,requestId,staleToken}),disconnect:()=>{}}};
+const {refreshNativeAuth,connected,cloudList,clearAuth,reauthorizationRequired}=await import('../dist/cloud.js');
+const resolve=(p,token)=>window.mementoNativeAuth({requestId:p.requestId,token,expiresIn:3600});
+const first=refreshNativeAuth('google','native-google'),second=refreshNativeAuth('google','native-google');
+assert.equal(pending.length,1);resolve(pending.shift(),'old');await Promise.all([first,second]);assert(connected('google'));
+globalThis.fetch=async(url,init)=>{calls.push(init.headers.Authorization);return new Response(JSON.stringify({files:[]}),{status:mode==='reject'||init.headers.Authorization==='Bearer old'?401:200});};
+let read=cloudList('google');await new Promise(r=>setTimeout(r,0));assert.equal(pending[0].staleToken,'old');assert.equal(pending[0].interactive,false);resolve(pending.shift(),'new');await read;assert.deepEqual(calls,['Bearer old','Bearer new']);
+mode='reject';read=cloudList('google');const rejected=assert.rejects(read,/Reconnect/);await new Promise(r=>setTimeout(r,0));resolve(pending.shift(),'another');await rejected;assert(reauthorizationRequired());assert(!connected('google'));
+let p=refreshNativeAuth('google','native-google'),cancelled=assert.rejects(p,/account changed/),old=pending.shift();clearAuth();await cancelled;let next=refreshNativeAuth('dropbox','dropbox-key');let fresh=pending.shift();resolve(old,'stale');assert(!connected('google'));resolve(fresh,'dropbox');await next;assert(connected('dropbox'));
+clearAuth();p=refreshNativeAuth('google','native-google');let transient=assert.rejects(p,/offline/);window.mementoNativeAuth({requestId:pending.shift().requestId,error:'offline',reconnect:false});await transient;assert(!reauthorizationRequired());
+console.log('PASS silent renewal, single retry, concurrent renewal coalescing, disconnect isolation, transient failure');

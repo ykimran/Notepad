@@ -41,8 +41,8 @@ p = out / "cloud.js"
 s = "import {desktop} from './desktop.js';\n" + p.read_text(encoding="utf-8")
 s = replacement(s, "JSON.parse(window.MementoNative.configuration()):{}", "JSON.parse(window.MementoNative.configuration()):desktop.info")
 # Replace entire function to avoid unreachable native-only code and comments.
-s = segment(s, "export async function refreshNativeAuth(", "\n\nexport const connected", "export async function refreshNativeAuth(provider,key){if(connected(provider))return true;const result=await desktop.refresh(provider,key);acceptAuth(provider,key,result.token,result.expiresIn);return true;}")
-s = replacement(s, "export const clearAuth=()=>{auth=null;", "export const clearAuth=()=>{desktop.clearAuth();auth=null;")
+s = segment(s, "export async function refreshNativeAuth(", "\n\nexport const connected", "export async function refreshNativeAuth(provider,key,staleToken=''){if(connected(provider)&&!staleToken)return true;const generation=authGeneration;const result=await desktop.refresh(provider,key);if(generation!==authGeneration)throw Error('Cloud account changed.');acceptAuth(provider,key,result.token,result.expiresIn);return true;}")
+s = replacement(s, "export const clearAuth=()=>{authGeneration++;", "export const clearAuth=()=>{desktop.clearAuth();authGeneration++;")
 s = replacement(s, "try{sessionStorage.setItem('memento-auth',JSON.stringify(auth))}catch{}", "// Desktop access tokens remain in memory; refresh tokens use Windows credentials.")
 s = replacement(s, "try{const a=JSON.parse(sessionStorage.getItem('memento-auth'));if(a?.expires>Date.now())auth=a;}catch{}", "sessionStorage.removeItem('memento-auth');")
 s = replacement(s, "export function restoreAuth(provider,key){", "export function restoreAuth(provider,key){desktop.restoreStored(provider,key);")
@@ -73,7 +73,6 @@ export async function completeDropboxCode(code){
 ''')
 # Drop browser redirect handling, unnecessary in the Tauri shell.
 s = segment(s, 'export async function handleRedirect(){','async function request(', 'export async function handleRedirect(){return false;}\n')
-s = replacement(s, "export const clearAuth=()=>{desktop.clearAuth();auth=null;sessionStorage.removeItem('memento-auth');", "export const clearAuth=()=>{desktop.clearAuth();auth=null;sessionStorage.removeItem('memento-auth');sessionStorage.removeItem('memento-pkce');")
 p.write_text(s,encoding="utf-8")
 
 p=out/"app.js"
