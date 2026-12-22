@@ -267,8 +267,7 @@ html,body,button,[role="button"],a,input,select,label,summary{-webkit-tap-highli
 #list:not(.trash-view):not(.selecting-view) #notes{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 #list.trash-view #notes,#list.selecting-view #notes{padding-bottom:12px}
 
-/* Natural overscroll reveal: the note occupies at least the editor viewport,
-   and the date footer is the next scrollable content. No gesture interception. */
+/* Date reveal is transient, outside the normal scroll range. */
 #editor>.topbar{position:relative}
 #editor>.topbar #editorMenu{margin-left:auto}
 .cloud-status{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;color:var(--muted);font-size:11.5px;line-height:1.35;white-space:nowrap}
@@ -277,8 +276,13 @@ html,body,button,[role="button"],a,input,select,label,summary{-webkit-tap-highli
 .cloud-status .sync-ok path{fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .editor-sync{flex:1}
 #editor>.topbar>.action,#editor>.topbar>.icon-btn{flex-shrink:0}
-#editing{padding-bottom:0;overscroll-behavior-y:contain}
+#editing{position:relative;overflow:hidden;padding:0;--date-pull:0px}
+#noteScroll{height:100%;overflow:auto;padding:0 4px;overscroll-behavior-y:none;transform:translateY(calc(-1 * var(--date-pull)))}
+@media(max-width:850px){#noteScroll{padding-inline:1px}}
+#editing.retracting-dates #noteScroll,#editing.retracting-dates .note-dates{transition:transform 280ms cubic-bezier(.18,.85,.32,1)}
+@media(prefers-reduced-motion:reduce){#editing.retracting-dates #noteScroll,#editing.retracting-dates .note-dates{transition:none}}
 #noteContent{min-height:100%;display:flow-root;padding-bottom:14px}
-.note-dates{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:12px;row-gap:3px;padding:12px 0 calc(14px + env(safe-area-inset-bottom));font-size:11px;line-height:1.45;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.note-dates{position:absolute;bottom:0;left:0;right:0;transform:translateY(calc(100% - var(--date-pull)));pointer-events:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:12px;row-gap:3px;padding:12px 0 calc(14px + env(safe-area-inset-bottom));font-size:11px;line-height:1.45;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
 .note-dates time{color:var(--muted)}
 #editing.keyboard-open .note-dates{display:none}
+#settings #amoledOption{width:100%;margin:0}

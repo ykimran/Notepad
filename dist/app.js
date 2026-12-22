@@ -300,7 +300,7 @@ function previewInlineResize(width){
 }
 bindResizeHandle(inlineResizeHandle,()=>inlineResizeImage,()=>inlineResizeImage?.parentElement||editor,()=>imageWidth(Number(inlineResizeImage?.dataset.width)),previewInlineResize,()=>{readDraft();commitDraft();});
 editor.addEventListener('click',e=>{if(draft&&!draft.trashed&&e.target instanceof HTMLImageElement){inlineResizeImage=e.target;positionInlineResize();}else hideInlineResize();});
-$('editing').addEventListener('scroll',positionInlineResize,{passive:true});
+$('noteScroll').addEventListener('scroll',positionInlineResize,{passive:true});
 window.addEventListener('resize',positionInlineResize);
 editor.addEventListener('input',hideInlineResize);
 $('title').addEventListener('focus',hideInlineResize);
@@ -334,10 +334,54 @@ function renderAttachments(){
  }
 }
 function downloadData(data,name){if(nativeAvailable()&&data.startsWith('data:')){try{const comma=data.indexOf(','),mime=data.slice(5,data.indexOf(';')),binary=atob(data.slice(comma+1)),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));downloadBlob(new Blob([bytes],{type:mime}),name);}catch{toast('Could not save attachment');}return;}const a=el('a');a.href=data;a.download=name;document.body.append(a);a.click();a.remove();}
+// Follow the finger only beyond the end of the note; native scrolling stays intact.
+const dateViewport=$('editing'),noteScroll=$('noteScroll'),dateFooter=$('noteDates');
+let dateGesture=null,dateDistance=0,dateWheelTimer=0;
+function canPullDates(){return !dateViewport.hidden&&!dateFooter.hidden&&!dateViewport.classList.contains('keyboard-open')&&!document.querySelector('dialog[open]');}
+function atNoteEnd(){return noteScroll.scrollHeight-noteScroll.clientHeight-noteScroll.scrollTop<=2;}
+function setDatePull(distance){
+ dateViewport.classList.remove('retracting-dates');
+ const limit=dateFooter.offsetHeight+10;
+ dateDistance=Math.min(limit/.56,Math.max(0,distance));
+ const offset=Math.min(limit,dateDistance*.56);
+ dateViewport.style.setProperty('--date-pull',offset+'px');
+ if(offset)hideInlineResize();
+}
+function resetDatePull(animate=false){
+ dateGesture=null;dateDistance=0;clearTimeout(dateWheelTimer);
+ dateViewport.classList.toggle('retracting-dates',animate);
+ dateViewport.style.setProperty('--date-pull','0px');
+}
+noteScroll.addEventListener('touchstart',e=>{
+ resetDatePull();
+ if(!canPullDates()||e.touches.length!==1||e.target.closest('button,input,a,.image-resize-handle'))return;
+ const t=e.touches[0];dateGesture={id:t.identifier,x:t.clientX,y:t.clientY,lastY:t.clientY,vertical:false,atEnd:atNoteEnd()};
+},{passive:true});
+noteScroll.addEventListener('touchmove',e=>{
+ const g=dateGesture;if(!g)return;
+ if(!canPullDates()||e.touches.length!==1||window.getSelection()?.isCollapsed===false){resetDatePull(true);return;}
+ const t=e.touches[0];if(t.identifier!==g.id){resetDatePull(true);return;}
+ const dy=g.lastY-t.clientY;g.lastY=t.clientY;
+ if(!g.vertical){
+  const x=Math.abs(t.clientX-g.x),y=Math.abs(t.clientY-g.y);
+  if(x>8&&x>y){resetDatePull();return;}
+  if(y<8)return;g.vertical=true;
+ }
+ const end=atNoteEnd();
+ if(dateDistance>0||end&&g.atEnd&&dy>0)setDatePull(end?dateDistance+dy:0);
+ g.atEnd=end;
+},{passive:true});
+for(const event of ['touchend','touchcancel'])noteScroll.addEventListener(event,()=>resetDatePull(true),{passive:true});
+noteScroll.addEventListener('wheel',e=>{
+ if(!canPullDates()||!atNoteEnd()||e.deltaY<=0||e.ctrlKey)return;
+ setDatePull(dateDistance+Math.min(e.deltaY,180));clearTimeout(dateWheelTimer);
+ dateWheelTimer=setTimeout(()=>resetDatePull(true),180);
+},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetDatePull();});
 function clearEditor(){
- hideInlineResize();closePhoto();history.clear();updateHistoryButtons();
+ resetDatePull();hideInlineResize();closePhoto();history.clear();updateHistoryButtons();
  selected=null;draft=null;unlocked=null;dirty=false;clearTimeout(saveTimer);setActiveCell(null);range=null;
- $('title').value='';editor.replaceChildren();$('attachments').replaceChildren();$('date').textContent='';$('createdDate').textContent='';$('noteDates').hidden=true;$('createdDateRow').hidden=true;$('editing').scrollTop=0;updateEditorSync();
+ $('title').value='';editor.replaceChildren();$('attachments').replaceChildren();$('date').textContent='';$('createdDate').textContent='';$('noteDates').hidden=true;$('createdDateRow').hidden=true;$('noteScroll').scrollTop=0;updateEditorSync();
  $('editing').hidden=true;$('tools').hidden=true;$('emptyEditor').hidden=false;$('editorMenu').disabled=true;$('done').disabled=true;
 }
 function updateDate(time,created){
@@ -378,7 +422,7 @@ function showEditor(n,value,session=null){
  $('title').value=draft.title;$('title').disabled=draft.trashed;editor.innerHTML=sanitize(draft.body);editor.contentEditable=String(!draft.trashed);refreshEmbeds();updateToolbarVisibility();
  for(const checkbox of editor.querySelectorAll('input[type=checkbox]'))checkbox.disabled=draft.trashed;
  updateDate(n.updated,n.created);$('conflict').hidden=!n.conflict;updateEditorSync();
- renderAttachments();updateHistoryButtons();renderList();view('editor');$('editing').scrollTop=0;
+ renderAttachments();updateHistoryButtons();renderList();view('editor');$('noteScroll').scrollTop=0;
 }
 const lookup=n=>allNotes().find(x=>x.id===n.id&&x.rev===n.rev);
 async function refreshTarget(n){
@@ -795,6 +839,7 @@ function updateToolbarVisibility(){
  $('tools').classList.toggle('keyboard-visible',on);
  $('tools').classList.toggle('keyboard-only',mobileKeyboard);$('tools').inert=mobileKeyboard&&!on;
  $('editing').classList.toggle('keyboard-open',mobileKeyboard&&keyboardShown);
+ if(mobileKeyboard&&keyboardShown)resetDatePull();
  if(!on)$('toolbarTip').hidden=true;
 }
 function keyboardViewport(){
@@ -974,18 +1019,20 @@ function syncNativeAppearance(){
 }
 let nativeSystemDark;
 function applyTheme(){
+ if(state.prefs.mode==='amoled'){state.prefs.mode='dark';state.prefs.amoled=true;}
  document.body.dataset.color=state.prefs.color;const native=nativeConfig(),mode=state.prefs.mode;
- const dark=mode==='dark'||mode==='amoled'||mode==='system'&&(nativeSystemDark??native.systemDark??matchMedia('(prefers-color-scheme: dark)').matches);
+ const dark=mode==='dark'||mode==='system'&&(nativeSystemDark??native.systemDark??matchMedia('(prefers-color-scheme: dark)').matches);
  if(nativeAvailable()&&state.prefs.color==='dynamic'){const palette=dark?native.darkPalette:native.lightPalette;for(const [k,v] of Object.entries(palette||{}))document.body.style.setProperty('--'+k,v);}
  else for(const k of ['accent','tint','on-tint'])document.body.style.removeProperty('--'+k);
- document.body.classList.toggle('dark',dark);document.body.classList.toggle('amoled',mode==='amoled');
+ document.body.classList.toggle('dark',dark);document.body.classList.toggle('amoled',dark&&state.prefs.amoled===true);
+ $('amoledOption').hidden=!dark;$('amoledToggle').checked=state.prefs.amoled===true;
  syncNativeAppearance();publishNativeList();
 }
 window.mementoSystemThemeChanged=dark=>{nativeSystemDark=!!dark;if(state?.prefs.mode==='system')applyTheme();};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(state?.prefs.mode==='system'&&nativeSystemDark===undefined)applyTheme();});
 // Local bundled release notes: shown once per installed version, no network or background task.
 let startupReady=false;
-function installedVersion(){return nativeConfig().version||'0.14';}
+function installedVersion(){return nativeConfig().version||'0.15';}
 function showWhatsNew(){
  if(!state||$('whatsNewDialog').open)return;
  $('whatsNewVersion').textContent='Version '+installedVersion();$('whatsNewDialog').showModal();
@@ -1017,11 +1064,12 @@ function renderSettingsChoices(){
  }
 }
 $('developerWebsite').onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink('https://ykimran.github.io');}};
-function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.14');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();}}
+function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.15');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();}}
 window.mementoAppLockStatus=(enabled,message)=>{$('appLockToggle').checked=!!enabled;$('appLockToggle').disabled=false;$('appLockTiming').hidden=!enabled;$('appLockDelay').disabled=false;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';$('appLockStatus').textContent=message||'Require device authentication when opening Notepad.';renderSettingsChoices();};
 $('appLockToggle').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLock)return;$('appLockToggle').disabled=true;window.MementoNative.setAppLock($('appLockToggle').checked);};
 $('appLockDelay').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLockDelay)return;$('appLockDelay').disabled=true;window.MementoNative.setAppLockDelay($('appLockDelay').value);};
 $('color').onchange=()=>{state.prefs.color=$('color').value;applyTheme();save();renderSettingsChoices();};$('mode').onchange=()=>{state.prefs.mode=$('mode').value;applyTheme();save();renderSettingsChoices();};
+$('amoledToggle').onchange=()=>{state.prefs.amoled=$('amoledToggle').checked;applyTheme();save();};
 $('provider').onchange=()=>{clearAuth();resetCloudReceipts();state.prefs.provider=$('provider').value;save();updateCloudPanel();};
 $('clientKey').onchange=()=>{const p=state.prefs.provider;if(p==='none')return;clearAuth();resetCloudReceipts();state.prefs[p]=$('clientKey').value.trim();save();syncUI();};
 $('autoSync').onchange=()=>{state.prefs.autoSync=$('autoSync').checked;save();};
