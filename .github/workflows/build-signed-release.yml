@@ -45,8 +45,8 @@ jobs:
           # Google command-line tools archive and verify its published checksum.
           SDK_ROOT="$RUNNER_TEMP/notepad-android-sdk"
           SDK_ZIP="$RUNNER_TEMP/notepad-sdk-tools.zip"
-          curl --fail --location --retry 3 --silent --show-error https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$SDK_ZIP"
-          echo "7ec965280a073311c339e571cd5de778b9975026cfbe79f2b1dcb1e15317ee  $SDK_ZIP" | sha256sum -c -
+          curl --fail --location --retry 3 --silent --show-error https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$SDK_ZIP"
+          echo "2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258  $SDK_ZIP" | sha256sum -c -
           mkdir -p "$SDK_ROOT/cmdline-tools"
           unzip -q "$SDK_ZIP" -d "$SDK_ROOT/cmdline-tools"
           mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
@@ -97,8 +97,8 @@ jobs:
           # Google command-line tools archive and verify its published checksum.
           SDK_ROOT="$RUNNER_TEMP/notepad-android-sdk"
           SDK_ZIP="$RUNNER_TEMP/notepad-sdk-tools.zip"
-          curl --fail --location --retry 3 --silent --show-error https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip -o "$SDK_ZIP"
-          echo "7ec965280a073311c339e571cd5de778b9975026cfbe79f2b1dcb1e15317ee  $SDK_ZIP" | sha256sum -c -
+          curl --fail --location --retry 3 --silent --show-error https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$SDK_ZIP"
+          echo "2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258  $SDK_ZIP" | sha256sum -c -
           mkdir -p "$SDK_ROOT/cmdline-tools"
           unzip -q "$SDK_ZIP" -d "$SDK_ROOT/cmdline-tools"
           mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
