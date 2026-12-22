@@ -13,3 +13,17 @@ mode='reject';read=cloudList('google');const rejected=assert.rejects(read,/Recon
 let p=refreshNativeAuth('google','native-google'),cancelled=assert.rejects(p,/account changed/),old=pending.shift();clearAuth();await cancelled;let next=refreshNativeAuth('dropbox','dropbox-key');let fresh=pending.shift();resolve(old,'stale');assert(!connected('google'));resolve(fresh,'dropbox');await next;assert(connected('dropbox'));
 clearAuth();p=refreshNativeAuth('google','native-google');let transient=assert.rejects(p,/offline/);window.mementoNativeAuth({requestId:pending.shift().requestId,error:'offline',reconnect:false});await transient;assert(!reauthorizationRequired());
 console.log('PASS silent renewal, single retry, concurrent renewal coalescing, disconnect isolation, transient failure');
+clearAuth();
+globalThis.location={origin:'https://appassets.androidplatform.net',pathname:'/'};
+let authUrl='',persisted=null;
+window.MementoNative.openExternal=url=>authUrl=url;
+window.MementoNative.storeDropboxAuthorization=(...args)=>{persisted=args;return true};
+const cloud=await import('../dist/cloud.js');
+await assert.rejects(cloud.authorize('dropbox','custom-key'),/authorization code/);
+assert.equal(new URL(authUrl).searchParams.get('token_access_type'),'offline');
+globalThis.fetch=async()=>new Response(JSON.stringify({access_token:'db-access',refresh_token:'db-refresh',expires_in:14400}));
+await cloud.completeDropboxCode('test-code');
+assert.deepEqual(persisted,['custom-key','db-access','db-refresh',14400]);
+assert(connected('dropbox'));assert.equal(stored.has('memento-pkce'),false);
+assert(!JSON.stringify([...stored.values()]).includes('db-refresh'));
+console.log('PASS custom Dropbox offline consent and secure native persistence');

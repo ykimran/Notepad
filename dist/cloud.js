@@ -24,14 +24,14 @@ function nativeAuthorize(provider,key,interactive,staleToken=''){
  const id=String(++requestSerial),w={provider,key,id};
  const promise=new Promise((resolve,reject)=>{w.resolve=resolve;w.reject=reject;w.timer=setTimeout(()=>{if(nativeWait===w)nativeWait=null;reject(Error('Authorization timed out. Try again.'));},180000);});
  w.promise=promise;nativeWait=w;
- try{window.MementoNative.authorizeSession(provider,interactive,id,staleToken);}catch(e){clearTimeout(w.timer);nativeWait=null;w.reject(e);}
+ try{window.MementoNative.authorizeSession(provider,interactive,id,staleToken,key);}catch(e){clearTimeout(w.timer);nativeWait=null;w.reject(e);}
  return promise;
 }
 export async function refreshNativeAuth(provider,key,staleToken=''){
  if(!nativeAvailable())return false;
  if(connected(provider)&&!staleToken)return true;
  const cfg=nativeConfig();
- if(provider==='google'&&cfg.google!==false||provider==='dropbox'&&cfg.dropboxKey&&key===cfg.dropboxKey)return nativeAuthorize(provider,key,false,staleToken);
+ if(provider==='google'&&cfg.google!==false||provider==='dropbox'&&key)return nativeAuthorize(provider,key,false,staleToken);
  return false;
 }
 
@@ -59,7 +59,7 @@ export async function authorize(provider,key){
  }
  const verifier=random(),state=random(),challenge=b64url(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(verifier))));
  sessionStorage.setItem('memento-pkce',JSON.stringify({verifier,state,key,redirect:redirectUri()}));
- const params=new URLSearchParams({client_id:key,response_type:'code',redirect_uri:redirectUri(),state,code_challenge:challenge,code_challenge_method:'S256',token_access_type:'online',scope:'files.content.read files.content.write files.metadata.read'});
+ const params=new URLSearchParams({client_id:key,response_type:'code',redirect_uri:redirectUri(),state,code_challenge:challenge,code_challenge_method:'S256',token_access_type:nativeAvailable()?'offline':'online',scope:'files.content.read files.content.write files.metadata.read'});
  if(nativeAvailable()){
   params.delete('redirect_uri');sessionStorage.setItem('memento-pkce',JSON.stringify({verifier,state,key,redirect:null}));
   window.MementoNative.openExternal('https://www.dropbox.com/oauth2/authorize?'+params);
@@ -68,7 +68,15 @@ export async function authorize(provider,key){
  location.assign('https://www.dropbox.com/oauth2/authorize?'+params);
 }
 export function pendingDropboxCode(){try{return nativeAvailable()&&!!JSON.parse(sessionStorage.getItem('memento-pkce')||'null')?.verifier}catch{return false}}
-export async function completeDropboxCode(code){const pending=JSON.parse(sessionStorage.getItem('memento-pkce')||'null');if(!pending||pending.redirect!==null)throw Error('Start Dropbox sign-in first.');const resp=await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams({code:code.trim(),grant_type:'authorization_code',client_id:pending.key,code_verifier:pending.verifier})});if(!resp.ok)throw Error('Dropbox code failed or expired. Start sign-in again.');const data=await resp.json();acceptAuth('dropbox',pending.key,data.access_token,data.expires_in);sessionStorage.removeItem('memento-pkce');return true; }
+export async function completeDropboxCode(code){
+ const pending=JSON.parse(sessionStorage.getItem('memento-pkce')||'null'),generation=authGeneration;
+ if(!pending||pending.redirect!==null)throw Error('Start Dropbox sign-in first.');
+ const resp=await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams({code:code.trim(),grant_type:'authorization_code',client_id:pending.key,code_verifier:pending.verifier})});
+ if(!resp.ok)throw Error('Dropbox code failed or expired. Start sign-in again.');
+ const data=await resp.json();if(generation!==authGeneration)throw Error('Cloud account changed.');
+ if(!data.refresh_token||!window.MementoNative.storeDropboxAuthorization(pending.key,data.access_token,data.refresh_token,Number(data.expires_in)||3600))throw Error('Could not save Dropbox offline access. Start sign-in again.');
+ acceptAuth('dropbox',pending.key,data.access_token,data.expires_in);sessionStorage.removeItem('memento-pkce');return true;
+}
 export async function handleRedirect(){
  const params=new URLSearchParams(location.search);if(!params.has('code')&&!params.has('error'))return false;
  const pending=JSON.parse(sessionStorage.getItem('memento-pkce')||'null');if(!pending)return false;

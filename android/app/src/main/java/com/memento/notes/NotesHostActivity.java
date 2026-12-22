@@ -201,12 +201,12 @@ public class NotesHostActivity extends ComponentActivity {
         return (SecretKey)ks.getKey("memento-dropbox-token",null);
     }
     private void saveDropbox(DbxCredential d)throws Exception{
-        JSONObject o=new JSONObject();o.put("access",d.getAccessToken());o.put("expires",d.getExpiresAt()==null?0:d.getExpiresAt());o.put("refresh",d.getRefreshToken());o.put("key",DROPBOX_KEY);
+        JSONObject o=new JSONObject();o.put("access",d.getAccessToken());o.put("expires",d.getExpiresAt()==null?0:d.getExpiresAt());o.put("refresh",d.getRefreshToken());o.put("key",d.getAppKey());
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,credentialKey());String payload=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+"."+Base64.encodeToString(c.doFinal(o.toString().getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);prefs.edit().putString("dropbox-encrypted",payload).apply();
     }
-    private DbxCredential readDropbox()throws Exception{
-        String s=prefs.getString("dropbox-encrypted","");if(s.isEmpty())return null;String[] parts=s.split("\\.",2);Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,credentialKey(),new GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));JSONObject o=new JSONObject(new String(c.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),StandardCharsets.UTF_8));if(!DROPBOX_KEY.equals(o.optString("key")))return null;
-        return new DbxCredential(o.getString("access"),o.optLong("expires"),o.optString("refresh"),DROPBOX_KEY);
+    private DbxCredential readDropbox(String key)throws Exception{
+        String s=prefs.getString("dropbox-encrypted","");if(s.isEmpty())return null;String[] parts=s.split("\\.",2);Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,credentialKey(),new GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));JSONObject o=new JSONObject(new String(c.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),StandardCharsets.UTF_8));if(!key.equals(o.optString("key")))return null;
+        return new DbxCredential(o.getString("access"),o.optLong("expires"),o.optString("refresh"),key);
     }
     private void dropboxResult(String id,DbxCredential d){
         runOnUiThread(()->{synchronized(NotesHostActivity.this){if(!id.equals(activeAuthId))return;
@@ -214,11 +214,11 @@ public class NotesHostActivity extends ComponentActivity {
             catch(Exception e){authError(id,"Dropbox permission could not be saved. Please reconnect.",true);}
         }});
     }
-    private void dropboxAuthorize(String id,boolean interactive,String staleToken){
-        if(DROPBOX_KEY.isEmpty()){authError(id,"Dropbox app registration must be configured first.",true);return;}
-        if(interactive){if(awaitingDropbox){authError(id,"Finish the previous Dropbox authorization first.",false);return;}try{dropboxPendingId=id;awaitingDropbox=true;dropboxPaused=false;Auth.startOAuth2PKCE(this,DROPBOX_KEY,DBX_CONFIG,Arrays.asList(DROPBOX_SCOPES));}catch(Exception e){awaitingDropbox=false;dropboxPendingId="";authError(id,"Could not start Dropbox authorization.",false);}return;}
+    private void dropboxAuthorize(String id,boolean interactive,String staleToken,String key){
+        if(key==null||!key.matches("[A-Za-z0-9_-]{5,128}")){authError(id,"Dropbox app registration must be configured first.",true);return;}
+        if(interactive){if(!DROPBOX_KEY.equals(key)){authError(id,"Connect your Dropbox app in the browser.",true);return;}if(awaitingDropbox){authError(id,"Finish the previous Dropbox authorization first.",false);return;}try{dropboxPendingId=id;awaitingDropbox=true;dropboxPaused=false;Auth.startOAuth2PKCE(this,DROPBOX_KEY,DBX_CONFIG,Arrays.asList(DROPBOX_SCOPES));}catch(Exception e){awaitingDropbox=false;dropboxPendingId="";authError(id,"Could not start Dropbox authorization.",false);}return;}
         executor.execute(()->{try{
-            DbxCredential d=readDropbox();if(d==null){authError(id,"Dropbox is not connected.",true);return;}
+            DbxCredential d=readDropbox(key);if(d==null){authError(id,"Dropbox is not connected.",true);return;}
             if(d.aboutToExpire()||!staleToken.isEmpty()){
                 if(d.getRefreshToken()==null||d.getRefreshToken().isEmpty()){authError(id,"Reconnect Dropbox in Settings.",true);return;}
                 d.refresh(DBX_CONFIG);
@@ -319,9 +319,15 @@ public class NotesHostActivity extends ComponentActivity {
         @JavascriptInterface public String configuration(){JSONObject result=new JSONObject();try{result.put("google",true);result.put("systemDark",systemDark());result.put("imeInsets",Build.VERSION.SDK_INT>=30);result.put("nativeListPreview",BuildConfig.NATIVE_LIST_PREVIEW);result.put("dropboxKey",DROPBOX_KEY);result.put("packageName",getPackageName());result.put("version",BuildConfig.VERSION_NAME);result.put("sha1",certificateSha1());if(Build.VERSION.SDK_INT>=31){result.put("lightPalette",palette(false));result.put("darkPalette",palette(true));}}catch(Exception ignored){}return result.toString();}
         @JavascriptInterface public boolean hasStoredAuthorization(String provider){
             if("google".equals(provider))return prefs.getBoolean("google-linked",false);
-            return "dropbox".equals(provider)&&!DROPBOX_KEY.isEmpty()&&prefs.contains("dropbox-encrypted");
+            return "dropbox".equals(provider)&&prefs.contains("dropbox-encrypted");
         }
-        @JavascriptInterface public void authorizeSession(String provider,boolean interactive,String id,String staleToken){runOnUiThread(()->{activeAuthId=id;if("google".equals(provider))googleAuthorize(id,interactive,staleToken);else if("dropbox".equals(provider))dropboxAuthorize(id,interactive,staleToken);else authError(id,"Unknown provider.",true);});}
+        @JavascriptInterface public void authorizeSession(String provider,boolean interactive,String id,String staleToken,String key){runOnUiThread(()->{activeAuthId=id;if("google".equals(provider))googleAuthorize(id,interactive,staleToken);else if("dropbox".equals(provider))dropboxAuthorize(id,interactive,staleToken,key);else authError(id,"Unknown provider.",true);});}
+        @JavascriptInterface public boolean storeDropboxAuthorization(String key,String access,String refresh,long lifetime){
+            synchronized(NotesHostActivity.this){
+                if(key==null||!key.matches("[A-Za-z0-9_-]{5,128}")||access==null||access.isEmpty()||refresh==null||refresh.isEmpty()||lifetime<1||lifetime>86400)return false;
+                try{activeAuthId="";saveDropbox(new DbxCredential(access,System.currentTimeMillis()+1000*lifetime,refresh,key));return true;}catch(Exception e){return false;}
+            }
+        }
         @JavascriptInterface public void disconnect(){synchronized(NotesHostActivity.this){activeAuthId="";prefs.edit().remove("google-linked").remove("dropbox-encrypted").apply();}}
         @JavascriptInterface public void openNoteLink(String url){runOnUiThread(()->{try{Uri uri=Uri.parse(url);if("https".equals(uri.getScheme())&&uri.getHost()!=null&&uri.getUserInfo()==null)openBrowser(uri);}catch(Exception ignored){}});}
         @JavascriptInterface public void openExternal(String url){runOnUiThread(()->{try{Uri u=Uri.parse(url);if("https".equals(u.getScheme())&&("www.dropbox.com".equals(u.getHost())||"developers.dropbox.com".equals(u.getHost())||"console.cloud.google.com".equals(u.getHost())))openBrowser(u);}catch(Exception ignored){}});}
