@@ -95,6 +95,7 @@ jobs:
           dest = pathlib.Path(os.environ['SIGN_DIR'])
           dest.joinpath('key.p12').write_bytes(base64.b64decode(bundle['keystore'], validate=True))
           dest.joinpath('password').write_text(bundle['password'] + '\n')
+          dest.joinpath('key-password').write_text(bundle['password'] + '\n')
           pathlib.Path('release-notes.md').write_text(request['notes'])
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               print('tag=' + request['tag'], file=output)
@@ -105,7 +106,7 @@ jobs:
           TAG="$(python3 -c 'import json; print(json.load(open("release-input/request.json"))["tag"])')"
           "$TOOLS/zipalign" -f -P 16 4 release-input/unsigned.apk "$SIGN_DIR/aligned.apk"
           "$TOOLS/apksigner" sign --ks "$SIGN_DIR/key.p12" --ks-type PKCS12 --ks-key-alias memento \
-            --ks-pass "file:$SIGN_DIR/password" --key-pass "file:$SIGN_DIR/password" \
+            --ks-pass "file:$SIGN_DIR/password" --key-pass "file:$SIGN_DIR/key-password" \
             --out "Notepad-$TAG.apk" "$SIGN_DIR/aligned.apk"
           CERT="$("$TOOLS/apksigner" verify --print-certs "Notepad-$TAG.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
           test "$CERT" = 'f40b35b1ff49c48febd6a279713a6c68772586f2d71ba4062042517ee2b25719' || { echo 'Release certificate mismatch'; exit 1; }
