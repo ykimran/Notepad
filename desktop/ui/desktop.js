@@ -140,6 +140,7 @@ export const desktop = {
  refresh(provider,clientId){
   return guardedAuth(provider,clientId,'desktop_refresh_auth',{provider,clientId});
  },
+ authenticateFolder(purpose){return call('desktop_authenticate_folder',{purpose});},
  finishClose(){return call('desktop_finish_close');},
  checkUpdates(){return call('desktop_check_updates');},
  downloadUpdate(version,onProgress){

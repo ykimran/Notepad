@@ -159,7 +159,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
     }
 }
 // Use the same packaged font files for Compose and the shared WebView editor.
-private val LocalNotebookFont=compositionLocalOf { FontFamily.Default }
+private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Default }
 @Composable private fun notebookFont(id:String):FontFamily {
     val assets=LocalContext.current.assets
     return remember(id,assets) {

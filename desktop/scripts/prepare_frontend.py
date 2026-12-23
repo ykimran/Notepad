@@ -108,6 +108,29 @@ s=replacement(s,"async function openLockedNote(note){","async function openLocke
 s=replacement(s,"async function accountRecovery(note){","async function accountRecovery(note){return null; /* Account recovery is intentionally unavailable on Windows until local device authentication is implemented. */\n")
 s=segment(s,"async function accountRecovery(note){","async function decryptAuthenticated(", "async function accountRecovery(note){return null;}\n")
 
+# Windows folder protection uses the OS consent dialog, not Android's biometric vault.
+s=segment(s,"async function authenticateFolder(purpose='open'){","function allFolders()",'''let desktopFolderAuthPending=false;
+async function authenticateFolder(purpose='open'){
+ if(desktopFolderAuthPending)return false;
+ desktopFolderAuthPending=true;
+ try{
+  const status=await desktop.authenticateFolder(purpose);
+  if(status==='verified'){
+   // The native dialog can temporarily take focus; only unlock after it returns.
+   if(!document.hasFocus())await new Promise(resolve=>setTimeout(resolve,200));
+   if(document.visibilityState==='visible'&&document.hasFocus())return true;
+   toast('Return to Notepad and try again.');return false;
+  }
+  if(status==='unavailable')toast('Windows Hello is unavailable. Set up a PIN or biometrics in Windows 11 Settings → Accounts → Sign-in options.');
+  else if(status==='busy')toast('Windows Hello is busy. Try again.');
+  else if(status!=='canceled')toast('Identity verification failed. Try again.');
+  return false;
+ }catch(e){toast(e.message||'Windows authentication failed.');return false;}
+ finally{desktopFolderAuthPending=false;}
+}
+''')
+assert s.count("if(nativeAvailable()&&window.MementoNative.authenticateFolder)items.push(")==2
+s=s.replace("if(nativeAvailable()&&window.MementoNative.authenticateFolder)items.push(","items.push(")
 # Hide unavailable new lock action; locked notes may be opened only if password-based legacy.
 s=replacement(s,"if(isUnlocked)items.push(['Remove lock'", "if(!v.lock)items.splice(2,1);\n if(isUnlocked)items.push(['Remove lock'")
 s=replacement(s,"if(!startupReady||!nativeAvailable()||!state||!foreground()", "if(!startupReady||!state||!foreground()")
@@ -186,7 +209,7 @@ s=replacement(s,"\ninit();",'''let desktopSyncOnFocus=false;
 window.addEventListener('notepad-desktop-auth-changed',()=>{if(state){syncUI();scheduleSync();}});
 window.addEventListener('notepad-desktop-error',e=>toast(e.detail||'Desktop operation failed'));
 window.addEventListener('focus',()=>{nativeForeground=true;if(state){if(desktopSyncOnFocus){desktopSyncOnFocus=false;sync();}else scheduleSync();}});
-window.addEventListener('blur',()=>{nativeForeground=false;cancelSyncTimers();});
+window.addEventListener('blur',()=>{nativeForeground=false;cancelSyncTimers();if(state&&!pickingAttachment&&!desktopFolderAuthPending)relockFolder();});
 document.addEventListener('click',e=>{
  const link=e.target.closest?.('a[href]');
  if(link && !editor.contains(link) && safeExternalUrl(link.href) && !e.defaultPrevented){e.preventDefault();desktop.open(link.href).catch(err=>toast(err.message));}

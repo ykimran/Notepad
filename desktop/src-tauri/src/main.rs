@@ -3,6 +3,7 @@
 mod oauth;
 mod storage;
 mod updater;
+mod folder_auth;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use oauth::{Auth, Token};
 use serde::Serialize;
@@ -86,6 +87,16 @@ async fn desktop_refresh_auth(state: State<'_, Desktop>,provider:String,client_i
     tauri::async_runtime::spawn_blocking(move ||auth.refresh(&provider,&client_id)).await.map_err(|_|"Authorization failed".to_string())?
 }
 #[tauri::command]
+async fn desktop_authenticate_folder(window:WebviewWindow,purpose:String)->Result<&'static str,String>{
+    #[cfg(windows)]
+    {
+        let handle=window.hwnd().map_err(|_|"Notepad window is unavailable.")?.0 as isize;
+        tauri::async_runtime::spawn_blocking(move||folder_auth::verify(handle,&purpose)).await.map_err(|_|"Windows authentication failed.".to_string())?
+    }
+    #[cfg(not(windows))]
+    {let _=(window,purpose);Ok("unavailable")}
+}
+#[tauri::command]
 async fn desktop_check_updates(state:State<'_,Desktop>)->Result<Option<updater::Update>,String>{
     let service=state.updater.clone();let portable=state.portable;
     tauri::async_runtime::spawn_blocking(move||service.check(portable)).await.map_err(|_|"Update check failed".to_string())?
@@ -151,7 +162,7 @@ fn main() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![desktop_info,desktop_read,desktop_write,desktop_save_file,desktop_open_url,desktop_auth_present,desktop_clear_auth,desktop_google_auth,desktop_dropbox_auth,desktop_refresh_auth,desktop_check_updates,desktop_download_update,desktop_install_update,desktop_finish_close])
+        .invoke_handler(tauri::generate_handler![desktop_info,desktop_read,desktop_write,desktop_save_file,desktop_open_url,desktop_auth_present,desktop_clear_auth,desktop_google_auth,desktop_dropbox_auth,desktop_refresh_auth,desktop_authenticate_folder,desktop_check_updates,desktop_download_update,desktop_install_update,desktop_finish_close])
         .run(tauri::generate_context!())
         .expect("Notepad could not start");
 }

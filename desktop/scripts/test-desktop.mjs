@@ -164,3 +164,23 @@ wheel(1,0,1);assert.equal(toolStrip.scrollLeft,116);
 assert.equal(wheel(120,0,0,true).prevented,undefined);assert.equal(toolStrip.scrollLeft,116);
 toolStrip.scrollWidth=300;assert.equal(wheel(120).prevented,undefined);assert.equal(toolStrip.scrollLeft,116);
 console.log('PASS hovered formatting toolbar wheel scrolling, trackpad input, zoom and non-overflow behavior');
+
+const folderAuthCode=app.slice(app.indexOf('let desktopFolderAuthPending=false;'),app.indexOf('function allFolders()'));
+let answer='verified',focused=true,visibility='visible';
+const notices=[];const requests=[];
+const auth=vm.createContext({desktop:{authenticateFolder:async p=>{requests.push(p);return answer;}},document:{get visibilityState(){return visibility},hasFocus:()=>focused},toast:m=>notices.push(m),setTimeout:fn=>{fn();}});
+vm.runInContext(folderAuthCode,auth);
+assert.equal(await auth.authenticateFolder(),true);
+assert.equal(await auth.authenticateFolder('lock'),true);
+assert.deepEqual(requests,['open','lock']);
+for(const denied of ['canceled','unavailable','busy','denied','unknown']){
+ answer=denied;assert.equal(await auth.authenticateFolder('remove'),false);
+}
+assert.ok(notices.some(m=>m.includes('Windows Hello is unavailable')));
+answer='verified';focused=false;assert.equal(await auth.authenticateFolder(),false);
+focused=true;visibility='hidden';assert.equal(await auth.authenticateFolder(),false);
+visibility='visible';assert.equal(await auth.authenticateFolder('export'),true);
+assert.doesNotMatch(app,/Protected folder\. Unlock it on an Android device/);
+assert.match(app,/items\.push\(\[locked\?'Unlock folder':'Lock folder'/);
+assert.match(app,/!desktopFolderAuthPending\)relockFolder\(\)/);
+console.log('PASS Windows Hello folder grants only after successful foreground verification, lock/unlock/export routes, and relock on blur');
