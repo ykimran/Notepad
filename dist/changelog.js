@@ -2,6 +2,22 @@
 // What's New and the About changelog share this offline data.
 export const releaseHistory=[
  {
+  "tag": "v0.20.2",
+  "date": "2026-12-23",
+  "notes": [
+   "Android: the notes list is the main screen. Its sidebar button opens Folders; system Back dismisses the drawer or exits from the main list.",
+   "Android: search keeps the same list renderer when filtering notes with images, and reopening a list restores the current search instead of stale input.",
+   "Windows: folder sidebar slides open and closed, retaining the saved pane widths and honoring reduced-motion preferences.",
+   "Windows: improved protected-folder unlocking by waiting for the native Windows Hello verification and foreground activation, without relying on WebView keyboard focus. Protection still requires device verification.",
+   "Windows: new keyboard shortcuts for notes, folders, search, save, settings and sidebar visibility. Find the complete shortcut list in Settings → Keyboard shortcuts. Shift + N works outside text fields. Mouse Back navigates up through Settings.",
+   "Windows: note titles and previews are one size step larger.",
+   "Android and Windows: Account & sync displays the connected Google Drive email, using the existing Drive permission. The address is not stored in the notebook.",
+   "Updates replaces App updates in Settings. About now includes the offline version-by-version changelog, and What's new shows only the installed release.",
+   "Image previews no longer need a close button. Tap or click outside to dismiss, or use Android Back, Windows mouse Back or Escape.",
+   "The confirmed cloud status is now simply Synced, with the existing green check."
+  ]
+ },
+ {
   "tag": "v0.20.1",
   "date": "2026-12-23",
   "notes": [

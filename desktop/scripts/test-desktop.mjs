@@ -17,7 +17,7 @@ globalThis.window={__TAURI__:{core:{invoke:async(name,args={})=>{
  if(name==='desktop_clear_auth')return;
  throw Error('Unexpected command '+name);
 }}},dispatchEvent(){}};
-const {desktop,bindScrollIndicators,bindToolbarWheel,fitPaneWidths,resizePaneWidth,bindPaneResize,bindFolderToggle,bindSettingsMouseBack}=await import('../frontend/desktop.js');
+const {desktop,bindScrollIndicators,bindToolbarWheel,fitPaneWidths,resizePaneWidth,bindPaneResize,bindFolderToggle,bindSettingsMouseBack,desktopShortcut,keyboardShortcuts,bindDesktopShortcuts}=await import('../frontend/desktop.js');
 await desktop.init();assert.equal(document.body.dataset.portable,'true');assert.equal(await desktop.read(),null);
 await desktop.write({schema:1,device:'test',prefs:{},records:{id:{kind:'note'}}});
 assert.equal((await desktop.read()).records.id.kind,'note');
@@ -208,13 +208,44 @@ assert.match(css,/main\.folders-transitioning\{transition:grid-template-columns/
 console.log('PASS collapsible sidebar, restored widths, header creation controls and simplified account settings');
 
 // A settings mouse-Back goes up one level; Forward never navigates.
-const mouseHandlers={},mouseSettings={open:true};
+const mouseHandlers={},mouseSettings={open:true},mousePhoto={open:false};
 let backs=0;
-bindSettingsMouseBack({getElementById:()=>mouseSettings,addEventListener:(name,fn)=>mouseHandlers[name]=fn},()=>{backs++;if(backs===2)mouseSettings.open=false;});
+bindSettingsMouseBack({getElementById:id=>id==='settings'?mouseSettings:mousePhoto,addEventListener:(name,fn)=>mouseHandlers[name]=fn},()=>{if(mousePhoto.open){mousePhoto.open=false;return;}backs++;if(backs===2)mouseSettings.open=false;});
 const mouseEvent=button=>({button,prevented:false,stopped:false,preventDefault(){this.prevented=true},stopPropagation(){this.stopped=true}});
 let e=mouseEvent(4);mouseHandlers.pointerdown(e);assert.equal(backs,0);assert.equal(e.prevented,true);
 e=mouseEvent(3);mouseHandlers.pointerdown(e);assert.equal(backs,1);assert.equal(e.prevented,true);
 e=mouseEvent(3);mouseHandlers.pointerdown(e);assert.equal(backs,2);assert.equal(mouseSettings.open,false);
 e=mouseEvent(3);mouseHandlers.auxclick(e);assert.equal(e.prevented,true);
 e=mouseEvent(3);mouseHandlers.pointerdown(e);assert.equal(e.prevented,false);
-console.log('PASS settings mouse Back and no Forward navigation');
+mousePhoto.open=true;e=mouseEvent(3);mouseHandlers.pointerdown(e);assert.equal(mousePhoto.open,false);assert.equal(e.prevented,true);
+console.log('PASS settings and preview mouse Back and no Forward navigation');
+
+// Keybinding matching must not turn normal typing into navigation or create
+// duplicate notes from repeats. Settings lists the same bound commands.
+const keyEvent=(key,options={})=>({key,target:{closest:()=>null},...options});
+assert.equal(desktopShortcut(keyEvent('N',{shiftKey:true})),'newNote');
+assert.equal(desktopShortcut(keyEvent('N',{shiftKey:true,target:{closest:()=>({})}})),null);
+assert.equal(desktopShortcut(keyEvent('N',{shiftKey:true,target:{isContentEditable:true}})),null);
+assert.equal(desktopShortcut(keyEvent('n',{ctrlKey:true})),'newNote');
+assert.equal(desktopShortcut(keyEvent('N',{ctrlKey:true,shiftKey:true})),'newFolder');
+assert.equal(desktopShortcut(keyEvent('f',{ctrlKey:true})),'search');
+assert.equal(desktopShortcut(keyEvent('s',{ctrlKey:true})),'save');
+assert.equal(desktopShortcut(keyEvent(',',{ctrlKey:true})),'settings');
+assert.equal(desktopShortcut(keyEvent('B',{ctrlKey:true,shiftKey:true})),'sidebar');
+assert.equal(desktopShortcut(keyEvent('n',{ctrlKey:true,repeat:true})),null);
+assert.equal(desktopShortcut(keyEvent('n',{ctrlKey:true,isComposing:true})),null);
+assert.equal(desktopShortcut(keyEvent('f',{ctrlKey:true,altKey:true})),null);
+assert.equal(desktopShortcut(keyEvent('F',{ctrlKey:true,shiftKey:true})),null);
+const shortcutHandlers={},shortcutRows=[];
+const node=()=>({children:[],append(...children){this.children.push(...children);}});
+let modal=false,created=0,prevented=0;
+bindDesktopShortcuts({getElementById:()=>({replaceChildren(...rows){shortcutRows.push(...rows)}}),createElement:node,addEventListener:(type,fn)=>shortcutHandlers[type]=fn},{newNote:()=>created++},()=>!modal);
+assert.equal(shortcutRows.length,keyboardShortcuts.length);
+shortcutHandlers.keydown(keyEvent('N',{shiftKey:true,preventDefault:()=>prevented++}));
+assert.equal(created,1);assert.equal(prevented,1);
+modal=true;shortcutHandlers.keydown(keyEvent('N',{shiftKey:true,preventDefault:()=>prevented++}));
+assert.equal(created,1);
+assert.match(html,/data-page="shortcuts"/);assert.match(html,/id="desktopShortcutList"/);
+assert.match(css,/\.note-row strong\{font-size:15px\}/);
+assert.match(css,/\.note-row small\{font-size:13px/);
+console.log('PASS desktop keybindings, text-field and dialog guards, visible shortcut reference, larger list type');

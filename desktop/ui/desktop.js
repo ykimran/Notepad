@@ -71,13 +71,50 @@ export function bindFolderToggle(doc,storage=globalThis.localStorage,timers={set
  show.addEventListener('click',()=>set(false,true));
  if(frame)new ResizeObserver(gate).observe(main);
 }
-// Consume the Back mouse side button only while settings is open. No forward history.
+// Keep registered actions and the Settings reference in one source of truth.
+export const keyboardShortcuts=[
+ {action:'newNote',label:'New note',keys:['Ctrl + N','Shift + N'],key:'n',ctrl:true},
+ {action:'newFolder',label:'New folder',keys:['Ctrl + Shift + N'],key:'n',ctrl:true,shift:true},
+ {action:'search',label:'Search notes',keys:['Ctrl + F'],key:'f',ctrl:true},
+ {action:'save',label:'Save note',keys:['Ctrl + S'],key:'s',ctrl:true},
+ {action:'settings',label:'Open Settings',keys:['Ctrl + ,'],key:',',ctrl:true},
+ {action:'sidebar',label:'Show or hide folders',keys:['Ctrl + Shift + B'],key:'b',ctrl:true,shift:true},
+ {label:'Undo editing',keys:['Ctrl + Z']},
+ {label:'Redo editing',keys:['Ctrl + Y','Ctrl + Shift + Z']}
+];
+export function desktopShortcut(event){
+ if(event.defaultPrevented||event.repeat||event.isComposing||event.altKey)return null;
+ const ctrl=!!(event.ctrlKey||event.metaKey),shift=!!event.shiftKey,key=event.key.toLowerCase();
+ const textEntry=event.target?.isContentEditable||event.target?.closest?.('input,textarea,select,[role="textbox"],[contenteditable="true"]');
+ // Never intercept an uppercase N typed into a search field or note.
+ if(!ctrl&&shift&&key==='n'&&!textEntry)return 'newNote';
+ if(!ctrl)return null;
+ return keyboardShortcuts.find(s=>s.action&&s.key===key&&!!s.shift===shift)?.action||null;
+}
+export function bindDesktopShortcuts(doc,actions,canRun){
+ const list=doc.getElementById('desktopShortcutList');
+ if(list){
+  list.replaceChildren(...keyboardShortcuts.map(({label,keys})=>{
+   const row=doc.createElement('div'),name=doc.createElement('dt'),bindings=doc.createElement('dd');
+   name.textContent=label;
+   for(const key of keys){const kbd=doc.createElement('kbd');kbd.textContent=key;bindings.append(kbd);}
+   row.append(name,bindings);return row;
+  }));
+ }
+ doc.addEventListener('keydown',e=>{
+  if(!canRun())return;
+  const action=desktopShortcut(e);
+  if(!action||!actions[action])return;
+  e.preventDefault();actions[action]();
+ });
+}
+// Consume the Back mouse side button in Settings and photo previews. No forward history.
 export function bindSettingsMouseBack(doc,onBack){
  let consumed=null;
  doc.addEventListener('pointerdown',e=>{
   if(e.button!==3&&e.button!==4)return;
   consumed=null;
-  if(!doc.getElementById('settings')?.open)return;
+  if(!doc.getElementById('settings')?.open&&!doc.getElementById('photoViewer')?.open)return;
   consumed=e.button;e.preventDefault();e.stopPropagation();
   if(e.button===3)onBack();
  },{capture:true});
@@ -150,7 +187,7 @@ async function guardedAuth(provider,clientId,command,args){
 }
 
 export const desktop = {
- info:{version:'0.20.1',portable:false,googleClientId:null},
+ info:{version:'0.20.2',portable:false,googleClientId:null},
  googleClientKey(configured=''){return String(configured||'').trim()||this.info.googleClientId||'';},
  isBundledGoogle(clientId){return !!this.info.googleClientId&&clientId===this.info.googleClientId;},
  async init(){this.info=await call('desktop_info');document.body.dataset.desktop='true';document.body.dataset.portable=String(this.info.portable);bindScrollIndicators(document);bindToolbarWheel(document);bindFolderToggle(document);bindPaneResize(document);const name=document.getElementById?.('desktopWindowName');if(name)name.textContent=this.info.portable?'Notepad (Portable)':'Notepad';},
@@ -185,6 +222,7 @@ export const desktop = {
   return guardedAuth(provider,clientId,'desktop_refresh_auth',{provider,clientId});
  },
  bindSettingsBack(callback){bindSettingsMouseBack(document,callback);},
+ bindShortcuts(actions,canRun){bindDesktopShortcuts(document,actions,canRun);},
  authenticateFolder(purpose){return call('desktop_authenticate_folder',{purpose});},
  finishClose(){return call('desktop_finish_close');},
  checkUpdates(){return call('desktop_check_updates');},

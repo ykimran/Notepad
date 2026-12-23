@@ -82,8 +82,6 @@ body.dark.amoled{--bg:#000;--panel:#000;--paper:#000;--line:#303030;--hover:#151
 .attachment-action.danger{color:var(--danger)}
 .attachment-action svg{width:19px;height:19px}
 #photoViewer{width:max-content;height:fit-content;min-width:52px;min-height:52px;max-width:calc(100vw - 28px);padding:8px;overflow:hidden;max-height:90dvh;position:fixed;inset:0;margin:auto;border-radius:16px}
-#photoViewer .photo-viewer-bar{position:absolute;top:8px;right:8px;z-index:1;display:flex;justify-content:flex-end}
-#photoViewer .photo-viewer-bar button{width:34px;height:34px;min-width:34px;min-height:34px;padding:7px;background:var(--paper);color:var(--ink);border-radius:10px;box-shadow:0 1px 5px #0002}
 #previewPhoto{display:block;width:auto;height:auto;max-width:min(878px,calc(100vw - 46px));max-height:calc(90dvh - 20px);object-fit:contain;margin:auto;border-radius:9px}
 #tools{gap:2px}
 #tools>button{min-width:40px;flex:1;padding:4px}

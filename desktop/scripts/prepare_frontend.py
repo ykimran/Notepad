@@ -47,6 +47,10 @@ s=replacement(s,'<h1>Folders</h1>','<div class="pane-heading"><h1>Folders</h1>'+
 s=replacement(s,'<header class="topbar"><button id="foldersBack"', '<header class="topbar">'+sidebar_button("showFolders","Show folders","false")+'<button id="foldersBack"')
 s=replacement(s,'<h1 id="heading">All Notes</h1>','<div class="pane-heading"><h1 id="heading">All Notes</h1><button id="newNote" class="icon-btn" aria-label="Create note" title="New note"><svg aria-hidden="true"><use href="#i-plus"/></svg></button></div>')
 s=replacement(s,'<button id="newNote" class="compose" aria-label="Create note"><svg><use href="#i-plus"/></svg></button>','')
+# Desktop-only Settings category; shortcut data is rendered from desktop.js.
+s=replacement(s,'<button type="button" data-page="updates">','<button type="button" data-page="shortcuts"><svg aria-hidden="true"><use href="#i-keyboard"/></svg><span>Keyboard shortcuts</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="updates">')
+s=replacement(s,'<symbol id="i-edit"','<symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></symbol><symbol id="i-edit"')
+s=replacement(s,'<section id="appUpdates"', '<section class="settings-section" data-settings="shortcuts"><h3><svg aria-hidden="true"><use href="#i-keyboard"/></svg>Keyboard shortcuts</h3><dl id="desktopShortcutList" aria-label="Keyboard shortcuts"></dl><p class="muted">Shift + N works outside text fields.</p></section><section id="appUpdates"')
 # No generic advanced-settings drawer: standard Google accounts need no developer settings.
 # Keep manual configuration inline when Dropbox or a custom/unbundled Google client requires it.
 s=replacement(s,'<details id="syncAdvanced" class="settings-details" hidden><summary>Account setup</summary>','<div id="syncAdvanced" class="settings-details" hidden>')
@@ -238,7 +242,7 @@ s=replacement(s,"if(!pickingAttachment&&relockFolder())","if(!pickingAttachment&
 s=replacement(s,"\ninit();",'''let desktopSyncOnFocus=false;
 window.addEventListener('notepad-desktop-auth-changed',()=>{if(state){syncUI();scheduleSync();}});
 window.addEventListener('notepad-desktop-error',e=>toast(e.detail||'Desktop operation failed'));
-desktop.bindSettingsBack(()=>{if(!settings.open)return false;if(settingsPage)openSettingsPage('');else settings.close();return true;});
+desktop.bindSettingsBack(()=>{if(photoViewer.open){closePhoto();return true;}if(!settings.open)return false;if(settingsPage)openSettingsPage('');else settings.close();return true;});
 window.addEventListener('focus',()=>{nativeForeground=true;if(state){updateGoogleAccountEmail();if(desktopSyncOnFocus){desktopSyncOnFocus=false;sync();}else scheduleSync();maybeOfferUpdate();startAutomaticUpdateCheck();}});
 window.addEventListener('blur',()=>{nativeForeground=false;cancelSyncTimers();});
 window.notepadNativeFocusChanged=active=>{
@@ -248,14 +252,14 @@ document.addEventListener('click',e=>{
  const link=e.target.closest?.('a[href]');
  if(link && !editor.contains(link) && safeExternalUrl(link.href) && !e.defaultPrevented){e.preventDefault();desktop.open(link.href).catch(err=>toast(err.message));}
 });
-document.addEventListener('keydown',e=>{
- if(!(e.ctrlKey||e.metaKey)||e.altKey||document.querySelector('dialog[open]')||!state)return;
- const k=e.key.toLowerCase();
- if(k==='n'){e.preventDefault();createNote();}
- if(k==='f'){e.preventDefault();$('search').focus();$('search').select();}
- if(k==='s'){e.preventDefault();flushDraft().then(ok=>{if(ok)toast('Note saved');});}
- if(k===','){e.preventDefault();flushDraft().then(ok=>{if(ok)showSettings();});}
-});
+desktop.bindShortcuts({
+ newNote:()=>{if(!selectionMode)createNote();},
+ newFolder:()=>{if(!selectionMode)flushDraft().then(ok=>{if(ok)makeFolder();});},
+ search:async()=>{if(smallScreen.matches&&$('main').dataset.view!=='list')await leaveEditor('list');$('search').focus();$('search').select();},
+ save:()=>flushDraft().then(ok=>{if(ok)toast('Note saved');}),
+ settings:()=>flushDraft().then(ok=>{if(ok)showSettings();}),
+ sidebar:()=>{if(selectionMode)return;if(smallScreen.matches){if($('main').dataset.view==='folders')view('list');else leaveEditor('folders');}else ($('main').classList.contains('folders-collapsed')?$('showFolders'):$('hideFolders')).click();}
+},()=>!!state&&!navigating&&!document.querySelector('dialog[open]'));
 let desktopClosing=false;
 window.notepadPrepareClose=async()=>{
  if(desktopClosing)return;desktopClosing=true;

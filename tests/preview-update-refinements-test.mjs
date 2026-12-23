@@ -17,6 +17,8 @@ prefs.preview='excerpt';assert.equal(preview.noteSummary(v),'Promotional SMS : *
 assert.equal(preview.noteSummary({...v,lock:{}}),'Locked');
 assert.match(css,/\.cloud-status\{user-select:none/);
 assert.match(css,/#photoViewer\{width:max-content/);
+assert.match(html,/<dialog id="photoViewer"[^>]*><img id="previewPhoto"/);
+assert.doesNotMatch(html,/photo-viewer-bar/);
 assert.match(html,/id="notePreview"/);
 const nodes=Object.fromEntries(['updateBanner','updateBannerVersion','updateBannerAction','dismissUpdateBanner','checkUpdate'].map(k=>[k,{}]));
 let dialog=false,foreground=true,checks=0,save=true,opens=0,pressed=0;

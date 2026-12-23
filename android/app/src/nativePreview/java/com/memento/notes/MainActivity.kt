@@ -65,6 +65,7 @@ import org.json.JSONObject
 class MainActivity : NotesHostActivity() {
     private var listView: ComposeView? = null
     private var model by mutableStateOf<NativeListModel?>(null)
+    private var listSession by mutableStateOf(0)
     private var menu by mutableStateOf<NativeMenuModel?>(null)
     private fun finishMenu(index: Int) {
         val current = menu ?: return
@@ -93,7 +94,7 @@ class MainActivity : NotesHostActivity() {
                 model?.let { current ->
                     CompositionLocalProvider(LocalNotebookFont provides notebookFont(current.font)) {
                     Box(Modifier.fillMaxSize()) {
-                        NativeNoteList(current, menu?.anchor, ::action)
+                        key(listSession) { NativeNoteList(current, menu?.anchor, ::action) }
                         menu?.let { NativeMenuOverlay(it, current, ::finishMenu) }
                     }
                     }
@@ -119,6 +120,10 @@ class MainActivity : NotesHostActivity() {
 
     override fun onNativeListHidden() {
         menu = null
+        // A fresh list session must read the canonical query after navigation,
+        // even if it returns to the same folder. Drop stale search focus/state.
+        if (listView?.visibility == View.VISIBLE) listSession++
+        model = null
         listView?.let { it.animate().cancel();it.translationX=0f;it.alpha=1f;it.visibility=View.GONE }
         web?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }

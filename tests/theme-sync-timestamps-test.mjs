@@ -43,12 +43,12 @@ let iconHidden=true;
 const badge={hidden:true,querySelector:()=>({toggleAttribute:(attribute,hidden)=>{assert.equal(attribute,'hidden');iconHidden=hidden;}})},label={textContent:''};
 const status=vm.createContext({$:id=>id==='badge'?badge:label,storageError:false,busy:false,syncFailed:false});
 vm.runInContext(statusCode,status);
-status.renderCloudBadge('badge','label','Synced to cloud',true);
-assert.equal(iconHidden,false);assert.equal(badge.hidden,false);assert.equal(label.textContent,'Synced to cloud');
+status.renderCloudBadge('badge','label','Synced',true);
+assert.equal(iconHidden,false);assert.equal(badge.hidden,false);assert.equal(label.textContent,'Synced');
 status.renderCloudBadge('badge','label','Sync pending',false);assert.equal(iconHidden,true);
 assert.deepEqual(Array.from(status.syncBadgeState(false,'google',true)),['Sync pending',false]);
-assert.deepEqual(Array.from(status.syncBadgeState(true,'google',true)),['Synced to cloud',true]);
-status.busy=true;assert.deepEqual(Array.from(status.syncBadgeState(true,'google',true)),['Synced to cloud',true]);
+assert.deepEqual(Array.from(status.syncBadgeState(true,'google',true)),['Synced',true]);
+status.busy=true;assert.deepEqual(Array.from(status.syncBadgeState(true,'google',true)),['Synced',true]);
 status.syncFailed=true;assert.deepEqual(Array.from(status.syncBadgeState(false,'google',true)),['Sync failed',false]);
 console.log('PASS green cloud tick only for confirmed revision, no busy-state flicker for already-synced notes');
 

@@ -22,8 +22,8 @@ body[data-desktop=true] .search svg{width:16px;height:16px}
 body[data-desktop=true] .note-group h3{font-size:12px;margin:12px 8px 5px}
 body[data-desktop=true] .note-row{min-height:58px;padding:0 4px 0 0;margin-bottom:1px;border-radius:9px}
 body[data-desktop=true] .note-open{padding:9px 8px;gap:7px;border-radius:9px}
-body[data-desktop=true] .note-row strong{font-size:14px}
-body[data-desktop=true] .note-row small{font-size:12px;margin-top:2px}
+body[data-desktop=true] .note-row strong{font-size:15px}
+body[data-desktop=true] .note-row small{font-size:13px;margin-top:2px}
 body[data-desktop=true] .note-row .thumbnail{width:36px;height:36px}
 body[data-desktop=true][data-density=compact] .note-row{min-height:46px}
 body[data-desktop=true][data-density=compact] .note-open{padding-block:5px}
@@ -124,3 +124,11 @@ body[data-desktop=true] #tools{order:1;border-top:0;border-bottom:1px solid var(
 body[data-desktop=true] #tableTools{order:2}
 body[data-desktop=true] #emptyEditor,body[data-desktop=true] #editing{order:3}
 @media(max-width:850px){body[data-desktop=true] .pane{height:calc(100dvh - var(--desktop-titlebar-height))}body[data-desktop=true] main[data-view=folders] #folders,body[data-desktop=true] main.drawer-closing #folders,body[data-desktop=true] #drawerScrim{top:var(--desktop-titlebar-height);height:calc(100dvh - var(--desktop-titlebar-height))}}
+
+#settings:not([data-page="shortcuts"]) [data-settings="shortcuts"]{display:none}
+#desktopShortcutList{width:100%;margin:0}
+#desktopShortcutList>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0}
+#desktopShortcutList>div+div{border-top:1px solid var(--line)}
+#desktopShortcutList dt{font-weight:500}
+#desktopShortcutList dd{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:5px;margin:0}
+#desktopShortcutList kbd{font-family:inherit;font-size:12px;font-weight:500;border:1px solid var(--settings-outline);border-radius:6px;padding:5px 7px;background:var(--bg);color:var(--muted);white-space:nowrap}
