@@ -46,7 +46,7 @@ const server=http.createServer((req,res)=>{
    return {view:main.dataset.view,body:document.body.dataset.desktop,viewport:innerWidth,wide:!matchMedia('(max-width:850px)').matches,classes:main.className,inline:main.style.cssText,grid:style.gridTemplateColumns,display:style.display,frameWidth:frame.getBoundingClientRect().width,frameInert:frame.inert,showHidden:show.hidden,hideDisabled:toggle.disabled,hit:document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)?.outerHTML.slice(0,150),events:window.layoutEvents};
   });
   await page.evaluate(()=>{window.layoutEvents=[];for(const name of ['pointerdown','pointerup','click'])document.addEventListener(name,e=>window.layoutEvents.push(name+':'+e.target.closest('button')?.id),true);});
-  console.log('Before collapse:',JSON.stringify(await layoutState()));
+  console.log('Real pointer click/timer regression check:',JSON.stringify(await layoutState()));
   await page.locator('#hideFolders').click();
   await page.waitForTimeout(400);
   console.log('After collapse:',JSON.stringify(await layoutState()));

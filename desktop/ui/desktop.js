@@ -2,7 +2,7 @@
 const invoke = window.__TAURI__.core.invoke;
 
 // A scroll event works for wheels, touchpads, keyboard navigation and scrollbar dragging.
-export function bindScrollIndicators(doc,timers={setTimeout,clearTimeout}){
+export function bindScrollIndicators(doc,timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}){
  const pending=new WeakMap();
  doc.addEventListener('scroll',event=>{
   const node=event.target===doc?doc.scrollingElement:event.target;
@@ -47,7 +47,7 @@ export function resizePaneWidth(width,current,index,value,collapsed=false){
  next[index]=clamp(Math.round(value),paneMin[index],Math.max(paneMin[index],width-editorMin-(collapsed?0:current[1-index])));
  return next;
 }
-export function bindFolderToggle(doc,storage=globalThis.localStorage,timers={setTimeout,clearTimeout}){
+export function bindFolderToggle(doc,storage=globalThis.localStorage,timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}){
  const main=doc.getElementById('main'),hide=doc.getElementById('hideFolders'),show=doc.getElementById('showFolders'),frame=doc.getElementById('desktopFoldersFrame');
  if(!main||!hide||!show)return;
  const key='notepad.desktop.foldersCollapsed';
