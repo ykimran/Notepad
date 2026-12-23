@@ -28,9 +28,21 @@ body[data-desktop=true] .note-row .thumbnail{width:36px;height:36px}
 body[data-desktop=true][data-density=compact] .note-row{min-height:46px}
 body[data-desktop=true][data-density=compact] .note-open{padding-block:5px}
 body[data-desktop=true][data-density=compact] .note-row .thumbnail{width:30px;height:30px}
-body[data-desktop=true] #list .compose{bottom:16px;right:16px;width:44px;height:44px}
-body[data-desktop=true] #list .compose svg{width:23px;height:23px}
-body[data-desktop=true] #list:not(.trash-view):not(.selecting-view) #notes{padding-bottom:68px}
+body[data-desktop=true] .pane-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-shrink:0;margin:6px 0 10px}
+body[data-desktop=true] #folders .pane-heading h1,body[data-desktop=true] #list .pane-heading h1{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 5px}
+body[data-desktop=true] .pane-heading .icon-btn{width:34px;min-width:34px;height:34px;min-height:34px;flex-shrink:0;border-radius:8px;padding:7px;color:var(--accent)}
+body[data-desktop=true] .pane-heading .icon-btn svg{width:19px;height:19px}
+body[data-desktop=true] #list:not(.trash-view):not(.selecting-view) #notes{padding-bottom:12px}
+#showFolders{display:none}
+body[data-desktop=true] #foldersBack svg{width:19px;height:19px}
+@media(min-width:851px){
+ body[data-desktop=true] main.folders-collapsed{grid-template-columns:0 var(--notes-width,300px) minmax(320px,1fr)}
+ body[data-desktop=true] main.folders-collapsed #folders,body[data-desktop=true] main.folders-collapsed #foldersDivider{display:none}
+ body[data-desktop=true] main.folders-collapsed #showFolders{display:inline-flex}
+ body[data-desktop=true] main.folders-collapsed #list.selecting-view #showFolders{display:none}
+ body[data-desktop=true] #list.selecting-view #foldersBack{display:inline-flex}
+}
+
 body[data-desktop=true] #editor{padding-inline:20px}
 body[data-desktop=true] #editor>.topbar{margin-bottom:8px}
 body[data-desktop=true] #noteContent{width:min(100%,840px);margin:0 auto;padding:12px 12px 20px}
@@ -44,7 +56,7 @@ body[data-desktop=true] #settings{max-height:min(85vh,760px)}
 body[data-desktop=true] .settings-header{min-height:52px}
 body[data-desktop=true] .settings-header h2{font-size:20px}
 body[data-desktop=true] #settingsMenu>button{min-height:46px;padding:12px 14px;gap:12px}
-body[data-desktop=true] .settings-section{padding:16px 0;gap:11px}
+body[data-desktop=true] .settings-section{padding:16px 0 4px;gap:11px;border-bottom:0}
 body[data-desktop=true] #settings h3{font-size:18px}
 body[data-desktop=true] #settings .settings-description{font-size:14px}
 

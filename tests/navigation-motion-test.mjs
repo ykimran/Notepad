@@ -10,7 +10,7 @@ assert.ok(!css.includes('max-height 130ms'));
 const source=s.slice(s.indexOf('let nativeListShown='),s.indexOf('window.mementoNativeListAction='));
 let open=false,frame=0,posted=0,hidden=0,dismissed=0,pending=new Map(),calls=[];
 const classes=new Set();
-const nodes={main:{dataset:{view:'list'},classList:{contains:c=>classes.has(c)}},search:{value:''}};
+const nodes={main:{dataset:{view:'list'},classList:{contains:c=>classes.has(c)}},search:{value:''},updateBanner:{hidden:true}};
 const native={nativeList(p){posted++;calls.push(JSON.parse(p));},hideNativeList(){hidden++;},dismissNativeMenu(){dismissed++;}};
 const ctx=vm.createContext({nativeListPreview:true,nativeAvailable:()=>false,smallScreen:{matches:true},state:{},normalizeFont,$:id=>nodes[id],document:{body:{},querySelector:()=>open?{}:null},lastRenderedList:[],nativePageTransition:'forward',window:{MementoNative:native},requestAnimationFrame:f=>{pending.set(++frame,f);return frame;},cancelAnimationFrame:i=>pending.delete(i),getComputedStyle:()=>({getPropertyValue:()=> '#ffffff'}),folder:'all',folderName:()=> 'All Notes',selectionMode:false,selectionKeys:new Set(),trashContents:()=>[]});
 vm.runInContext(source,ctx);

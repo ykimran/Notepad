@@ -18,7 +18,7 @@ import java.util.Locale;
 import java.util.Set;
 import javax.net.ssl.HttpsURLConnection;
 
-/** Manual public release updater. No scheduler, service, GitHub credentials or background polling. */
+/** Foreground launch metadata check and user-initiated signed APK update. */
 final class AppUpdater {
     static final int INSTALL_PERMISSION_REQUEST=307;
     private static final String API="https://api.github.com/repos/ykimran/Notepad/releases?per_page=30";
@@ -29,19 +29,38 @@ final class AppUpdater {
     private volatile HttpsURLConnection connection;
     private volatile boolean cancelled;
     private File verified;
-    private boolean awaitingPermission;
+    private boolean awaitingPermission,checkingOnly,manualRequested;
     AppUpdater(NotesHostActivity activity){this.activity=activity;}
     private void status(String message,boolean busy){
         activity.runOnUiThread(()->activity.updateStatus(message,busy));
     }
-    void check(){
+    void checkAvailability(){
         if(worker!=null||awaitingPermission)return;
+        cancelled=false;checkingOnly=true;
+        worker=new Thread(()->{
+            String version=null;
+            try{Release release=latest();active();if(release!=null)version=release.version;}catch(Exception ignored){}
+            finally{
+                connection=null;
+                final String found=version;
+                activity.runOnUiThread(()->{
+                    worker=null;checkingOnly=false;
+                    if(activity.isFinishing()||activity.isDestroyed())return;
+                    if(manualRequested){manualRequested=false;check();}
+                    else if(found!=null&&!cancelled)activity.updateAvailable(found);
+                });
+            }
+        },"notepad-update-availability");worker.start();
+    }
+    void check(){
+        if(awaitingPermission)return;
+        if(worker!=null){if(checkingOnly)manualRequested=true;return;}
         cancelled=false;
         worker=new Thread(this::run,"notepad-manual-update");
         status("Checking GitHub…",true);worker.start();
     }
     void cancelDownload(){
-        Thread t=worker;if(t==null)return;
+        if(manualRequested)status("Update check paused. Tap to retry.",false);manualRequested=false;Thread t=worker;if(t==null)return;
         cancelled=true;HttpsURLConnection c=connection;if(c!=null)c.disconnect();t.interrupt();
     }
     private void active() throws IOException{
@@ -95,7 +114,7 @@ final class AppUpdater {
         JSONArray releases=new JSONArray(out.toString("UTF-8"));Release best=null;
         for(int i=0;i<releases.length();i++){
             JSONObject r=releases.getJSONObject(i);
-            if(r.optBoolean("draft"))continue;String tag=r.optString("tag_name"),v=version(tag);
+            if(r.optBoolean("draft")||r.optBoolean("prerelease"))continue;String tag=r.optString("tag_name"),v=version(tag);
             if(v==null||compareVersion(v,BuildConfig.VERSION_NAME)<=0||best!=null&&compareVersion(v,best.version)<=0)continue;
             JSONArray assets=r.optJSONArray("assets");if(assets==null)continue;
             for(int j=0;j<assets.length();j++){
@@ -190,3 +209,4 @@ final class AppUpdater {
         else status("Installation permission not granted. Tap to retry.",false);
     }
 }
+

@@ -36,6 +36,23 @@ s = replacement(s, '<main id="main" data-view="list">', """<header id="desktopTi
   </div>
 </header>
 <main id="main" data-view="list">""")
+# Put desktop creation controls in the headings and offer a reversible sidebar toggle.
+sidebar_icon='<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M10 4v16"/><path d="M6.5 8v8" stroke-width="2.4"/></svg>'
+sidebar_button=lambda id,label,expanded:f'<button id="{id}" class="icon-btn sidebar-toggle" aria-label="{label}" title="{label}" aria-controls="folders" aria-expanded="{expanded}">{sidebar_icon}</button>'
+folder_add='<button id="folderAdd" class="icon-btn" aria-label="New folder" title="New folder"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>'
+settings_button='<button id="settingsBtn" class="icon-btn" aria-label="Settings"><svg aria-hidden="true"><use href="#i-settings"/></svg></button>'
+s=replacement(s,settings_button,sidebar_button("hideFolders","Hide folders","true"))
+s=replacement(s,'<button id="folderAdd" class="icon-btn" aria-label="New folder"><svg><use href="#i-plus"/></svg></button>',settings_button)
+s=replacement(s,'<h1>Folders</h1>','<div class="pane-heading"><h1>Folders</h1>'+folder_add+'</div>')
+s=replacement(s,'<header class="topbar"><button id="foldersBack"', '<header class="topbar">'+sidebar_button("showFolders","Show folders","false")+'<button id="foldersBack"')
+s=replacement(s,'<h1 id="heading">All Notes</h1>','<div class="pane-heading"><h1 id="heading">All Notes</h1><button id="newNote" class="icon-btn" aria-label="Create note" title="New note"><svg aria-hidden="true"><use href="#i-plus"/></svg></button></div>')
+s=replacement(s,'<button id="newNote" class="compose" aria-label="Create note"><svg><use href="#i-plus"/></svg></button>','')
+s=replacement(s,'<symbol id="i-folder"','<symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M10 4v16"/><path d="M6.5 8v8" stroke-width="2.4"/></symbol><symbol id="i-folder"')
+# No generic advanced-settings drawer: standard Google accounts need no developer settings.
+# Keep manual configuration inline when Dropbox or a custom/unbundled Google client requires it.
+s=replacement(s,'<details id="syncAdvanced" class="settings-details" hidden><summary>Account setup</summary>','<div id="syncAdvanced" class="settings-details" hidden>')
+s=replacement(s,'<label>Provider<select id="provider">','<label hidden>Provider<select id="provider">')
+s=replacement(s,'</details>\n</section>\n<section class="settings-section" data-settings="backup">','</div>\n</section>\n<section class="settings-section" data-settings="backup">')
 # Both splitters live in the existing grid; they disappear in the narrow layout.
 s = replacement(s, '</main>', """  <div id="foldersDivider" class="pane-divider" role="separator" aria-label="Resize folders pane" aria-orientation="vertical" aria-controls="folders" tabindex="0"></div>
   <div id="notesDivider" class="pane-divider" role="separator" aria-label="Resize notes pane" aria-orientation="vertical" aria-controls="list" tabindex="0"></div>
@@ -47,9 +64,9 @@ import json, re
 version = json.loads((desktop/'src-tauri/tauri.conf.json').read_text())['version']
 s = re.sub(r'(id="(?:aboutVersion|whatsNewVersion)"[^>]*>Version )[^<]+', lambda m: m[1]+version, s)
 s = segment(s, '<ul class="release-notes">', '</ul></dialog>', '''<ul class="release-notes">
-<li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>Choose your font</strong><small>Five offline fonts in Appearance.</small></span></li>
-<li><svg aria-hidden="true"><use href="#i-refresh"/></svg><span><strong>Update inside Notepad</strong><small>Download and verify the appropriate Windows update without opening your browser.</small></span></li>
-<li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>One release, all devices</strong><small>Windows and Android now share a version number.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-folder"/></svg><span><strong>More room for notes</strong><small>Hide the folders pane and create notes from the header.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-refresh"/></svg><span><strong>Update available</strong><small>Notepad checks for updates on launch and offers a dismissible notification.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>Appearance refinements</strong><small>Richer colors, first-line previews, a fitted photo viewer and your new icon.</small></span></li>
 ''')
 # The Windows desktop instance, not the installable web version.
 s = replacement(s, '<button id="install" class="settings-pill">Install app</button>', '<button id="install" class="settings-pill" hidden>Install app</button>')
@@ -69,7 +86,7 @@ s = segment(s, "export async function authorize(provider,key){", "export async f
  const verifier=random(),state=random(),challenge=b64url(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(verifier))));
  if(provider==='google'){
   const field=document.getElementById('desktopGoogleSecret'),secret=field.value.trim();
-  if(!secret&&!desktop.isBundledGoogle(key))throw Error('Enter the Google Desktop OAuth client secret in Advanced settings.');
+  if(!secret&&!desktop.isBundledGoogle(key))throw Error('Enter the Google Desktop OAuth client secret in Account & sync.');
   field.value='';
   const result=await desktop.google(key,secret,verifier,challenge,state);
   acceptAuth(provider,key,result.token,result.expiresIn);return;
@@ -160,19 +177,39 @@ function updateCloudPanel(){
  syncUI();
 }
 ''')
+# Desktop narrow layout keeps the existing drawer interaction; selection still has a cancel button.
+s=replacement(s,"selectionMode?'Cancel selection':'Back to folders'","selectionMode?'Cancel selection':'Show folders'")
+s=replacement(s,"icon(selectionMode?'close':'chevron')","icon(selectionMode?'close':'sidebar')")
+# Use inline setup only when the current provider actually needs developer credentials.
+s=replacement(s,"$('cloudConfig').hidden=p==='none';$('cloudAdvanced').hidden=p==='none';$('desktopGoogleSecret').value='';","$('cloudConfig').hidden=p==='none';$('cloudAdvanced').hidden=p==='none';$('desktopGoogleSecret').value='';\n const manual=p==='dropbox'||p==='google'&&!desktop.isBundledGoogle(desktop.googleClientKey(state.prefs.google));$('syncAdvanced').hidden=!manual;")
+s=replacement(s,"$('syncAdvanced').open=false;","")
 # Only the desktop generator changes account-selection behavior.
 s=replacement(s,"$('clientKey').onchange=()=>{const p=state.prefs.provider;if(p==='none')return;clearAuth();resetCloudReceipts();state.prefs[p]=$('clientKey').value.trim();save();syncUI();};",'''$('clientKey').oninput=()=>desktopGoogleFieldVisibility();
 $('clientKey').onchange=()=>{const p=state.prefs.provider;if(p==='none')return;const next=p==='google'?desktop.googleClientKey($('clientKey').value):$('clientKey').value.trim();$('clientKey').value=next;desktopGoogleFieldVisibility();if(next===state.prefs[p])return;clearAuth();resetCloudReceipts();state.prefs[p]=next;save();syncUI();};''')
 s=replacement(s,"const p=state.prefs.provider,cfg=nativeConfig(),key=nativeAvailable()&&p==='google'?'native-google':nativeAvailable()&&p==='dropbox'&&cfg.dropboxKey?cfg.dropboxKey:$('clientKey').value.trim();","const p=state.prefs.provider,key=p==='google'?desktop.googleClientKey($('clientKey').value):$('clientKey').value.trim();")
-s=replacement(s,"if(!key){$('syncAdvanced').open=true;toast('Complete the account setup in Advanced settings.');return;}try","if(!key||p==='google'&&!desktop.isBundledGoogle(key)&&!$('desktopGoogleSecret').value.trim()){$('syncAdvanced').open=true;toast('Complete the account setup in Advanced settings.');return;}try")
-s=replacement(s,"const c=nativeConfig();if(nativeAvailable()&&(p==='google'&&c.google!==false||p==='dropbox'&&c.dropboxKey)||state.prefs[p])connectProvider();","if(p==='google'&&desktop.googleClientKey(state.prefs.google)||state.prefs[p])connectProvider();else $('syncAdvanced').open=true;")
+s=replacement(s,"if(!key){$('syncAdvanced').hidden=false;$('syncAdvanced').open=true;toast('Complete the account setup below.');return;}try","if(!key||p==='google'&&!desktop.isBundledGoogle(key)&&!$('desktopGoogleSecret').value.trim()){$('syncAdvanced').hidden=false;toast('Complete the account setup below.');return;}try")
+s=replacement(s,"const c=nativeConfig();if(nativeAvailable()&&(p==='google'&&c.google!==false||p==='dropbox'&&c.dropboxKey)||state.prefs[p])connectProvider();","if(p==='google'&&desktop.googleClientKey(state.prefs.google)||state.prefs[p])connectProvider();else $('syncAdvanced').hidden=false;")
 s=replacement(s,"$('connect').textContent=saved?'Reconnect':'Connect';","$('connect').textContent=p==='google'&&desktop.isBundledGoogle(desktop.googleClientKey(state.prefs.google))?(saved?'Reconnect to Google':'Continue with Google'):(saved?'Reconnect':'Connect');")
 
 s=replacement(s,"if(!nativeAvailable()&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{console.warn('Offline installation unavailable');});","/* Windows uses bundled offline assets and native storage; no service worker. */")
 s=replacement(s,"if(!state){state=emptyState();state.prefs.whatsNewVersion=installedVersion();", "if(!state){state=emptyState();state.prefs.autoSync=false;state.prefs.whatsNewVersion=installedVersion();")
+s=segment(s,"function startAutomaticUpdateCheck(){","$('checkUpdate').onclick=", "function startAutomaticUpdateCheck(){void startDesktopAutomaticUpdateCheck();}\n")
 s=segment(s,"$('checkUpdate').onclick=()=>{","// Keep the existing settings inputs",'''let desktopUpdating=false,nextDesktopUpdate=null,desktopUpdateReady=false;
+async function startDesktopAutomaticUpdateCheck(){
+ if(updateCheckStarted||desktopUpdating||!startupReady||!foreground())return;
+ updateCheckStarted=true;desktopUpdating=true;
+ try{
+  nextDesktopUpdate=await desktop.checkUpdates();
+  if(nextDesktopUpdate){
+   $('checkUpdate').textContent='Download update';
+   window.mementoUpdateStatus('Version '+nextDesktopUpdate.version+' available.',false);
+   window.mementoUpdateAvailable(nextDesktopUpdate.version);
+  }
+ }catch{}finally{desktopUpdating=false;}
+}
+
 $('checkUpdate').onclick=async()=>{
- if(desktopUpdating||desktopClosing)return;desktopUpdating=true;
+ if(desktopUpdating||desktopClosing)return;dismissUpdateOffer();desktopUpdating=true;
  const button=$('checkUpdate');
  try{
   if(!nextDesktopUpdate){
@@ -208,7 +245,7 @@ s=replacement(s,"const mobileKeyboard=(nativeAvailable()&&!!nativeConfig().packa
 s=replacement(s,"\ninit();",'''let desktopSyncOnFocus=false;
 window.addEventListener('notepad-desktop-auth-changed',()=>{if(state){syncUI();scheduleSync();}});
 window.addEventListener('notepad-desktop-error',e=>toast(e.detail||'Desktop operation failed'));
-window.addEventListener('focus',()=>{nativeForeground=true;if(state){if(desktopSyncOnFocus){desktopSyncOnFocus=false;sync();}else scheduleSync();}});
+window.addEventListener('focus',()=>{nativeForeground=true;if(state){if(desktopSyncOnFocus){desktopSyncOnFocus=false;sync();}else scheduleSync();maybeOfferUpdate();startAutomaticUpdateCheck();}});
 window.addEventListener('blur',()=>{nativeForeground=false;cancelSyncTimers();if(state&&!pickingAttachment&&!desktopFolderAuthPending)relockFolder();});
 document.addEventListener('click',e=>{
  const link=e.target.closest?.('a[href]');

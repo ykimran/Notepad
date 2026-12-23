@@ -140,7 +140,7 @@ private data class NoteRow(val id: String, val rev: String, val title: String, v
 private data class NativeListModel(val folder: String,val heading: String,val search: String,
                                    val rows: List<NoteRow>, val bg: Color,val panel: Color,val paper: Color,val ink: Color,val muted: Color,
                                    val line: Color,val accent: Color,val tint: Color,val onTint: Color,val danger: Color,
-                                   val selecting: Boolean,val selectionCount: Int,val hasTrash: Boolean,val transition: String,val compact: Boolean,val font: String) {
+                                   val selecting: Boolean,val selectionCount: Int,val hasTrash: Boolean,val transition: String,val compact: Boolean,val font: String,val updateVersion: String) {
     companion object {
         fun parse(o: JSONObject): NativeListModel {
             val palette = o.getJSONObject("palette")
@@ -154,7 +154,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                 (0 until rows.length()).map { i -> rows.getJSONObject(i).let {
                     NoteRow(it.getString("id"),it.getString("rev"),it.getString("title"),it.getString("summary"),
                         it.getBoolean("pinned"),it.getBoolean("locked"),it.optBoolean("chosen"))
-                } },color("bg"),color("panel"),color("paper"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"),color("danger"),o.optBoolean("selecting"),o.optInt("selectionCount"),o.optBoolean("hasTrash"),o.optString("transition"),o.optString("density")=="compact",o.optString("font","system"))
+                } },color("bg"),color("panel"),color("paper"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"),color("danger"),o.optBoolean("selecting"),o.optInt("selectionCount"),o.optBoolean("hasTrash"),o.optString("transition"),o.optString("density")=="compact",o.optString("font","system"),o.optString("updateVersion"))
         }
     }
 }
@@ -267,7 +267,7 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
                 Label(if(search.isNotBlank())"No matching notes" else if(trash)"No deleted notes" else "No notes yet",model.muted,16)
             }
         }else{
-            LazyColumn(Modifier.weight(1f),state=scroll,contentPadding=PaddingValues(bottom=if(model.selecting||trash)12.dp else 88.dp)) {
+            LazyColumn(Modifier.weight(1f),state=scroll,contentPadding=PaddingValues(bottom=if(model.updateVersion.isNotEmpty()&&!model.selecting)156.dp else if(model.selecting||trash)12.dp else 88.dp)) {
                 groups.filter{it.second.isNotEmpty()}.forEachIndexed { i,(title,rows) ->
                     item(key="group-$title"){
                         Label(title,model.muted,13,Modifier.padding(top=if(i==0)4.dp else 16.dp,start=8.dp,bottom=8.dp),FontWeight.SemiBold)
@@ -292,6 +292,20 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
                     }
                 }
             }
+        }
+    }
+    if(model.updateVersion.isNotEmpty()&&!model.selecting&&focused==null){
+        Row(Modifier.align(Alignment.BottomCenter).padding(start=14.dp,end=14.dp,bottom=if(trash)16.dp else 86.dp)
+            .shadow(4.dp,RoundedCornerShape(13.dp)).background(model.paper,RoundedCornerShape(13.dp))
+            .border(1.dp,model.line,RoundedCornerShape(13.dp)).padding(start=13.dp,end=5.dp,top=6.dp,bottom=6.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            Column(Modifier.weight(1f)){
+                Label("Update available",model.ink,13,weight=FontWeight.SemiBold)
+                Label("Version "+model.updateVersion,model.muted,11)
+            }
+            Box(Modifier.clip(RoundedCornerShape(9.dp)).background(model.tint).clickable(role=Role.Button){action("update","","",null)}
+                .padding(horizontal=13.dp,vertical=10.dp),contentAlignment=Alignment.Center){Label("Update",model.onTint,13,weight=FontWeight.SemiBold)}
+            ListAction("close","Dismiss update notice",model.muted){action("dismissUpdate","","",null)}
         }
     }
     if(!model.selecting&&!trash)Box(Modifier.align(Alignment.BottomEnd).padding(end=18.dp,bottom=16.dp).size(56.dp)

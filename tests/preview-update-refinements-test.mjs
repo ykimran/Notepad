@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {emptyState} from '../dist/model.js';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const app=read('dist/app.js'),css=read('dist/style.css'),html=read('dist/index.html');
+const text=nodeValue=>({nodeType:3,nodeValue});
+const tag=(nodeName,...childNodes)=>({nodeType:1,nodeName,childNodes});
+const content={nodeType:11,childNodes:[tag('DIV',text('Promotional SMS : *7#')),tag('DIV',tag('B',text('Grameenphone')),text(' ×121×1101#')),tag('DIV',text('Banglalink'))]};
+const prefs=emptyState().prefs;
+const preview=vm.createContext({state:{prefs},document:{createElement:()=>({content})}});
+vm.runInContext(app.slice(app.indexOf('const presentationCache='),app.indexOf('let folderGrant=')),preview);
+const v={title:'BTRC',body:'example',attachments:[]};
+assert.equal(prefs.preview,'first-line');
+assert.equal(preview.noteSummary(v),'Promotional SMS : *7#');
+prefs.preview='excerpt';assert.equal(preview.noteSummary(v),'Promotional SMS : *7# Grameenphone ×121×1101# Banglalink');
+assert.equal(preview.noteSummary({...v,lock:{}}),'Locked');
+assert.match(css,/\.cloud-status\{user-select:none/);
+assert.match(css,/#photoViewer\{width:max-content/);
+assert.match(html,/id="notePreview"/);
+const nodes=Object.fromEntries(['updateBanner','updateBannerVersion','updateBannerAction','dismissUpdateBanner','checkUpdate'].map(k=>[k,{}]));
+let dialog=false,foreground=true,checks=0,save=true,opens=0,pressed=0;
+nodes.checkUpdate.click=()=>pressed++;
+const context=vm.createContext({
+ $:id=>nodes[id],startupReady:true,foreground:()=>foreground,document:{querySelector:()=>dialog?{}:null,querySelectorAll:()=>[]},
+ window:{MementoNative:{checkUpdateAvailability(){checks++;}}},nativeAvailable:()=>true,publishNativeList(){},
+ flushDraft:async()=>save,showSettings:()=>opens++,openSettingsPage:p=>assert.equal(p,'updates'),queueMicrotask
+});
+vm.runInContext(app.slice(app.indexOf('let updateCheckStarted='),app.indexOf("$('checkUpdate').onclick=")),context);
+context.startAutomaticUpdateCheck();context.startAutomaticUpdateCheck();assert.equal(checks,1);
+dialog=true;context.window.mementoUpdateAvailable('0.21.0');assert.equal(nodes.updateBanner.hidden,true);
+dialog=false;context.maybeOfferUpdate();assert.equal(nodes.updateBanner.hidden,false);
+assert.equal(nodes.updateBannerVersion.textContent,'Version 0.21.0');
+save=false;await context.acceptUpdateOffer();assert.equal(pressed,0);assert.equal(nodes.updateBanner.hidden,false);
+save=true;await context.acceptUpdateOffer();assert.equal(pressed,1);assert.equal(opens,1);assert.equal(nodes.updateBanner.hidden,true);
+context.window.mementoUpdateAvailable('0.22.0');context.dismissUpdateOffer();assert.equal(nodes.updateBanner.hidden,true);
+context.window.mementoUpdateAvailable('<invalid>');assert.equal(nodes.updateBanner.hidden,true);
+const java=read('android/app/src/main/java/com/memento/notes/AppUpdater.java');
+assert.match(java,/void checkAvailability\(\)/);assert.match(java,/if\(manualRequested\)\{manualRequested=false;check\(\);\}/);
+assert.match(read('android/app/src/nativePreview/java/com/memento/notes/MainActivity.kt'),/action\("update","","",null\)/);
+console.log('PASS first-line and full-excerpt toggle, photo sizing, non-selectable status and launch update banner');

@@ -2,7 +2,7 @@ import {validateLock} from './lock.js';
 export const uid=()=>crypto.randomUUID();
 export const imageWidth=value=>Number.isInteger(value)&&value>=10&&value<=100?value:undefined;
 export const normalizeFont=value=>['system','inter','roboto','lora','dm-mono'].includes(value)?value:'system';
-export const emptyState=()=>({schema:1,device:uid(),seq:0,records:{},prefs:{color:'amber',mode:'system',amoled:false,density:'comfortable',font:'system',provider:'none',google:'',dropbox:'',autoSync:true},lastSync:{}});
+export const emptyState=()=>({schema:1,device:uid(),seq:0,records:{},prefs:{color:'amber',mode:'system',amoled:false,density:'comfortable',font:'system',preview:'first-line',provider:'none',google:'',dropbox:'',autoSync:true},lastSync:{}});
 export const dominates=(a,b)=>Object.keys(b).every(k=>(a[k]||0)>=b[k]);
 export function mergeHeads(a=[],b=[]){
  const byId=new Map();

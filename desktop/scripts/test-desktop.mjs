@@ -17,7 +17,7 @@ globalThis.window={__TAURI__:{core:{invoke:async(name,args={})=>{
  if(name==='desktop_clear_auth')return;
  throw Error('Unexpected command '+name);
 }}},dispatchEvent(){}};
-const {desktop,bindScrollIndicators,bindToolbarWheel,fitPaneWidths,resizePaneWidth,bindPaneResize}=await import('../frontend/desktop.js');
+const {desktop,bindScrollIndicators,bindToolbarWheel,fitPaneWidths,resizePaneWidth,bindPaneResize,bindFolderToggle}=await import('../frontend/desktop.js');
 await desktop.init();assert.equal(document.body.dataset.portable,'true');assert.equal(await desktop.read(),null);
 await desktop.write({schema:1,device:'test',prefs:{},records:{id:{kind:'note'}}});
 assert.equal((await desktop.read()).records.id.kind,'note');
@@ -139,7 +139,7 @@ const updateButton={textContent:'Check for updates'},status=[],events=[];
 let requireSave=true;
 const updater=vm.createContext({
  $:()=>updateButton,state:{},queue:Promise.resolve(),
- desktopClosing:false,flushDraft:async()=>{events.push('save');return requireSave;},
+ desktopClosing:false,dismissUpdateOffer(){},flushDraft:async()=>{events.push('save');return requireSave;},
  window:{mementoUpdateStatus:(message,busy)=>status.push([message,busy])},
  desktop:{checkUpdates:async()=>({version:'0.21.0'}),downloadUpdate:async(v,callback)=>{assert.equal(v,'0.21.0');events.push('download');callback({received:50,total:100});},installUpdate:async()=>events.push('install')}
 });
@@ -184,3 +184,23 @@ assert.doesNotMatch(app,/Protected folder\. Unlock it on an Android device/);
 assert.match(app,/items\.push\(\[locked\?'Unlock folder':'Lock folder'/);
 assert.match(app,/!desktopFolderAuthPending\)relockFolder\(\)/);
 console.log('PASS Windows Hello folder grants only after successful foreground verification, lock/unlock/export routes, and relock on blur');
+
+// Wide sidebar collapse preserves the actual notebook view and the original pane width.
+const toggleClasses=new Set(),toggleEvents=[];
+const toggleMain={clientWidth:1200,classList:{toggle:(c,on)=>on?toggleClasses.add(c):toggleClasses.delete(c)},dispatchEvent:e=>toggleEvents.push(e.type)};
+const hideFolders={...mockControl(),focus(){}},showFolders={...mockControl(),focus(){}};
+let drawerClosed=false;
+const toggleDoc={getElementById:id=>({main:toggleMain,hideFolders,showFolders,drawerScrim:{click(){drawerClosed=true}}})[id]};
+bindFolderToggle(toggleDoc,localStorage);
+hideFolders.listeners.click();assert.equal(toggleClasses.has('folders-collapsed'),true);assert.equal(showFolders.attributes['aria-expanded'],'false');
+assert.equal(stored.get('notepad.desktop.foldersCollapsed'),'true');
+assert.deepEqual(fitPaneWidths(900,[325,400],true),[325,400]);
+assert.deepEqual(resizePaneWidth(900,[325,400],1,999,true),[325,580]);
+showFolders.listeners.click();assert.equal(toggleClasses.has('folders-collapsed'),false);
+toggleMain.clientWidth=700;hideFolders.listeners.click();assert.equal(drawerClosed,true);
+assert.match(html,/<div class="pane-heading"><h1>Folders<\/h1><button id="folderAdd"/);
+assert.match(html,/<div class="pane-heading"><h1 id="heading">All Notes<\/h1><button id="newNote" class="icon-btn"/);
+assert.doesNotMatch(html,/<summary>Advanced settings<\/summary>/);
+assert.match(app,/syncAdvanced'\)\.hidden=!manual/);
+assert.match(css,/main\.folders-collapsed #folders/);
+console.log('PASS collapsible sidebar, restored widths, header creation controls and simplified account settings');

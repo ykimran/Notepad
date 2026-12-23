@@ -116,6 +116,7 @@
 <select id="color" hidden aria-label="Color theme"><option id="dynamicOption" value="dynamic" hidden>Dynamic</option><option value="amber">Amber</option><option value="blue">Blue</option><option value="green">Green</option><option value="purple">Lavender</option><option value="rose">Rose</option></select>
 <div id="colorChoices" class="settings-choices color-choices" role="group" aria-label="Color theme"></div>
 <label>List density<select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+<label>Note preview<select id="notePreview"><option value="first-line">First line</option><option value="excerpt">Full excerpt</option></select></label>
 <label>Font<select id="font"><option value="system">System Default</option><option value="inter">Inter</option><option value="roboto">Roboto</option><option value="lora">Lora</option><option value="dm-mono">DM Mono</option></select></label>
 <p class="font-preview">The quick brown fox jumps over the lazy dog.</p>
 </section>
@@ -133,7 +134,7 @@
 <label class="switch-label">Sync automatically while open<input id="autoSync" type="checkbox"></label>
 <p id="syncStatus" role="status" class="muted"></p>
 </div>
-<details id="syncAdvanced" class="settings-details"><summary>Advanced settings</summary>
+<details id="syncAdvanced" class="settings-details" hidden><summary>Account setup</summary>
 <label>Provider<select id="provider"><option value="none">None</option><option value="google">Google Drive</option><option value="dropbox">Dropbox</option></select></label>
 <div id="cloudAdvanced" hidden><label id="keyLabel">Client ID<input id="clientKey" placeholder="Your app client ID"></label><div id="cloudSetup" class="muted"></div></div>
 </details>
@@ -168,7 +169,7 @@
 </section>
 <section class="settings-section" id="aboutSettings" data-settings="about">
 <h3><svg aria-hidden="true"><use href="#i-info"/></svg>About</h3>
-<div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.20.0</p></div></div>
+<div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.20.1</p></div></div>
 <p class="settings-description">Developed by Imran Yakub</p>
 <a id="developerWebsite" class="settings-website" href="https://ykimran.github.io" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-link"/></svg>ykimran.github.io</a>
 <a id="privacyWebsite" class="settings-website" href="https://ykimran.github.io/notepad/privacy.html" rel="noopener noreferrer">Privacy policy</a>
@@ -179,11 +180,11 @@
 <div class="account-options"><button id="localAccount"><span class="account-icon" style="background:var(--tint);color:var(--on-tint)"><svg><use href="#i-notes"/></svg></span><span><strong>Local account</strong><small>No account or internet needed</small></span></button><button id="googleAccount"><span class="account-icon google">G</span><span><strong>Continue with Google</strong><small>Sync with Google Drive</small></span></button><button id="dropboxAccount"><span class="account-icon dropbox">◆</span><span><strong>Continue with Dropbox</strong><small>Sync with Dropbox</small></span></button></div><p class="muted">Cloud authorization requires a registered developer app and your consent.</p></dialog>
 <dialog id="menu" aria-labelledby="menuTitle"><div id="menuSurface"><div class="dialog-head"><h2 id="menuTitle"></h2><button data-close class="action">Close</button></div><div id="menuItems" class="menu-items"></div><div id="menuTip" role="status" aria-live="polite" hidden></div></div></dialog>
 <dialog id="whatsNewDialog" aria-labelledby="whatsNewTitle"><div class="dialog-head"><h2 id="whatsNewTitle">What’s new</h2><button type="button" data-close class="action" autofocus>Done</button></div>
-<p id="whatsNewVersion" class="muted">Version 0.20.0</p>
+<p id="whatsNewVersion" class="muted">Version 0.20.1</p>
 <ul class="release-notes">
-<li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>Choose your font</strong><small>Five fonts available in Appearance. Settings are saved on this device.</small></span></li>
-<li><svg aria-hidden="true"><use href="#i-folder"/></svg><span><strong>Smoother folder drawer</strong><small>The drawer retracts without moving the notes page.</small></span></li>
-<li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>Small refinements</strong><small>Dismiss in-app popups by tapping outside. Android and Windows now share the same release number.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-refresh"/></svg><span><strong>Update available</strong><small>Notepad checks for updates on launch, without interrupting your work.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>Appearance refinements</strong><small>Richer colors, first-line previews, a fitted photo viewer and your new icon.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>Cleaner settings</strong><small>Choose your preferred note preview in Appearance.</small></span></li>
 </ul></dialog>
 <dialog id="permanentDeleteDialog" aria-labelledby="permanentDeleteTitle"><h2 id="permanentDeleteTitle">Delete permanently?</h2><p id="permanentDeleteText"></p><div class="confirm-actions"><button type="button" data-close class="action" autofocus>Cancel</button><button type="button" id="confirmPermanentDelete" class="danger-confirm">Delete permanently</button></div></dialog>
 <dialog id="photoViewer" aria-label="Photo preview"><div class="photo-viewer-bar"><button class="icon-btn" data-close aria-label="Close photo"><svg><use href="#i-close"/></svg></button></div><img id="previewPhoto" alt=""></dialog>
@@ -198,6 +199,7 @@
 <dialog id="entry"><form id="entryForm"><div class="dialog-head"><h2 id="entryTitle"></h2><button data-close type="button" class="action">Cancel</button></div><input id="entryInput" required maxlength="80" autocomplete="off"><button class="primary" type="submit">Save</button><p id="entryError" class="muted"></p></form></dialog>
 <dialog id="toolbarConfig" aria-labelledby="toolbarConfigTitle"><div class="dialog-head"><h2 id="toolbarConfigTitle">Editing toolbar</h2><button data-close class="action">Done</button></div><div id="toolbarConfigBody"><h3>Visible tools</h3><div id="enabledTools"></div><p class="muted">Undo and Redo stay fixed on the right.</p><h3>Available tools</h3><div id="availableTools"></div><button id="resetToolbar" class="secondary">Reset to default</button></div></dialog>
 <dialog id="toolPrompt" aria-labelledby="toolPromptTitle"><form id="toolPromptForm"><div class="dialog-head"><h2 id="toolPromptTitle"></h2><button data-close type="button" class="action">Cancel</button></div><label id="toolValueLabel"><span id="toolValueName"></span><input id="toolValue" autocomplete="off" maxlength="2048"></label><label id="toolNoteLabel" hidden>Note<select id="toolNote"></select></label><label id="toolLabelRow" hidden>Link text<input id="toolLabel" maxlength="240" autocomplete="off"></label><p id="toolPromptError" class="muted" role="alert"></p><button class="primary" type="submit">Insert</button></form></dialog>
+<div id="updateBanner" role="status" hidden><div class="update-message"><strong>Update available</strong><span id="updateBannerVersion"></span></div><button id="updateBannerAction" type="button">Update</button><button id="dismissUpdateBanner" type="button" aria-label="Dismiss update notice"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="./app.js"></script>
 </body>

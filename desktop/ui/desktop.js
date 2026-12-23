@@ -30,41 +30,60 @@ export function bindToolbarWheel(doc){
 
 const paneDefaults=[225,300],paneMin=[165,220],editorMin=320,paneKey='notepad.desktop.paneWidths';
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
-export function fitPaneWidths(width,preferred){
+export function fitPaneWidths(width,preferred,collapsed=false){
  const available=Math.max(paneMin[0]+paneMin[1],width-editorMin);
  const desired=paneMin.map((min,i)=>Math.max(min,Math.round(Number(preferred[i])||paneDefaults[i])));
+ if(collapsed)return [desired[0],clamp(desired[1],paneMin[1],Math.max(paneMin[1],width-editorMin))];
  const extra=desired[0]+desired[1]-paneMin[0]-paneMin[1];
  if(desired[0]+desired[1]<=available)return desired;
  const left=Math.round(paneMin[0]+(desired[0]-paneMin[0])*(available-paneMin[0]-paneMin[1])/extra);
  return [left,available-left];
 }
-export function resizePaneWidth(width,current,index,value){
+export function resizePaneWidth(width,current,index,value,collapsed=false){
  const next=[...current];
- next[index]=clamp(Math.round(value),paneMin[index],Math.max(paneMin[index],width-editorMin-current[1-index]));
+ if(collapsed&&index===0)return next;
+ next[index]=clamp(Math.round(value),paneMin[index],Math.max(paneMin[index],width-editorMin-(collapsed?0:current[1-index])));
  return next;
+}
+export function bindFolderToggle(doc,storage=globalThis.localStorage){
+ const main=doc.getElementById('main'),hide=doc.getElementById('hideFolders'),show=doc.getElementById('showFolders');
+ if(!main||!hide||!show)return;
+ const key='notepad.desktop.foldersCollapsed';
+ const set=(collapsed,focus=false)=>{
+  main.classList.toggle('folders-collapsed',collapsed);
+  hide.setAttribute('aria-expanded',String(!collapsed));show.setAttribute('aria-expanded',String(!collapsed));
+  try{storage?.setItem(key,String(collapsed));}catch{}
+  main.dispatchEvent(new Event('notepad-folders-toggle'));
+  if(focus)(collapsed?show:hide).focus({preventScroll:true});
+ };
+ let saved=false;try{saved=storage?.getItem(key)==='true';}catch{}
+ set(saved);
+ hide.addEventListener('click',()=>{if(main.clientWidth<851){doc.getElementById('drawerScrim')?.click();return;}set(true,true);});
+ show.addEventListener('click',()=>set(false,true));
 }
 export function bindPaneResize(doc){
  const main=doc.getElementById('main'),handles=['foldersDivider','notesDivider'].map(id=>doc.getElementById(id));
  if(!main||handles.some(h=>!h))return;
  let preferred=[...paneDefaults],active=null,current=[...paneDefaults];
+ const collapsed=()=>main.classList?.contains('folders-collapsed')||false;
  try{
   const saved=JSON.parse(localStorage.getItem(paneKey)||'null');
   if(Array.isArray(saved)&&saved.length===2&&saved.every(v=>Number.isFinite(v)&&v>0))preferred=saved;
  }catch{}
  const apply=()=>{
   if(main.clientWidth<851)return;
-  current=fitPaneWidths(main.clientWidth,preferred);
+  current=fitPaneWidths(main.clientWidth,preferred,collapsed());
   main.style.setProperty('--folders-width',current[0]+'px');
   main.style.setProperty('--notes-width',current[1]+'px');
   handles.forEach((h,i)=>{
    h.setAttribute('aria-valuemin',paneMin[i]);
-   h.setAttribute('aria-valuemax',Math.max(paneMin[i],main.clientWidth-editorMin-current[1-i]));
+   h.setAttribute('aria-valuemax',Math.max(paneMin[i],main.clientWidth-editorMin-(collapsed()?0:current[1-i])));
    h.setAttribute('aria-valuenow',current[i]);
    h.setAttribute('aria-valuetext',current[i]+' pixels');
   });
  };
  const save=()=>{try{localStorage.setItem(paneKey,JSON.stringify(preferred));}catch{}};
- const change=(i,value)=>{preferred=resizePaneWidth(main.clientWidth,current,i,value);apply();};
+ const change=(i,value)=>{preferred=resizePaneWidth(main.clientWidth,current,i,value,collapsed());apply();};
  handles.forEach((handle,i)=>{
   const finish=e=>{
    if(!active||active.id!==e.pointerId||active.index!==i)return;
@@ -85,6 +104,7 @@ export function bindPaneResize(doc){
    change(i,e.key==='Home'?paneDefaults[i]:e.key==='End'?main.clientWidth:current[i]+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?32:8));save();
   });
  });
+ main.addEventListener?.('notepad-folders-toggle',apply);
  new ResizeObserver(apply).observe(main);
  apply();
 }
@@ -106,10 +126,10 @@ async function guardedAuth(provider,clientId,command,args){
 }
 
 export const desktop = {
- info:{version:'0.20.0',portable:false,googleClientId:null},
+ info:{version:'0.20.1',portable:false,googleClientId:null},
  googleClientKey(configured=''){return String(configured||'').trim()||this.info.googleClientId||'';},
  isBundledGoogle(clientId){return !!this.info.googleClientId&&clientId===this.info.googleClientId;},
- async init(){this.info=await call('desktop_info');document.body.dataset.desktop='true';document.body.dataset.portable=String(this.info.portable);bindScrollIndicators(document);bindToolbarWheel(document);bindPaneResize(document);const name=document.getElementById?.('desktopWindowName');if(name)name.textContent=this.info.portable?'Notepad (Portable)':'Notepad';},
+ async init(){this.info=await call('desktop_info');document.body.dataset.desktop='true';document.body.dataset.portable=String(this.info.portable);bindScrollIndicators(document);bindToolbarWheel(document);bindFolderToggle(document);bindPaneResize(document);const name=document.getElementById?.('desktopWindowName');if(name)name.textContent=this.info.portable?'Notepad (Portable)':'Notepad';},
  async read(){const data=await call('desktop_read');return data===null?null:JSON.parse(data);},
  write(notebook){return call('desktop_write',{notebook:JSON.stringify(notebook)});},
  open(url){return call('desktop_open_url',{url});},

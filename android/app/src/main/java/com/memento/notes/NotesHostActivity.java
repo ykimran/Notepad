@@ -283,6 +283,10 @@ public class NotesHostActivity extends ComponentActivity {
             web.evaluateJavascript("window.mementoNoteUnlockResult?.("+result.toString()+")",null);
         }catch(Exception ignored){}
     }
+    void updateAvailable(String version){
+        if(web==null||isDestroyed())return;
+        web.evaluateJavascript("window.mementoUpdateAvailable?.("+JSONObject.quote(version)+")",null);
+    }
     void updateStatus(String message,boolean busy){
         if(web==null||isDestroyed())return;
         web.evaluateJavascript("window.mementoUpdateStatus?.("+JSONObject.quote(message)+","+busy+")",null);
@@ -303,6 +307,7 @@ public class NotesHostActivity extends ComponentActivity {
         @JavascriptInterface public boolean appLocked(){return appLock!=null&&appLock.locked();}
         @JavascriptInterface public void setAppLock(boolean enabled){runOnUiThread(()->{if(appLock!=null)appLock.setEnabled(enabled);});}
 
+        @JavascriptInterface public void checkUpdateAvailability(){runOnUiThread(()->{if(updater!=null)updater.checkAvailability();});}
         @JavascriptInterface public void checkForUpdates(){runOnUiThread(()->{if(updater!=null)updater.check();});}
 
         @JavascriptInterface public void authenticateFolder(String request,String purpose,String ignoredSalt){
