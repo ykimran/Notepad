@@ -185,6 +185,7 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
     val resource=when(name) {
         "search"->R.drawable.lucide_search
         "chevron"->R.drawable.lucide_chevron
+        "sidebar"->R.drawable.lucide_sidebar
         "more"->R.drawable.lucide_more
         "lock"->R.drawable.lucide_lock
         "pin"->R.drawable.lucide_pin
@@ -234,9 +235,9 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
             maxLines=1,overflow=TextOverflow.Ellipsis)
         Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
             Box(Modifier.size(width=48.dp,height=42.dp).clip(RoundedCornerShape(12.dp))
-                .semantics { contentDescription=if(model.selecting)"Cancel selection" else "Back to folders" }
+                .semantics { contentDescription=if(model.selecting)"Cancel selection" else "Show folders" }
                 .clickable(role=Role.Button){action("folders","","",null)},contentAlignment=Alignment.Center) {
-                NotebookIcon(if(model.selecting)"close" else "chevron",model.accent,Modifier.size(28.dp))
+                NotebookIcon(if(model.selecting)"close" else "sidebar",model.accent,Modifier.size(28.dp))
             }
             if(model.selecting){
                 Spacer(Modifier.weight(1f))

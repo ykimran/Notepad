@@ -47,12 +47,13 @@ s=replacement(s,'<h1>Folders</h1>','<div class="pane-heading"><h1>Folders</h1>'+
 s=replacement(s,'<header class="topbar"><button id="foldersBack"', '<header class="topbar">'+sidebar_button("showFolders","Show folders","false")+'<button id="foldersBack"')
 s=replacement(s,'<h1 id="heading">All Notes</h1>','<div class="pane-heading"><h1 id="heading">All Notes</h1><button id="newNote" class="icon-btn" aria-label="Create note" title="New note"><svg aria-hidden="true"><use href="#i-plus"/></svg></button></div>')
 s=replacement(s,'<button id="newNote" class="compose" aria-label="Create note"><svg><use href="#i-plus"/></svg></button>','')
-s=replacement(s,'<symbol id="i-folder"','<symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M10 4v16"/><path d="M6.5 8v8" stroke-width="2.4"/></symbol><symbol id="i-folder"')
 # No generic advanced-settings drawer: standard Google accounts need no developer settings.
 # Keep manual configuration inline when Dropbox or a custom/unbundled Google client requires it.
 s=replacement(s,'<details id="syncAdvanced" class="settings-details" hidden><summary>Account setup</summary>','<div id="syncAdvanced" class="settings-details" hidden>')
 s=replacement(s,'<label>Provider<select id="provider">','<label hidden>Provider<select id="provider">')
 s=replacement(s,'</details>\n</section>\n<section class="settings-section" data-settings="backup">','</div>\n</section>\n<section class="settings-section" data-settings="backup">')
+s=replacement(s,'<aside id="folders" class="pane">','<div id="desktopFoldersFrame"><aside id="folders" class="pane">')
+s=replacement(s,'</aside>\n<button id="drawerScrim"','</aside></div>\n<button id="drawerScrim"')
 # Both splitters live in the existing grid; they disappear in the narrow layout.
 s = replacement(s, '</main>', """  <div id="foldersDivider" class="pane-divider" role="separator" aria-label="Resize folders pane" aria-orientation="vertical" aria-controls="folders" tabindex="0"></div>
   <div id="notesDivider" class="pane-divider" role="separator" aria-label="Resize notes pane" aria-orientation="vertical" aria-controls="list" tabindex="0"></div>
@@ -63,11 +64,6 @@ s = replacement(s, 'Kotlin &amp; Jetpack Compose for native lists. Java for Andr
 import json, re
 version = json.loads((desktop/'src-tauri/tauri.conf.json').read_text())['version']
 s = re.sub(r'(id="(?:aboutVersion|whatsNewVersion)"[^>]*>Version )[^<]+', lambda m: m[1]+version, s)
-s = segment(s, '<ul class="release-notes">', '</ul></dialog>', '''<ul class="release-notes">
-<li><svg aria-hidden="true"><use href="#i-folder"/></svg><span><strong>More room for notes</strong><small>Hide the folders pane and create notes from the header.</small></span></li>
-<li><svg aria-hidden="true"><use href="#i-refresh"/></svg><span><strong>Update available</strong><small>Notepad checks for updates on launch and offers a dismissible notification.</small></span></li>
-<li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>Appearance refinements</strong><small>Richer colors, first-line previews, a fitted photo viewer and your new icon.</small></span></li>
-''')
 # The Windows desktop instance, not the installable web version.
 s = replacement(s, '<button id="install" class="settings-pill">Install app</button>', '<button id="install" class="settings-pill" hidden>Install app</button>')
 p.write_text(s, encoding="utf-8")
@@ -132,12 +128,10 @@ async function authenticateFolder(purpose='open'){
  desktopFolderAuthPending=true;
  try{
   const status=await desktop.authenticateFolder(purpose);
-  if(status==='verified'){
-   // The native dialog can temporarily take focus; only unlock after it returns.
-   if(!document.hasFocus())await new Promise(resolve=>setTimeout(resolve,200));
-   if(document.visibilityState==='visible'&&document.hasFocus())return true;
-   toast('Return to Notepad and try again.');return false;
-  }
+  // Native Windows activation is checked after Windows Hello returns Verified.
+  // Document focus is unreliable while the WebView restores keyboard focus.
+  if(status==='verified')return true;
+  if(status==='inactive'){toast('Return to Notepad and try again.');return false;}
   if(status==='unavailable')toast('Windows Hello is unavailable. Set up a PIN or biometrics in Windows 11 Settings → Accounts → Sign-in options.');
   else if(status==='busy')toast('Windows Hello is busy. Try again.');
   else if(status!=='canceled')toast('Identity verification failed. Try again.');
@@ -178,8 +172,6 @@ function updateCloudPanel(){
 }
 ''')
 # Desktop narrow layout keeps the existing drawer interaction; selection still has a cancel button.
-s=replacement(s,"selectionMode?'Cancel selection':'Back to folders'","selectionMode?'Cancel selection':'Show folders'")
-s=replacement(s,"icon(selectionMode?'close':'chevron')","icon(selectionMode?'close':'sidebar')")
 # Use inline setup only when the current provider actually needs developer credentials.
 s=replacement(s,"$('cloudConfig').hidden=p==='none';$('cloudAdvanced').hidden=p==='none';$('desktopGoogleSecret').value='';","$('cloudConfig').hidden=p==='none';$('cloudAdvanced').hidden=p==='none';$('desktopGoogleSecret').value='';\n const manual=p==='dropbox'||p==='google'&&!desktop.isBundledGoogle(desktop.googleClientKey(state.prefs.google));$('syncAdvanced').hidden=!manual;")
 s=replacement(s,"$('syncAdvanced').open=false;","")
@@ -241,12 +233,17 @@ $('checkUpdate').onclick=async()=>{
 s=replacement(s,"await authorize(p,key);await saving;syncUI();await sync();","await authorize(p,key);await saving;syncUI();if(foreground())await sync();else desktopSyncOnFocus=true;")
 s=replacement(s,"function updateToolbarVisibility(){","function updateToolbarVisibility(){")
 s=replacement(s,"const mobileKeyboard=(nativeAvailable()&&!!nativeConfig().packageName)||matchMedia('(pointer:coarse) and (max-width:850px)').matches;","const mobileKeyboard=false;")
+s=replacement(s,"if(!pickingAttachment&&relockFolder())","if(!pickingAttachment&&!desktopFolderAuthPending&&relockFolder())")
 # Native account/disk bridge is never installed on desktop. Keep all Android code out of the generated active paths.
 s=replacement(s,"\ninit();",'''let desktopSyncOnFocus=false;
 window.addEventListener('notepad-desktop-auth-changed',()=>{if(state){syncUI();scheduleSync();}});
 window.addEventListener('notepad-desktop-error',e=>toast(e.detail||'Desktop operation failed'));
-window.addEventListener('focus',()=>{nativeForeground=true;if(state){if(desktopSyncOnFocus){desktopSyncOnFocus=false;sync();}else scheduleSync();maybeOfferUpdate();startAutomaticUpdateCheck();}});
-window.addEventListener('blur',()=>{nativeForeground=false;cancelSyncTimers();if(state&&!pickingAttachment&&!desktopFolderAuthPending)relockFolder();});
+desktop.bindSettingsBack(()=>{if(!settings.open)return false;if(settingsPage)openSettingsPage('');else settings.close();return true;});
+window.addEventListener('focus',()=>{nativeForeground=true;if(state){updateGoogleAccountEmail();if(desktopSyncOnFocus){desktopSyncOnFocus=false;sync();}else scheduleSync();maybeOfferUpdate();startAutomaticUpdateCheck();}});
+window.addEventListener('blur',()=>{nativeForeground=false;cancelSyncTimers();});
+window.notepadNativeFocusChanged=active=>{
+ if(!active&&state&&!pickingAttachment&&!desktopFolderAuthPending)relockFolder();
+};
 document.addEventListener('click',e=>{
  const link=e.target.closest?.('a[href]');
  if(link && !editor.contains(link) && safeExternalUrl(link.href) && !e.defaultPrevented){e.preventDefault();desktop.open(link.href).catch(err=>toast(err.message));}

@@ -51,3 +51,15 @@ m.view('list');m.view('folders');assert.equal(timers.size,0);assert.equal(views.
 m.reducedMotion.matches=true;m.view('list');assert.equal(views.list.inert,false);assert.equal(views.main.names.size,0);
 assert.match(css,/@keyframes drawer-out\{from\{transform:translateX\(0\)\}to\{transform:translateX\(-100%\)\}\}/);
 console.log('PASS reversed drawer close, stationary notes, native handoff, rapid reopen, and reduced motion');
+
+// Android system back exits the main note list and closes, rather than opens, the drawer.
+let exits=[],selection=false,closedDialog=false;
+const backNodes={main:{dataset:{view:'list'}}};
+const back=vm.createContext({window:{},$:id=>backNodes[id],dismissNativeMenu:()=>false,document:{querySelectorAll:()=>[]},mobileKeyboard:false,keyboardShown:false,leaveEditor:v=>exits.push(v),view:v=>exits.push(v),get selectionMode(){return selection},clearSelection:()=>{selection=false},renderList:()=>{},menu:{},photoViewer:{},settings:{}});
+vm.runInContext(s.slice(s.indexOf('window.mementoBack='),s.lastIndexOf('init();')),back);
+assert.equal(back.window.mementoBack(),false);assert.deepEqual(exits,[]);
+selection=true;assert.equal(back.window.mementoBack(),true);assert.equal(selection,false);
+backNodes.main.dataset.view='folders';assert.equal(back.window.mementoBack(),true);assert.deepEqual(exits,['list']);
+backNodes.main.dataset.view='editor';assert.equal(back.window.mementoBack(),true);assert.deepEqual(exits,['list','list']);
+assert.match(html,/id="foldersBack"[^>]+aria-label="Show folders"><svg><use href="#i-sidebar"/);
+console.log('PASS Android Back exits notes, dismisses drawer, cancels selection and leaves editor');

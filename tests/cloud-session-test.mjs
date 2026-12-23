@@ -27,3 +27,21 @@ assert.deepEqual(persisted,['custom-key','db-access','db-refresh',14400]);
 assert(connected('dropbox'));assert.equal(stored.has('memento-pkce'),false);
 assert(!JSON.stringify([...stored.values()]).includes('db-refresh'));
 console.log('PASS custom Dropbox offline consent and secure native persistence');
+
+
+// Drive account email is read from the actual bearer-token account, never stored.
+clearAuth();
+const signIn=refreshNativeAuth('google','native-google');resolve(pending.shift(),'email-token');await signIn;
+globalThis.fetch=async(url,init)=>{
+ assert.equal(url,'https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');
+ assert.equal(init.headers.Authorization,'Bearer email-token');
+ return new Response(JSON.stringify({user:{emailAddress:'example@example.com'}}));
+};
+assert.equal(await cloud.cloudAccountEmail(),'example@example.com');
+assert.ok(!JSON.stringify([...stored.values()]).includes('example@example.com'));
+let resolveEmail;
+globalThis.fetch=()=>new Promise(resolve=>{resolveEmail=resolve});
+const staleEmail=cloud.cloudAccountEmail(),staleRejected=assert.rejects(staleEmail,/account changed/i);
+clearAuth();resolveEmail(new Response(JSON.stringify({user:{emailAddress:'old@example.com'}})));await staleRejected;
+assert.equal(await cloud.cloudAccountEmail(),'');
+console.log('PASS actual Drive account address; disconnected account response cannot leak');

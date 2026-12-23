@@ -153,6 +153,11 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window,event| {
+            if let WindowEvent::Focused(active)=event{
+                if let Some(webview)=window.app_handle().get_webview_window("main"){
+                    let _=webview.eval(if *active{"window.notepadNativeFocusChanged?.(true)"}else{"window.notepadNativeFocusChanged?.(false)"});
+                }
+            }
             if let WindowEvent::CloseRequested{api,..}=event {
                 if !window.state::<Desktop>().closing.load(Ordering::SeqCst) {
                     api.prevent_close();

@@ -45,13 +45,22 @@ export function resizePaneWidth(width,current,index,value,collapsed=false){
  next[index]=clamp(Math.round(value),paneMin[index],Math.max(paneMin[index],width-editorMin-(collapsed?0:current[1-index])));
  return next;
 }
-export function bindFolderToggle(doc,storage=globalThis.localStorage){
- const main=doc.getElementById('main'),hide=doc.getElementById('hideFolders'),show=doc.getElementById('showFolders');
+export function bindFolderToggle(doc,storage=globalThis.localStorage,timers={setTimeout,clearTimeout}){
+ const main=doc.getElementById('main'),hide=doc.getElementById('hideFolders'),show=doc.getElementById('showFolders'),frame=doc.getElementById('desktopFoldersFrame');
  if(!main||!hide||!show)return;
  const key='notepad.desktop.foldersCollapsed';
- const set=(collapsed,focus=false)=>{
+ let animationTimer=null,collapsed=false;
+ const gate=()=>{if(frame)frame.inert=main.clientWidth>=851&&collapsed;};
+ const set=(next,focus=false)=>{
+  collapsed=next;
+  if(focus){
+   main.classList.add('folders-transitioning');
+   if(animationTimer!==null)timers.clearTimeout(animationTimer);
+   animationTimer=timers.setTimeout(()=>{main.classList.remove('folders-transitioning');animationTimer=null;},220);
+  }
   main.classList.toggle('folders-collapsed',collapsed);
   hide.setAttribute('aria-expanded',String(!collapsed));show.setAttribute('aria-expanded',String(!collapsed));
+  gate();
   try{storage?.setItem(key,String(collapsed));}catch{}
   main.dispatchEvent(new Event('notepad-folders-toggle'));
   if(focus)(collapsed?show:hide).focus({preventScroll:true});
@@ -60,6 +69,21 @@ export function bindFolderToggle(doc,storage=globalThis.localStorage){
  set(saved);
  hide.addEventListener('click',()=>{if(main.clientWidth<851){doc.getElementById('drawerScrim')?.click();return;}set(true,true);});
  show.addEventListener('click',()=>set(false,true));
+ if(frame)new ResizeObserver(gate).observe(main);
+}
+// Consume the Back mouse side button only while settings is open. No forward history.
+export function bindSettingsMouseBack(doc,onBack){
+ let consumed=null;
+ doc.addEventListener('pointerdown',e=>{
+  if(e.button!==3&&e.button!==4)return;
+  consumed=null;
+  if(!doc.getElementById('settings')?.open)return;
+  consumed=e.button;e.preventDefault();e.stopPropagation();
+  if(e.button===3)onBack();
+ },{capture:true});
+ for(const type of ['pointerup','auxclick'])doc.addEventListener(type,e=>{
+  if(e.button===consumed){e.preventDefault();e.stopPropagation();if(type==='auxclick')consumed=null;}
+ },{capture:true});
 }
 export function bindPaneResize(doc){
  const main=doc.getElementById('main'),handles=['foldersDivider','notesDivider'].map(id=>doc.getElementById(id));
@@ -160,6 +184,7 @@ export const desktop = {
  refresh(provider,clientId){
   return guardedAuth(provider,clientId,'desktop_refresh_auth',{provider,clientId});
  },
+ bindSettingsBack(callback){bindSettingsMouseBack(document,callback);},
  authenticateFolder(purpose){return call('desktop_authenticate_folder',{purpose});},
  finishClose(){return call('desktop_finish_close');},
  checkUpdates(){return call('desktop_check_updates');},

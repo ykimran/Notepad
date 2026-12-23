@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {releaseHistory,releaseForVersion,releaseHistoryThrough,releaseHeading} from '../dist/changelog.js';
+assert.ok(releaseHistory.length>=21);
+assert.equal(releaseForVersion('0.20.1').tag,'v0.20.1');
+assert.equal(releaseForVersion('0.19.0').tag,'v0.19');
+assert.equal(releaseHistoryThrough('0.20.1').length,21);
+assert.deepEqual(releaseHistoryThrough('0.20.0').map(r=>r.tag),releaseHistory.slice(releaseHistory.indexOf(releaseForVersion('0.20.0'))).map(r=>r.tag));
+assert.equal(releaseForVersion('0.4').notes.length,0);
+assert.equal(releaseHeading(releaseHistory.find(r=>r.tag==='desktop-v0.1.4')),'Windows v0.1.4');
+assert.equal(releaseForVersion('0.99.0'),undefined);
+assert.deepEqual(releaseHistoryThrough('0.99.0'),[]);
+const installed=JSON.parse(readFileSync(new URL('../desktop/src-tauri/tauri.conf.json',import.meta.url),'utf8')).version;
+assert.ok(releaseForVersion(installed),'Every release must include its own changelog entry.');
+console.log('PASS bundled release history, prior desktop previews, installed-version filtering, unpublished versions');

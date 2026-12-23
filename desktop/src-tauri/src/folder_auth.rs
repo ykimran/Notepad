@@ -2,11 +2,11 @@
 // are received or stored by Notepad; only a verified result opens a folder.
 #[cfg(windows)]
 mod hello {
-    use std::{ffi::c_void,sync::atomic::{AtomicBool,Ordering}};
+    use std::{ffi::c_void,sync::atomic::{AtomicBool,Ordering},thread,time::{Duration,Instant}};
     use windows::{
         core::HSTRING,
         Security::Credentials::UI::{UserConsentVerifier,UserConsentVerifierAvailability as Availability,UserConsentVerificationResult as Verification},
-        Win32::{Foundation::HWND,System::WinRT::{RoGetActivationFactory,RoInitialize,RoUninitialize,RO_INIT_MULTITHREADED,IUserConsentVerifierInterop}},
+        Win32::{Foundation::HWND,System::WinRT::{RoGetActivationFactory,RoInitialize,RoUninitialize,RO_INIT_MULTITHREADED,IUserConsentVerifierInterop},UI::WindowsAndMessaging::GetForegroundWindow},
     };
     use windows_future::IAsyncOperation;
 
@@ -38,6 +38,16 @@ mod hello {
         else if value==Verification::DeviceNotPresent||value==Verification::NotConfiguredForUser||value==Verification::DisabledByPolicy{"unavailable"}
         else{"denied"}
     }
+    // WebView2's document focus is not the owning native window's activation.
+    // Windows Hello may complete before Windows restores foreground activation.
+    fn wait_for_foreground(handle:HWND)->bool{
+        let deadline=Instant::now()+Duration::from_secs(4);
+        loop{
+            if unsafe{GetForegroundWindow()}==handle{return true}
+            if Instant::now()>=deadline{return false}
+            thread::sleep(Duration::from_millis(50));
+        }
+    }
     pub fn verify(handle:isize,purpose:&str)->Result<&'static str,String>{
         let prompt=message(purpose)?;
         if handle==0{return Err("Notepad window is unavailable.".into())}
@@ -57,7 +67,9 @@ mod hello {
             verifier.RequestVerificationForWindowAsync(HWND(handle as *mut c_void),&HSTRING::from(prompt))
         }.map_err(|_|"Could not open Windows Hello.")?;
         let result=operation.join().map_err(|_|"Windows authentication failed.")?;
-        Ok(verification_status(result))
+        let result=verification_status(result);
+        if result=="verified"&&!wait_for_foreground(HWND(handle as *mut c_void)){return Ok("inactive")}
+        Ok(result)
     }
 
     #[cfg(test)]

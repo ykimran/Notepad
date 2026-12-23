@@ -358,3 +358,16 @@ body[data-font=dm-mono]{font-family:'Notepad DM Mono',ui-monospace,monospace}
 body[data-desktop=true] #updateBanner{bottom:16px}
 body:has(#main[data-view=editor]) #updateBanner{bottom:calc(66px + env(safe-area-inset-bottom))}
 body[data-desktop=true]:has(#main[data-view=editor]) #updateBanner{bottom:16px}
+
+/* Account identity and bundled version history. */
+#accountEmail{margin:-8px 0 0;overflow-wrap:anywhere;max-width:100%}
+.settings-changelog{width:100%;border-top:1px solid var(--settings-outline);padding-top:19px;margin-top:5px}
+.settings-changelog h4{font-size:17px;margin:0 0 15px}
+.changelog-release{padding:13px 0;border-bottom:1px solid var(--settings-outline)}
+.changelog-release:last-child{border-bottom:0}
+.changelog-release h5{font-size:15px;margin:0 0 4px}
+.changelog-release time{font-size:12px}
+.changelog-release ul{padding-left:19px;margin:10px 0 0;line-height:1.5;font-size:14px}
+.changelog-release li+li{margin-top:6px}
+.release-notes li>span{line-height:1.5;min-width:0}
+.release-notes li>svg{flex:none}

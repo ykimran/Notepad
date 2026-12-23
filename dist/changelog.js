@@ -1,0 +1,216 @@
+// Published GitHub release history, newest first. Add each new release at publication.
+// What's New and the About changelog share this offline data.
+export const releaseHistory=[
+ {
+  "tag": "v0.20.1",
+  "date": "2026-12-23",
+  "notes": [
+   "Windows: hide or reveal the Folders pane with the new sidebar button. Settings moves to the right, with New Folder and New Note in their respective headers. Pane widths are preserved.",
+   "Android and Windows: check for a new stable release on launch and show a dismissible Update notice. Downloads still require your action and retain the existing package verification.",
+   "Appearance: slightly richer accent palettes, first-line note previews by default (with Full excerpt in Appearance), and no unnecessary divider at the end of settings pages.",
+   "Photo previews fit the image rather than expanding to an oversized empty dialog.",
+   "Cloud status labels are no longer selectable. Developer account setup is hidden for standard built-in sign-in; it is available where credentials are required.",
+   "Updated the app icon from the supplied transparent artwork across Android, Windows and the web app."
+  ]
+ },
+ {
+  "tag": "v0.20.0",
+  "date": "2026-12-23",
+  "notes": [
+   "One release for Android and Windows, now using the same version number.",
+   "Five offline font options in Settings → Appearance: System Default, Inter, Roboto, Lora and DM Mono.",
+   "On Android, the folders drawer now retracts while the notes page remains stationary. In-app popups dismiss when tapping outside.",
+   "Windows: check for, download and install updates from Settings, including portable updates. The updater verifies the official GitHub asset SHA-256 and preserves the local notebook.",
+   "Windows: unlock protected folders using Windows Hello (Windows 11 PIN, fingerprint or face authentication), without needing Android. Folder protection state syncs; the folder contents are not encrypted by this feature. Windows Hello must be configured.",
+   "Windows: the mouse wheel scrolls the formatting toolbar horizontally without Shift.",
+   "The compact Windows workspace, draggable pane dividers, themed scroll indicators and built-in Google Drive authorization are retained."
+  ]
+ },
+ {
+  "tag": "desktop-v0.1.4",
+  "date": "2026-12-23",
+  "notes": [
+   "More compact, desktop-friendly spacing and controls while maintaining the existing Notepad design. Comfortable and Compact list density are both supported.",
+   "Drag either pane divider to resize Folders and Notes independently. Preferred widths are remembered locally; double-click a divider to reset.",
+   "Thin, theme-matched scrollbars appear only while scrolling and disappear shortly after.",
+   "Click outside in-app popups to dismiss without confirming any pending actions.",
+   "Built-in Google Drive sign-in from 0.1.3 is retained."
+  ]
+ },
+ {
+  "tag": "desktop-v0.1.3",
+  "date": "2026-12-23",
+  "notes": [
+   "One-click Google Drive authorization using the built-in Notepad Desktop OAuth client. No per-computer client ID or client secret setup is needed.",
+   "Existing Google connections and Windows Credential Manager storage are preserved. Custom OAuth clients remain available in Advanced settings.",
+   "Google authorization still requires the user's own account and consent. The Drive app-data-only scope is unchanged."
+  ]
+ },
+ {
+  "tag": "desktop-v0.1.2",
+  "date": "2026-12-23",
+  "notes": [
+   "New Notepad icon, cleaner note lists, categorized settings, and compact/comfortable list density.",
+   "Formatting toolbar at the top of the editor. Folder actions and collapsible folder section.",
+   "Google Drive/Dropbox synchronization: first sync resumes on return from authorization, expired credentials can be reconnected, and portable credentials persist securely in Windows Credential Manager for that notebook directory and Windows user.",
+   "Synchronized folder lock status is respected. Protected folders and fingerprint-protected notes require Android to unlock; no additional folder encryption."
+  ]
+ },
+ {
+  "tag": "v0.19",
+  "date": "2026-12-23",
+  "notes": [
+   "Removed dates and per-note three-dot buttons from note lists. Long-press a note for its existing actions.",
+   "Slide-out folder drawer with a collapsible folder section and a separate All Notes entry. Long-press a folder for New Note, Rename, Lock or Unlock, and Delete.",
+   "Lightweight categorized Settings, comfortable or compact list density, and consistent touch feedback.",
+   "Folder lock status now synchronizes as access-protection metadata; fingerprint authentication stays device-local. Existing encrypted note protection remains unchanged. Update all devices to honor synced folder locks.",
+   "Android Share to Notepad accepts plain text, links, and supported single images under 8 MB.",
+   "Updated launcher and in-app icon using the supplied transparent design."
+  ]
+ },
+ {
+  "tag": "v0.18",
+  "date": "2026-12-22",
+  "notes": [
+   "Removed the redundant cloud connection confirmation popup. Selecting a cloud provider proceeds directly to its authorization flow.",
+   "Existing Google Drive and Dropbox authorization, notes, settings and Android update signature checks remain intact."
+  ]
+ },
+ {
+  "tag": "desktop-v0.1.1",
+  "date": "2026-12-22",
+  "notes": [
+   "A compact themed title bar, integrated with Notepad's light, dark and AMOLED palettes.",
+   "Minimize, maximize/restore, drag and close controls with safe note-saving on close.",
+   "Existing Windows notes and settings remain in the same SQLite data directory."
+  ]
+ },
+ {
+  "tag": "v0.17",
+  "date": "2026-12-22",
+  "notes": [
+   "Fixed APK signature verification on Android 9 and affected older/OEM Android frameworks by requesting both compatible signing certificate flags.",
+   "Same-package, newer-version and exact signing-certificate checks remain mandatory; unsigned/wrongly signed packages are rejected."
+  ]
+ },
+ {
+  "tag": "v0.16",
+  "date": "2026-12-22",
+  "notes": [
+   "Google Drive access now renews silently during sync. Expired access tokens are cleared and refreshed when a cloud request returns an authorization error, then retried once.",
+   "Saved accounts no longer appear disconnected simply because the short-lived token expired. Temporary connection errors retain the authorization.",
+   "Dropbox custom app accounts can obtain offline access and save their refresh credentials encrypted by Android Keystore. Existing short-lived Dropbox authorizations may require one reconnect.",
+   "No new background polling or battery activity."
+  ]
+ },
+ {
+  "tag": "desktop-v0.1.0",
+  "date": "2026-12-22",
+  "notes": [
+   "Rust + Tauri desktop build with Notepad's existing three-pane editor, themes, and Markdown tools.",
+   "Installer and portable EXE for Windows x64. Portable notes live beside the executable in Notepad-data.",
+   "Offline SQLite storage, JSON/Markdown ZIP backup and the existing Google Drive/Dropbox snapshot format. Configure the same cloud app and account in Settings.",
+   "Google Drive requires a Desktop OAuth client from the Android app's Google Cloud project. Portable authorization lasts for the current session only."
+  ]
+ },
+ {
+  "tag": "v0.15",
+  "date": "2026-12-22",
+  "notes": [
+   "Pull up at the bottom of a note to reveal creation and modification timestamps. The footer springs back out of sight when you release.",
+   "AMOLED is now a toggle under Dark and System dark modes. Existing AMOLED preferences are preserved, and the toggle is remembered when switching themes."
+  ]
+ },
+ {
+  "tag": "v0.14",
+  "date": "2026-12-22",
+  "notes": [
+   "Fixed System theme to follow Android light/dark changes.",
+   "Cloud sync status in editor and Folders headers with a green check for confirmed uploaded revisions.",
+   "Swipe up past the note to reveal timestamps. Creation date is recorded for new notes; older notes show modification date if creation is unknown."
+  ]
+ },
+ {
+  "tag": "v0.13",
+  "date": "2026-12-21",
+  "notes": [
+   "Removed the Folders bottom bar and centered cloud sync status in its header.",
+   "Matched Android system bars to the active screen and light, dark or AMOLED theme.",
+   "Native Compose list menus now open without changing renderers. Simplified page and popup animations, coalesced list updates and removed redundant redraws.",
+   "No new dependencies or background tasks."
+  ]
+ },
+ {
+  "tag": "v0.12",
+  "date": "2026-12-21",
+  "notes": [
+   "Removed unwanted blue WebView tap highlights; keyboard focus remains visible.",
+   "Centered the note count in the list header and removed the bottom footer bar.",
+   "Circular floating plus button for creating notes; more space for scrolling. Hidden during multi-selection and in Recently Deleted."
+  ]
+ },
+ {
+  "tag": "v0.11",
+  "date": "2026-12-21",
+  "notes": [
+   "Directional slide transitions between Folders, Notes, and the editor, respecting reduced motion.",
+   "Multi-select notes, select all, bulk move/delete, and restore selected notes from Recently Deleted.",
+   "Empty Trash icon with an app-styled permanent deletion confirmation. Locked-folder trash remains scoped to its authenticated folder.",
+   "Resize photos and inline images by dragging a corner. Display widths are saved and undoable; original images are preserved.",
+   "Folder menu icons with labels, no duplicated Settings, and direct Android fingerprint prompt for locking.",
+   "Settings button text is no longer selectable.",
+   "A one-time What's new popup after installing an update; reopen it from Settings → App updates."
+  ]
+ },
+ {
+  "tag": "v0.10",
+  "date": "2026-12-21",
+  "notes": [
+   "Cleaner full-screen Settings, themed section icons, simplified connected account UI, and About with Imran Yakub's website and technology stack.",
+   "Fingerprint-only note unlocking for new locks, with a safe migration path for older PIN-only notes.",
+   "Fingerprint folder privacy on this device. Locked folders stay out of All Notes, search and note-link previews. Folder privacy is not encryption; individual note locks remain encrypted.",
+   "Standard Markdown ZIP and Obsidian vault import: Markdown formatting, folders, local attachments and links. Existing Notepad backups remain supported. Nested paths are shown as named folders.",
+   "Screenshots enabled throughout the app. App-lock recents thumbnail protection remains."
+  ]
+ },
+ {
+  "tag": "v0.9",
+  "date": "2026-12-21",
+  "notes": [
+   "Keyboard-only, horizontally scrollable editing toolbar; customize order and tools, with fixed Undo and Redo.",
+   "Compact checklists and bullet lists, static tinted note selection, and wider icon-only navigation.",
+   "Consistent, bundled Lucide icons.",
+   "Optional native app lock with device authentication and immediate, 1-minute, 5-minute or app-restart timing.",
+   "Install over the previous Notepad app to preserve data and settings. Manual updates remain available in Settings."
+  ]
+ },
+ {
+  "tag": "v0.8",
+  "date": "2026-12-21",
+  "notes": [
+   "Native Kotlin and Jetpack Compose interface improvements.",
+   "Animated contextual note actions, embedded images, undo/redo and checklist continuation.",
+   "Biometric-first note locking with PIN fallback.",
+   "Manual GitHub updates in Settings, preserving existing app data with in-place installation."
+  ]
+ },
+ {
+  "tag": "v0.4",
+  "date": "2026-12-21",
+  "notes": []
+ },
+ {
+  "tag": "v0.3",
+  "date": "2026-12-21",
+  "notes": []
+ }
+];
+const normalized=version=>String(version).split('.').map(Number).concat(0,0,0).slice(0,3).join('.');
+export function releaseForVersion(version){
+ return releaseHistory.find(r=>!r.tag.startsWith('desktop-')&&normalized(r.tag.slice(1))===normalized(version));
+}
+export function releaseHistoryThrough(version){
+ const current=releaseForVersion(version);
+ return current?releaseHistory.slice(releaseHistory.indexOf(current)):[];
+}
+export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ');

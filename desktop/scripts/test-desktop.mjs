@@ -17,7 +17,7 @@ globalThis.window={__TAURI__:{core:{invoke:async(name,args={})=>{
  if(name==='desktop_clear_auth')return;
  throw Error('Unexpected command '+name);
 }}},dispatchEvent(){}};
-const {desktop,bindScrollIndicators,bindToolbarWheel,fitPaneWidths,resizePaneWidth,bindPaneResize,bindFolderToggle}=await import('../frontend/desktop.js');
+const {desktop,bindScrollIndicators,bindToolbarWheel,fitPaneWidths,resizePaneWidth,bindPaneResize,bindFolderToggle,bindSettingsMouseBack}=await import('../frontend/desktop.js');
 await desktop.init();assert.equal(document.body.dataset.portable,'true');assert.equal(await desktop.read(),null);
 await desktop.write({schema:1,device:'test',prefs:{},records:{id:{kind:'note'}}});
 assert.equal((await desktop.read()).records.id.kind,'note');
@@ -177,8 +177,9 @@ for(const denied of ['canceled','unavailable','busy','denied','unknown']){
  answer=denied;assert.equal(await auth.authenticateFolder('remove'),false);
 }
 assert.ok(notices.some(m=>m.includes('Windows Hello is unavailable')));
-answer='verified';focused=false;assert.equal(await auth.authenticateFolder(),false);
-focused=true;visibility='hidden';assert.equal(await auth.authenticateFolder(),false);
+answer='verified';focused=false;assert.equal(await auth.authenticateFolder(),true);
+focused=true;visibility='hidden';assert.equal(await auth.authenticateFolder(),true);
+answer='inactive';assert.equal(await auth.authenticateFolder(),false);assert.ok(notices.includes('Return to Notepad and try again.'));answer='verified';
 visibility='visible';assert.equal(await auth.authenticateFolder('export'),true);
 assert.doesNotMatch(app,/Protected folder\. Unlock it on an Android device/);
 assert.match(app,/items\.push\(\[locked\?'Unlock folder':'Lock folder'/);
@@ -187,7 +188,7 @@ console.log('PASS Windows Hello folder grants only after successful foreground v
 
 // Wide sidebar collapse preserves the actual notebook view and the original pane width.
 const toggleClasses=new Set(),toggleEvents=[];
-const toggleMain={clientWidth:1200,classList:{toggle:(c,on)=>on?toggleClasses.add(c):toggleClasses.delete(c)},dispatchEvent:e=>toggleEvents.push(e.type)};
+const toggleMain={clientWidth:1200,classList:{toggle:(c,on)=>on?toggleClasses.add(c):toggleClasses.delete(c),add:c=>toggleClasses.add(c),remove:c=>toggleClasses.delete(c)},dispatchEvent:e=>toggleEvents.push(e.type)};
 const hideFolders={...mockControl(),focus(){}},showFolders={...mockControl(),focus(){}};
 let drawerClosed=false;
 const toggleDoc={getElementById:id=>({main:toggleMain,hideFolders,showFolders,drawerScrim:{click(){drawerClosed=true}}})[id]};
@@ -202,5 +203,18 @@ assert.match(html,/<div class="pane-heading"><h1>Folders<\/h1><button id="folder
 assert.match(html,/<div class="pane-heading"><h1 id="heading">All Notes<\/h1><button id="newNote" class="icon-btn"/);
 assert.doesNotMatch(html,/<summary>Advanced settings<\/summary>/);
 assert.match(app,/syncAdvanced'\)\.hidden=!manual/);
-assert.match(css,/main\.folders-collapsed #folders/);
+assert.match(css,/main\.folders-collapsed #desktopFoldersFrame #folders/);
+assert.match(css,/main\.folders-transitioning\{transition:grid-template-columns/);
 console.log('PASS collapsible sidebar, restored widths, header creation controls and simplified account settings');
+
+// A settings mouse-Back goes up one level; Forward never navigates.
+const mouseHandlers={},mouseSettings={open:true};
+let backs=0;
+bindSettingsMouseBack({getElementById:()=>mouseSettings,addEventListener:(name,fn)=>mouseHandlers[name]=fn},()=>{backs++;if(backs===2)mouseSettings.open=false;});
+const mouseEvent=button=>({button,prevented:false,stopped:false,preventDefault(){this.prevented=true},stopPropagation(){this.stopped=true}});
+let e=mouseEvent(4);mouseHandlers.pointerdown(e);assert.equal(backs,0);assert.equal(e.prevented,true);
+e=mouseEvent(3);mouseHandlers.pointerdown(e);assert.equal(backs,1);assert.equal(e.prevented,true);
+e=mouseEvent(3);mouseHandlers.pointerdown(e);assert.equal(backs,2);assert.equal(mouseSettings.open,false);
+e=mouseEvent(3);mouseHandlers.auxclick(e);assert.equal(e.prevented,true);
+e=mouseEvent(3);mouseHandlers.pointerdown(e);assert.equal(e.prevented,false);
+console.log('PASS settings mouse Back and no Forward navigation');

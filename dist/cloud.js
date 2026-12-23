@@ -106,6 +106,15 @@ async function request(url,init={}){
   }finally{clearTimeout(timeout);}
  }
 }
+// Fetch only the signed-in Drive user's email using the existing app-data scope.
+export async function cloudAccountEmail(){
+ if(!connected('google'))return '';
+ const generation=authGeneration,key=auth.key;
+ const result=await (await request('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)')).json();
+ if(generation!==authGeneration||auth?.provider!=='google'||auth?.key!==key||!connected('google'))return '';
+ const email=result?.user?.emailAddress;
+ return typeof email==='string'&&email.length<=320&&email.includes('@')?email:'';
+}
 const googleBase='https://www.googleapis.com/drive/v3/files';
 const dropboxBase='https://api.dropboxapi.com/2/files/';
 const contentBase='https://content.dropboxapi.com/2/files/';
@@ -145,3 +154,4 @@ async function cloudWriteNamed(provider,name,data,files){
   await request(contentBase+'upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','Dropbox-API-Arg':JSON.stringify({path:'/'+name,mode:'overwrite',autorename:false,mute:true})},body});
  }
 }
+

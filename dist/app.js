@@ -1,9 +1,10 @@
+import {releaseForVersion,releaseHistoryThrough,releaseHeading} from './changelog.js';
 import {continueChecklist} from './checklist.js';
 import {createHistory} from './history.js';
 import {createAccountNoteKey,createNoteKey,sealNote,openSealedNote,openWithRecoveryKey,isRecoveryKey,recoveryKeyFromPassword} from './lock.js';
 import {createMarkdownArchive,readZip} from './backup.js';
 import {uid,emptyState,normalizeFont,edit,mergeRecords,snapshot,validateSnapshot,listVersions,imageWidth,cloudReceipt,receiptContains,receiptMatches,folderIsLocked,editFolder,migrateFolderLocks} from './model.js';
-import {authorize,connected,clearAuth,restoreAuth,handleRedirect,loadGoogle,cloudList,cloudRead,cloudWrite,cloudWriteRecovery,isNoteSnapshot,recoveryName,redirectUri,nativeAvailable,nativeConfig,refreshNativeAuth,reauthorizationRequired,pendingDropboxCode,completeDropboxCode} from './cloud.js';
+import {authorize,connected,clearAuth,restoreAuth,handleRedirect,loadGoogle,cloudAccountEmail,cloudList,cloudRead,cloudWrite,cloudWriteRecovery,isNoteSnapshot,recoveryName,redirectUri,nativeAvailable,nativeConfig,refreshNativeAuth,reauthorizationRequired,pendingDropboxCode,completeDropboxCode} from './cloud.js';
 const $=id=>document.getElementById(id), icon=id=>'<svg aria-hidden="true"><use href="#i-'+id+'"/></svg>';
 let db,state,folder='all',selected=null,draft=null,saveTimer,dirty=false,sort='updated',busy=false,syncTimer,installPrompt,toastTimer,entryCallback;
 let queue=Promise.resolve(), storageError=false, unlocked=null, secureTail=Promise.resolve(true), navigating=false, pickingAttachment=false, pendingSecureEdits=0, cloudSessionEpoch=0, syncFailed=false;
@@ -191,7 +192,7 @@ function updateListControls(){
  const has=selectionKeys.size>0,trash=folder==='trash',count=selectionKeys.size;
  $('list').classList.toggle('trash-view',trash);$('list').classList.toggle('selecting-view',selectionMode);$('noteCount').hidden=selectionMode;
  $('selectionCount').hidden=!selectionMode;$('selectionCount').textContent=count+' selected';
- $('foldersBack').setAttribute('aria-label',selectionMode?'Cancel selection':'Back to folders');$('foldersBack').innerHTML=icon(selectionMode?'close':'chevron');
+ $('foldersBack').setAttribute('aria-label',selectionMode?'Cancel selection':'Show folders');$('foldersBack').innerHTML=icon(selectionMode?'close':'sidebar');
  $('selectNotes').hidden=selectionMode;$('selectNotes').disabled=!lastRenderedList.length;
  $('selectAllNotes').hidden=!selectionMode;$('selectAllNotes').disabled=!lastRenderedList.length;
  $('selectAllNotes').setAttribute('aria-label',lastRenderedList.length&&selectionKeys.size===lastRenderedList.length?'Deselect all notes':'Select all notes');
@@ -1136,11 +1137,31 @@ function applyTheme(){
 window.mementoSystemThemeChanged=dark=>{nativeSystemDark=!!dark;if(state?.prefs.mode==='system')applyTheme();};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(state?.prefs.mode==='system'&&nativeSystemDark===undefined)applyTheme();});
 // Local bundled release notes: shown once per installed version, no network or background task.
+function renderReleaseNotes(list,release,withIcons=false){
+ const notes=release?.notes?.length?release.notes:['No release notes were published.'];
+ list.replaceChildren(...notes.map(note=>{
+  const item=el('li');
+  if(withIcons){item.innerHTML=icon('check');item.append(el('span','',note));}
+  else item.textContent=note;
+  return item;
+ }));
+}
+function renderWhatsNew(version){renderReleaseNotes($('whatsNewList'),releaseForVersion(version),true);}
+let renderedChangelogVersion='';
+function renderChangelog(){
+ const version=installedVersion();if(renderedChangelogVersion===version)return;
+ const entries=releaseHistoryThrough(version);
+ $('changelogEntries').replaceChildren(...entries.map(release=>{
+  const article=el('article','changelog-release'),heading=el('h5','',releaseHeading(release)),date=el('time','muted',new Date(release.date+'T12:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})),list=el('ul');
+  date.dateTime=release.date;renderReleaseNotes(list,release);article.append(heading,date,list);return article;
+ }));
+ renderedChangelogVersion=version;
+}
 let startupReady=false;
 function installedVersion(){return nativeConfig().version||'0.20.1';}
 function showWhatsNew(){
  if(!state||$('whatsNewDialog').open)return;
- $('whatsNewVersion').textContent='Version '+installedVersion();$('whatsNewDialog').showModal();
+ $('whatsNewVersion').textContent='Version '+installedVersion();renderWhatsNew(installedVersion());$('whatsNewDialog').showModal();
  if(state.prefs.whatsNewVersion!==installedVersion()){state.prefs.whatsNewVersion=installedVersion();persist().catch(()=>{});}
 }
 function maybeShowWhatsNew(){
@@ -1202,6 +1223,8 @@ function openSettingsPage(page){
  $('settingsMenu').hidden=!!page;
  for(const row of $('settingsMenu').children){const section=settings.querySelector('[data-settings="'+row.dataset.page+'"]');row.hidden=!!section?.hidden;}
  settings.querySelector('.settings-content').scrollTop=0;
+ if(page==='about')renderChangelog();
+ if(page==='account')updateGoogleAccountEmail();
 }
 $('settingsMenu').onclick=e=>{const b=e.target.closest('[data-page]');if(b)openSettingsPage(b.dataset.page);};
 settings.addEventListener('cancel',e=>{if(settingsPage){e.preventDefault();openSettingsPage('');}});
@@ -1221,6 +1244,32 @@ $('autoSync').onchange=()=>{state.prefs.autoSync=$('autoSync').checked;save();};
 function updateCloudPanel(){const p=state.prefs.provider;const cfg=nativeConfig();const nativeReady=nativeAvailable()&&(p==='google'&&cfg.google!==false||p==='dropbox'&&cfg.dropboxKey);$('syncAdvanced').hidden=p==='none'||!!nativeReady;$('keyLabel').hidden=!!nativeReady;$('cloudConfig').hidden=p==='none';$('cloudAdvanced').hidden=p==='none';if(p==='none'){syncUI();return;}$('keyLabel').firstChild.textContent=p==='google'?'Google OAuth client ID':'Dropbox app key';$('clientKey').value=state.prefs[p]||'';const setup=$('cloudSetup');setup.replaceChildren();if(nativeReady){setup.append(el('p','muted',p==='google'?'Use your Android Google account. Drive permission must be granted.':'Use your Dropbox account.'));if(p==='google'){const d=el('details');d.append(el('summary','','One-time developer registration'),el('p','','In Google Cloud, enable Drive API, configure consent and publish the app, or add your email as a test user while testing. Create an Android OAuth client using:'));d.append(el('p','','Package: '+(cfg.packageName||'com.memento.notes')),el('p','','SHA-1: '+(cfg.sha1||'Read the signing certificate fingerprint from the APK.')));const a=el('a','','Google Cloud Console');a.href='https://console.cloud.google.com/apis/credentials';a.target='_blank';a.rel='noopener noreferrer';a.onclick=e=>{e.preventDefault();window.MementoNative.openExternal(a.href);};d.append(a);setup.append(d);}syncUI();return;}if(nativeAvailable()&&p==='google'){setup.append(el('p','muted','Google Drive authorization is not available in this build.'));syncUI();return;}const details=el('details');details.append(el('summary','','One-time account setup'));const p1=el('p','',p==='google'?'Create a Web application OAuth client in Google Cloud Console, enable Drive API, and add your own account as a test user if required. Add this authorized JavaScript origin:':'Create a Scoped access app with App folder access in Dropbox App Console. Enable files.content.read, files.content.write and files.metadata.read. Registration details:');const link=el('a','',p==='google'?'Google Cloud Console':'Dropbox App Console');link.href=p==='google'?'https://console.cloud.google.com/apis/credentials':'https://www.dropbox.com/developers/apps';link.target='_blank';link.rel='noopener noreferrer';if(nativeAvailable())link.onclick=e=>{e.preventDefault();window.MementoNative.openExternal(link.href);};const address=el('p','',p==='google'?location.origin:nativeAvailable()?'Native fallback: no redirect URI is needed.':redirectUri());details.append(p1,address,link,el('p','','Paste the app ID/key above (not a secret), then connect. Use the same app ID and account on your other devices.'));setup.append(details);if(p==='google'&&!nativeAvailable())loadGoogle().catch(()=>{});syncUI();}
 function resetCloudReceipts(){
  if(!state)return;cloudSessionEpoch++;state.prefs.cloudReceipts={};state.lastSync={};syncFailed=false;
+}
+// Session-only cache; never write an account address into local notes or cloud snapshots.
+let googleEmailLookup=null;
+function updateGoogleAccountEmail(){
+ const label=$('accountEmail');
+ if(!state||state.prefs.provider!=='google'||reauthorizationRequired()||!(connected('google')||hasStoredAuth('google'))){
+  googleEmailLookup=null;label.textContent='';label.hidden=true;return;
+ }
+ const key=state.prefs.google,epoch=cloudSessionEpoch;
+ if(!googleEmailLookup||googleEmailLookup.key!==key||googleEmailLookup.epoch!==epoch)googleEmailLookup={key,epoch,email:'',pending:false,lastAttempt:0};
+ const lookup=googleEmailLookup;
+ label.textContent=lookup.email;label.hidden=!lookup.email;
+ if(lookup.email||lookup.pending||busy||!settings.open||settingsPage!=='account'||!foreground()||!navigator.onLine||Date.now()-lookup.lastAttempt<30000)return;
+ lookup.pending=true;lookup.lastAttempt=Date.now();
+ const current=()=>lookup===googleEmailLookup&&epoch===cloudSessionEpoch&&state.prefs.provider==='google'&&state.prefs.google===key&&!reauthorizationRequired();
+ void (async()=>{
+  try{
+   if(!connected('google'))await refreshNativeAuth('google',key);
+   if(!current())return;
+   const email=await cloudAccountEmail();
+   if(current()){lookup.email=email;label.textContent=email;label.hidden=!email;}
+  }catch{}finally{
+   lookup.pending=false;
+   if(lookup===googleEmailLookup&&reauthorizationRequired()){label.textContent='';label.hidden=true;}
+  }
+ })();
 }
 function renderCloudBadge(badge,text,value,success=false){
  const b=$(badge),t=$(text);if(t.textContent!==value)t.textContent=value;
@@ -1247,7 +1296,7 @@ function updateFolderSync(){
  const [value,success]=syncBadgeState(available&&!dirty&&!pendingSecureEdits&&receiptMatches(receipt,state.prefs[p],state.records),p,available);
  renderCloudBadge('folderSyncBadge','syncMini',value,success);
 }
-function syncUI(message){if(!state)return;const p=state.prefs.provider,ok=connected(p),saved=hasStoredAuth(p),reconnect=reauthorizationRequired(),linked=ok||saved&&!reconnect;$('dropboxCode').hidden=p!=='dropbox'||!pendingDropboxCode()||ok;$('connect').hidden=linked;$('connect').textContent=saved?'Reconnect':'Connect';$('disconnect').hidden=!ok&&!saved;$('syncNow').hidden=!ok&&!saved;$('syncNow').disabled=busy;$('accountBtn').hidden=ok||saved;$('syncStatus').textContent=message||(busy?'Syncing…':p==='none'?'Local storage only':linked?'Connected'+(state.lastSync[p]?' · last sync '+new Date(state.lastSync[p]).toLocaleString():' · ready to sync'):saved?'Reconnect to restore cloud access.':'Not connected. Your notes are still on this device.');$('accountLabel').textContent=p==='none'?'Local account · notes stay on this device.':(p==='google'?'Google Drive':'Dropbox')+(linked?' · connected':saved?' · reconnect required':' · not connected');updateEditorSync();updateFolderSync();}
+function syncUI(message){if(!state)return;const p=state.prefs.provider,ok=connected(p),saved=hasStoredAuth(p),reconnect=reauthorizationRequired(),linked=ok||saved&&!reconnect;$('dropboxCode').hidden=p!=='dropbox'||!pendingDropboxCode()||ok;$('connect').hidden=linked;$('connect').textContent=saved?'Reconnect':'Connect';$('disconnect').hidden=!ok&&!saved;$('syncNow').hidden=!ok&&!saved;$('syncNow').disabled=busy;$('accountBtn').hidden=ok||saved;$('syncStatus').textContent=message||(busy?'Syncing…':p==='none'?'Local storage only':linked?'Connected'+(state.lastSync[p]?' · last sync '+new Date(state.lastSync[p]).toLocaleString():' · ready to sync'):saved?'Reconnect to restore cloud access.':'Not connected. Your notes are still on this device.');$('accountLabel').textContent=p==='none'?'Local account · notes stay on this device.':(p==='google'?'Google Drive':'Dropbox')+(linked?' · connected':saved?' · reconnect required':' · not connected');updateGoogleAccountEmail();updateEditorSync();updateFolderSync();}
 async function connectProvider(){const p=state.prefs.provider,cfg=nativeConfig(),key=nativeAvailable()&&p==='google'?'native-google':nativeAvailable()&&p==='dropbox'&&cfg.dropboxKey?cfg.dropboxKey:$('clientKey').value.trim();if(!key){$('syncAdvanced').hidden=false;$('syncAdvanced').open=true;toast('Complete the account setup below.');return;}try{resetCloudReceipts();state.prefs[p]=key;const saving=persist();if(p==='dropbox')await saving;await authorize(p,key);await saving;syncUI();await sync();}catch(e){syncUI(e.message);toast(e.message);}}
 $('connect').onclick=connectProvider;
 $('accountBtn').onclick=()=>{settings.close();$('account').showModal();};
@@ -1329,7 +1378,7 @@ async function importPendingShare(){
 }
 window.mementoShareReady=()=>importPendingShare();
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',()=>queueMicrotask(importPendingShare));
-window.mementoForeground=active=>{nativeForeground=!!active;if(!active){dismissNativeMenu();cancelSyncTimers();if(state&&!pickingAttachment&&!nativeUnlockRequest)relockFolder();}else if(state){scheduleSync();maybeShowWhatsNew();maybeOfferUpdate();startAutomaticUpdateCheck();importPendingShare();}};
+window.mementoForeground=active=>{nativeForeground=!!active;if(!active){dismissNativeMenu();cancelSyncTimers();if(state&&!pickingAttachment&&!nativeUnlockRequest)relockFolder();}else if(state){updateGoogleAccountEmail();scheduleSync();maybeShowWhatsNew();maybeOfferUpdate();startAutomaticUpdateCheck();importPendingShare();}};
 window.addEventListener('online',()=>{if(state){syncUI();scheduleSync();}});
 window.addEventListener('offline',()=>{if(state)syncUI();});
 document.addEventListener('visibilitychange',()=>{
@@ -1349,6 +1398,6 @@ $('importFile').onchange=async()=>{const f=$('importFile').files[0];$('importFil
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});
 $('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else{toast('Use your browser menu to install Notepad.');}};
 async function init(){try{db=await openDb();state=await readDb();if(!state){state=emptyState();state.prefs.whatsNewVersion=installedVersion();await putState(state);}state.prefs={...emptyState().prefs,...state.prefs};if(migrateFolderLocks(state))await persist();if(nativeConfig().lightPalette&&!state.prefs.accountChosen)state.prefs.color='dynamic';applyTheme();renderFolders();renderList();clearEditor();view('list');restoreAuth(state.prefs.provider,state.prefs[state.prefs.provider]);syncUI();if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});if(!nativeAvailable()&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{console.warn('Offline installation unavailable');});try{if(await handleRedirect()){showSettings();openSettingsPage('account');syncUI();await sync();}else scheduleSync();if(!state.prefs.accountChosen&&Object.keys(state.records).length===0){$('account').showModal();}}catch(e){showSettings();openSettingsPage('account');syncUI(e.message);toast(e.message);}startupReady=true;maybeShowWhatsNew();maybeOfferUpdate();startAutomaticUpdateCheck();importPendingShare();}catch(e){toast('Local storage unavailable. Please allow browser storage and reload.');document.querySelectorAll('main button').forEach(b=>b.disabled=true);}}
-window.mementoBack=()=>{if(dismissNativeMenu())return true;for(const d of [...document.querySelectorAll('dialog[open]')].reverse()){if(d===menu)closeMenu();else if(d===photoViewer)closePhoto();else if(d===settings&&settingsPage)openSettingsPage('');else d.close();return true;}const v=$('main').dataset.view;if(v==='editor'&&mobileKeyboard&&keyboardShown){document.activeElement?.blur();return true;}if(v==='editor'){leaveEditor('list');return true;}if(v==='list'){if(selectionMode){clearSelection();renderList();}else leaveEditor('folders');return true;}if(v==='folders'){view('list');return true;}return false;};
+window.mementoBack=()=>{if(dismissNativeMenu())return true;for(const d of [...document.querySelectorAll('dialog[open]')].reverse()){if(d===menu)closeMenu();else if(d===photoViewer)closePhoto();else if(d===settings&&settingsPage)openSettingsPage('');else d.close();return true;}const v=$('main').dataset.view;if(v==='editor'&&mobileKeyboard&&keyboardShown){document.activeElement?.blur();return true;}if(v==='editor'){leaveEditor('list');return true;}if(v==='list'){if(selectionMode){clearSelection();renderList();return true;}return false;}if(v==='folders'){view('list');return true;}return false;};
 init();
 
