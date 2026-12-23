@@ -66,6 +66,21 @@ const server=http.createServer((req,res)=>{
   await page.locator('#notes').evaluate(node=>node.dispatchEvent(new Event('scroll')));
   assert.ok(await page.locator('#notes').evaluate(node=>node.classList.contains('scroll-active')));
   await page.waitForFunction(()=>!document.querySelector('#notes').classList.contains('scroll-active'));
+  // The word counter is only a corner overlay; it must not consume a full footer row.
+  const statsLayout=()=>page.locator('#editing').evaluate(editing=>{
+   const scroll=editing.querySelector('#noteScroll'),stats=editing.querySelector('#noteStats'),content=editing.querySelector('#noteContent');
+   return {position:getComputedStyle(stats).position,scrollBottom:scroll.getBoundingClientRect().bottom,editorBottom:editing.getBoundingClientRect().bottom,statsWidth:stats.getBoundingClientRect().width,editorWidth:editing.getBoundingClientRect().width,paddingBottom:parseFloat(getComputedStyle(content).paddingBottom)};
+  });
+  const stats=await statsLayout();
+  assert.equal(stats.position,'absolute','counter floats instead of reserving a footer');
+  assert.ok(Math.abs(stats.scrollBottom-stats.editorBottom)<1,'notes scroll to bottom edge');
+  assert.ok(stats.statsWidth<stats.editorWidth,'counter occupies only a corner');
+  assert.ok(stats.paddingBottom>=30,'final line can scroll clear of badge');
+  await page.locator('#noteStats').evaluate(e=>e.hidden=true);
+  const noStats=await statsLayout();
+  assert.ok(Math.abs(noStats.scrollBottom-stats.scrollBottom)<1,'hiding the badge does not change the scroll viewport');
+  assert.ok(noStats.paddingBottom<stats.paddingBottom,'extra end padding removed when count hidden');
+  await page.locator('#noteStats').evaluate(e=>e.hidden=false);
   const width=()=>page.locator('#desktopFoldersFrame').evaluate(node=>node.getBoundingClientRect().width);
   const expanded=await width();assert.ok(expanded>=165,'initial folder width');
   const start=await page.locator('#main').evaluate(e=>e.getBoundingClientRect().left);

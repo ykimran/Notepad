@@ -61,3 +61,6 @@ assert.equal(state.prefs.showNoteStats,true);assert.equal(nodes.noteStats.hidden
 delete state.prefs.showNoteStats;ctx.updateNoteStats();assert.equal(nodes.noteStats.hidden,false);
 assert.match(script,/\$\('noteStatsToggle'\)\.checked=p\.showNoteStats!==false/);
 console.log('PASS saved counter visibility, defaults for older installations, instant toggle, and disabled counting');
+
+assert.match(css,/\.note-stats\{position:absolute;right:4px;bottom:0;/);
+assert.match(css,/#editing:has\(>\.note-stats:not\(\[hidden\]\)\) #noteContent\{padding-bottom:38px\}/);

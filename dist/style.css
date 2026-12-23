@@ -288,7 +288,9 @@ html,body,button,[role="button"],a,input,select,label,summary{-webkit-tap-highli
 .note-dates time{color:var(--muted)}
 #editing.keyboard-open .note-dates{display:none}
 #editorModified{display:none}
-.note-stats{position:relative;z-index:1;flex:none;align-self:flex-end;display:flex;align-items:center;gap:8px;padding:4px 9px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:var(--paper);color:var(--muted);font-size:11px;line-height:1.3;font-variant-numeric:tabular-nums;user-select:none;white-space:nowrap;pointer-events:none}
+.note-stats{position:absolute;right:4px;bottom:0;z-index:1;display:flex;align-items:center;gap:8px;padding:4px 9px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:var(--paper);color:var(--muted);font-size:11px;line-height:1.3;font-variant-numeric:tabular-nums;user-select:none;white-space:nowrap;pointer-events:none}
+/* Let the document extend behind the badge, but leave the final line scrollable above it. */
+#editing:has(>.note-stats:not([hidden])) #noteContent{padding-bottom:38px}
 
 #settings #amoledOption{width:100%;margin:0}
 
