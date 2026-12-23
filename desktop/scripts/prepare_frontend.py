@@ -45,7 +45,7 @@ s = re.sub(r'(id="(?:aboutVersion|whatsNewVersion)"[^>]*>Version )[^<]+', lambda
 s = segment(s, '<ul class="release-notes">', '</ul></dialog>', '''<ul class="release-notes">
 <li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>Integrated window title bar</strong><small>Window controls and title follow Notepad’s light, dark, and AMOLED themes.</small></span></li>
 <li><svg aria-hidden="true"><use href="#i-cloud"/></svg><span><strong>Cross-device sync</strong><small>Use the same cloud app and account as Android.</small></span></li>
-<li><svg aria-hidden="true"><use href="#i-shield"/></svg><span><strong>Desktop preview</strong><small>Fingerprint-protected notes stay encrypted; unlock on Android.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-shield"/></svg><span><strong>Desktop preview</strong><small>Folder access protection syncs. Fingerprint-protected notes and folders require unlocking on Android.</small></span></li>
 ''')
 # The Windows desktop instance, not the installable web version.
 s = replacement(s, '<button id="install" class="settings-pill">Install app</button>', '<button id="install" class="settings-pill" hidden>Install app</button>')
@@ -55,7 +55,7 @@ p = out / "cloud.js"
 s = "import {desktop} from './desktop.js';\n" + p.read_text(encoding="utf-8")
 s = replacement(s, "JSON.parse(window.MementoNative.configuration()):{}", "JSON.parse(window.MementoNative.configuration()):desktop.info")
 # Replace entire function to avoid unreachable native-only code and comments.
-s = segment(s, "export async function refreshNativeAuth(", "\n\nexport const connected", "export async function refreshNativeAuth(provider,key,staleToken=''){if(connected(provider)&&!staleToken)return true;const generation=authGeneration;const result=await desktop.refresh(provider,key);if(generation!==authGeneration)throw Error('Cloud account changed.');acceptAuth(provider,key,result.token,result.expiresIn);return true;}")
+s = segment(s, "export async function refreshNativeAuth(", "\n\nexport const connected", "export async function refreshNativeAuth(provider,key,staleToken=''){if(connected(provider)&&!staleToken)return true;const generation=authGeneration;let result;try{result=await desktop.refresh(provider,key);}catch(e){if(generation===authGeneration&&e.message==='Cloud authorization expired. Reconnect in Settings.'){forgetAccess();needsReconnect=true;}throw e;}if(generation!==authGeneration)throw Error('Cloud account changed.');acceptAuth(provider,key,result.token,result.expiresIn);return true;}")
 s = replacement(s, "export const clearAuth=()=>{authGeneration++;", "export const clearAuth=()=>{desktop.clearAuth();authGeneration++;")
 s = replacement(s, "try{sessionStorage.setItem('memento-auth',JSON.stringify(auth))}catch{}", "// Desktop access tokens remain in memory; refresh tokens use Windows credentials.")
 s = replacement(s, "try{const a=JSON.parse(sessionStorage.getItem('memento-auth'));if(a?.expires>Date.now())auth=a;}catch{}", "sessionStorage.removeItem('memento-auth');")
@@ -121,7 +121,7 @@ s=segment(s,"function updateCloudPanel(){","function resetCloudReceipts()",'''fu
  const link=el('a','',p==='google'?'Google Cloud Console':'Dropbox App Console');link.href=p==='google'?'https://console.cloud.google.com/apis/credentials':'https://www.dropbox.com/developers/apps';
  link.onclick=e=>{e.preventDefault();desktop.open(link.href).catch(e=>toast(e.message));};
  details.append(link);setup.append(details);
- if(desktop.info.portable)setup.append(el('p','muted','Portable mode: sign-in is kept only during this session.'));
+ if(desktop.info.portable)setup.append(el('p','muted','Portable mode: authorization is saved in Windows Credential Manager for this notebook on this PC, never inside the portable folder.'));
  syncUI();
 }
 ''')
@@ -135,10 +135,16 @@ s=segment(s,"$('checkUpdate').onclick=()=>{","// Keep the existing settings inpu
  }catch(e){window.mementoUpdateStatus(e.message,false);}
 };
 ''')
+# An explicit first sync waits for the user's return from the browser, even
+# when periodic sync is disabled. The app remains local-first.
+s=replacement(s,"await authorize(p,key);await saving;syncUI();await sync();","await authorize(p,key);await saving;syncUI();if(foreground())await sync();else desktopSyncOnFocus=true;")
+s=replacement(s,"function updateToolbarVisibility(){","function updateToolbarVisibility(){")
+s=replacement(s,"const mobileKeyboard=(nativeAvailable()&&!!nativeConfig().packageName)||matchMedia('(pointer:coarse) and (max-width:850px)').matches;","const mobileKeyboard=false;")
 # Native account/disk bridge is never installed on desktop. Keep all Android code out of the generated active paths.
-s=replacement(s,"\ninit();",'''window.addEventListener('notepad-desktop-auth-changed',()=>{if(state){syncUI();scheduleSync();}});
+s=replacement(s,"\ninit();",'''let desktopSyncOnFocus=false;
+window.addEventListener('notepad-desktop-auth-changed',()=>{if(state){syncUI();scheduleSync();}});
 window.addEventListener('notepad-desktop-error',e=>toast(e.detail||'Desktop operation failed'));
-window.addEventListener('focus',()=>{nativeForeground=true;if(state)scheduleSync();});
+window.addEventListener('focus',()=>{nativeForeground=true;if(state){if(desktopSyncOnFocus){desktopSyncOnFocus=false;sync();}else scheduleSync();}});
 window.addEventListener('blur',()=>{nativeForeground=false;cancelSyncTimers();});
 document.addEventListener('click',e=>{
  const link=e.target.closest?.('a[href]');
@@ -161,3 +167,4 @@ window.notepadPrepareClose=async()=>{
 init();''')
 p.write_text(s, encoding="utf-8")
 print("Desktop frontend generated.")
+

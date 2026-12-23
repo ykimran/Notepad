@@ -1,6 +1,6 @@
 {
   "name": "notepad-desktop",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "scripts": {
     "build": "tauri build",
@@ -10,3 +10,4 @@
     "@tauri-apps/cli": "^2.9.0"
   }
 }
+

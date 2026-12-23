@@ -64,6 +64,45 @@ public class NotesHostActivity extends ComponentActivity {
     private volatile String activeAuthId="";
     private String googlePendingId="",dropboxPendingId="";
     private boolean imeVisible=false;
+    private final ArrayDeque<JSONObject> pendingShares=new ArrayDeque<>();
+    private static final int SHARE_LIMIT=8_000_000;
+    // Only content URIs granted by the sending app are opened. Never accept
+    // file paths or arbitrary URLs, or launch shared markup as executable code.
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);setIntent(intent);receiveShare(intent);
+    }
+    private void receiveShare(Intent intent){
+        if(intent==null||!Intent.ACTION_SEND.equals(intent.getAction()))return;
+        final String id=UUID.randomUUID().toString();
+        final String mime=intent.getType();
+        final CharSequence chars=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        final String text=chars==null?"":chars.toString().substring(0,Math.min(chars.length(),200_000));
+        final android.os.Parcelable extra=intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        final Uri stream=extra instanceof Uri?(Uri)extra:null;
+        // Consume this intent once so a recreated activity won't import it again.
+        intent.setAction(Intent.ACTION_MAIN);
+        executor.execute(()->{
+            try{
+                JSONObject share=new JSONObject();share.put("id",id);share.put("text",text);
+                if(stream!=null&&"content".equals(stream.getScheme())&&mime!=null&&mime.startsWith("image/")){
+                    String type=getContentResolver().getType(stream);
+                    if(type==null)type=mime;
+                    if(!Arrays.asList("image/png","image/jpeg","image/webp","image/gif").contains(type))throw new IOException("Unsupported image");
+                    ByteArrayOutputStream data=new ByteArrayOutputStream();
+                    try(InputStream in=getContentResolver().openInputStream(stream)){
+                        if(in==null)throw new IOException("Cannot read shared image");
+                        byte[] buffer=new byte[16384];int count;
+                        while((count=in.read(buffer))!=-1){if(data.size()+count>SHARE_LIMIT)throw new IOException("Shared image exceeds 8 MB");data.write(buffer,0,count);}
+                    }
+                    JSONObject attachment=new JSONObject();attachment.put("id",UUID.randomUUID().toString());attachment.put("name","Shared image."+type.substring(6));attachment.put("type",type);
+                    attachment.put("data","data:"+type+";base64,"+Base64.encodeToString(data.toByteArray(),Base64.NO_WRAP));share.put("attachment",attachment);
+                }
+                if(text.isEmpty()&&!share.has("attachment"))throw new IOException("No supported shared content");
+                synchronized(pendingShares){if(pendingShares.size()>=4)throw new IOException("Too many pending shares");pendingShares.addLast(share);}
+                runOnUiThread(()->{if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoShareReady?.()",null);});
+            }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Could not import shared item. Use text or a supported image under 8 MB.",Toast.LENGTH_LONG).show());}
+        });
+    }
     private static class Export {
         File file; String name,mime; long bytes;
         Export(File f,String n,String m){file=f;name=n;mime=m;}
@@ -134,6 +173,7 @@ public class NotesHostActivity extends ComponentActivity {
         });
         appLock=new AppLock(this,shell,root);
         web.loadUrl(ORIGIN+"index.html");
+        if(saved==null)receiveShare(getIntent());
     }
     @android.annotation.TargetApi(30)
     private void applyEditorInsets(WindowInsets insets){
@@ -250,6 +290,13 @@ public class NotesHostActivity extends ComponentActivity {
     void setNotebookForeground(boolean active){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoForeground?.("+active+")",null);}
     void appLockStatus(boolean enabled,String message){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoAppLockStatus?.("+enabled+","+JSONObject.quote(message)+")",null);}
     private class Bridge {
+        @JavascriptInterface public String peekShare(){
+            if(appLock!=null&&appLock.locked())return "";
+            synchronized(pendingShares){JSONObject s=pendingShares.peekFirst();return s==null?"":s.toString();}
+        }
+        @JavascriptInterface public void acknowledgeShare(String id){
+            synchronized(pendingShares){JSONObject s=pendingShares.peekFirst();if(s!=null&&s.optString("id").equals(id))pendingShares.removeFirst();}
+        }
         @JavascriptInterface public boolean appLockEnabled(){return appLock!=null&&appLock.enabled();}
         @JavascriptInterface public String appLockDelay(){return appLock==null?"immediate":appLock.delay();}
         @JavascriptInterface public void setAppLockDelay(String delay){runOnUiThread(()->{if(appLock!=null)appLock.setDelay(delay);});}
@@ -350,3 +397,4 @@ public class NotesHostActivity extends ComponentActivity {
     @Override public void onBackPressed(){if(appLock!=null&&appLock.locked()){moveTaskToBack(true);return;}if(web!=null)web.evaluateJavascript("window.mementoBack&&window.mementoBack()",result->{if(!"true".equals(result))super.onBackPressed();});else super.onBackPressed();}
     @Override public void onDestroy(){if(appLock!=null)appLock.destroy();if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
 }
+

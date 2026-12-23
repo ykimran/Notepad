@@ -107,7 +107,7 @@ fn main() {
             })?;
             let profile=dir.join("webview");
             std::fs::create_dir_all(&profile)?;
-            app.manage(Desktop{storage:Arc::new(store),auth:Arc::new(Auth::new(portable)),portable,closing:AtomicBool::new(false)});
+            app.manage(Desktop{storage:Arc::new(store),auth:Arc::new(Auth::new(portable,&dir)),portable,closing:AtomicBool::new(false)});
             WebviewWindowBuilder::new(app,"main",WebviewUrl::App("index.html".into()))
                 .title(if portable {"Notepad (Portable)"} else {"Notepad"})
                 .decorations(false)
@@ -134,3 +134,4 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("Notepad could not start");
 }
+

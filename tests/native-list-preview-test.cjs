@@ -29,6 +29,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.locator('#settingsBtn').innerText(),'');
   await page.locator('#settingsBtn').click();
   await page.locator('#settings[open]').waitFor();
+  await page.locator('#settingsMenu [data-page=appearance]').click();
   assert.equal(await page.locator('#modeChoices [aria-pressed=true]').innerText(),'System');
   await page.locator('#modeChoices').getByRole('button',{name:'Dark',exact:true}).click();
   await page.locator('#amoledToggle').check();
@@ -37,9 +38,16 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.locator('body').evaluate(b=>b.classList.contains('dark')),false);
   await page.locator('#colorChoices').getByRole('button',{name:'Rose',exact:true}).click();
   assert.equal(await page.locator('body').getAttribute('data-color'),'rose');
+  await page.locator('#density').selectOption('compact');
+  assert.equal(await page.locator('body').getAttribute('data-density'),'compact');
+  await page.locator('#settings .settings-back').click();
+  await page.locator('#settingsMenu [data-page=privacy]').click();
   await page.locator('#lockChoices').getByRole('button',{name:'5 minutes',exact:true}).click();
   assert.equal(await page.locator('#lockChoices [aria-pressed=true]').innerText(),'5 minutes');
+  await page.locator('#settings .settings-back').click();
+  await page.locator('#settingsMenu [data-page=account]').click();
   assert.equal(await page.locator('#provider').inputValue(),'none');
+  await page.locator('#settings .settings-back').click();
   await page.locator('#settings .settings-back').click();
   await page.locator('.folder-row').first().click();
 
@@ -49,7 +57,9 @@ const server=http.createServer((req,res)=>{
   await page.locator('#done').click();
   await page.waitForFunction(()=>window.previewLists.at(-1)?.rows.some(r=>r.title==='Native preview test'));
   let row=await page.evaluate(()=>window.previewLists.at(-1).rows[0]);
-  assert.match(row.summary,/Search needle/);
+  assert.equal(row.summary,'Search needle');
+  assert.equal(await page.evaluate(()=>window.previewLists.at(-1).density),'compact');
+  assert.equal(await page.locator('.note-action').count(),0);
   await page.evaluate(()=>window.mementoNativeListAction('search','missing phrase',''));
   await page.waitForFunction(()=>window.previewLists.at(-1)?.rows.length===0);
   await page.evaluate(()=>window.mementoNativeListAction('search','needle',''));
@@ -118,3 +128,4 @@ const server=http.createServer((req,res)=>{
   console.log('PASS original editor, cached search, native preview actions, modal fallback and persisted note');
  } finally{if(browser)await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
+

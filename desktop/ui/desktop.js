@@ -8,6 +8,7 @@ async function guardedAuth(provider,clientId,command,args){
  const generation=epoch;authenticating=true;
  try{
   await clearing;
+  if(generation!==epoch)throw Error('Account changed. Connect again.');
   const result=await call(command,args);
   if(generation!==epoch)throw Error('Account changed. Connect again.');
   credential={provider,clientId,stored:result.stored};changed();return result;
@@ -15,7 +16,7 @@ async function guardedAuth(provider,clientId,command,args){
 }
 
 export const desktop = {
- info:{version:'0.1.1',portable:false},
+ info:{version:'0.1.2',portable:false},
  async init(){this.info=await call('desktop_info');document.body.dataset.desktop='true';document.body.dataset.portable=String(this.info.portable);const name=document.getElementById?.('desktopWindowName');if(name)name.textContent=this.info.portable?'Notepad (Portable)':'Notepad';},
  async read(){const data=await call('desktop_read');return data===null?null:JSON.parse(data);},
  write(notebook){return call('desktop_write',{notebook:JSON.stringify(notebook)});},
@@ -59,3 +60,4 @@ export const desktop = {
   return {version:release.tag_name.slice(9),url:'https://github.com/ykimran/Notepad/releases/tag/'+release.tag_name};
  }
 };
+

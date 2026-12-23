@@ -1,11 +1,24 @@
 import {validateLock} from './lock.js';
 export const uid=()=>crypto.randomUUID();
 export const imageWidth=value=>Number.isInteger(value)&&value>=10&&value<=100?value:undefined;
-export const emptyState=()=>({schema:1,device:uid(),seq:0,records:{},prefs:{color:'amber',mode:'system',amoled:false,provider:'none',google:'',dropbox:'',autoSync:true},lastSync:{}});
+export const emptyState=()=>({schema:1,device:uid(),seq:0,records:{},prefs:{color:'amber',mode:'system',amoled:false,density:'comfortable',provider:'none',google:'',dropbox:'',autoSync:true},lastSync:{}});
 export const dominates=(a,b)=>Object.keys(b).every(k=>(a[k]||0)>=b[k]);
 export function mergeHeads(a=[],b=[]){
- const byId=new Map([...a,...b].map(v=>[v.rev,v]));
+ const byId=new Map();
+ for(const v of [...a,...b]){
+  const prior=byId.get(v.rev);
+  // An older client may reupload the same revision without its lock flag.
+  // Never discard known protection solely because an optional field is absent.
+  const locked=prior?.value?.locked===true||v.value?.locked===true?true:typeof v.value?.locked==='boolean'?v.value.locked:prior?.value?.locked;
+  byId.set(v.rev,typeof locked==='boolean'?{...v,value:{...v.value,locked}}:v);
+ }
  const all=[...byId.values()];
+ for(let i=0;i<all.length;i++){
+  const h=all[i];if(typeof h.value?.locked==='boolean')continue;
+  const previous=all.filter(p=>p.rev!==h.rev&&typeof p.value?.locked==='boolean'&&dominates(h.clock,p.clock));
+  const latest=previous.filter(p=>!previous.some(q=>q.rev!==p.rev&&dominates(q.clock,p.clock)&&!dominates(p.clock,q.clock)));
+  if(latest.some(p=>p.value.locked===true))all[i]={...h,value:{...h.value,locked:true}};
+ }
  return all.filter(v=>!all.some(other=>other.rev!==v.rev&&dominates(other.clock,v.clock)&&!dominates(v.clock,other.clock))).sort((a,b)=>b.updated-a.updated||a.rev.localeCompare(b.rev));
 }
 export function mergeRecords(local,remote){
@@ -32,7 +45,7 @@ export function validateSnapshot(raw){
    const clock={};for(const [k,n] of Object.entries(h.clock)){if(!idPattern.test(k)||['__proto__','constructor','prototype'].includes(k)||!Number.isSafeInteger(n)||n<1)throw Error('Invalid clock');clock[k]=n;}
    const v=h.value;
    if(r.kind==='folder'){
-    if(typeof v.name!=='string'||v.name.length>80)throw Error('Invalid folder');return {rev:h.rev,updated:h.updated,clock,value:{name:v.name,deleted:!!v.deleted}};
+    if(typeof v.name!=='string'||v.name.length>80)throw Error('Invalid folder');return {rev:h.rev,updated:h.updated,clock,value:{name:v.name,deleted:!!v.deleted,...(typeof v.locked==='boolean'?{locked:v.locked}:{})}};
    }
    if(typeof v.title!=='string'||typeof v.body!=='string'||typeof v.folder!=='string'||(v.attachments!==undefined&&!Array.isArray(v.attachments)))throw Error('Invalid note');
    const lock=v.lock===undefined?null:validateLock(v.lock);
@@ -59,4 +72,29 @@ export function receiptMatches(receipt,key,records){
  if(receipt?.key!==key||!Array.isArray(receipt.heads))return false;
  const keys=new Set(receipt.heads),current=cloudHeadKeys(records);
  return keys.size===current.length&&current.every(k=>keys.has(k));
+}
+
+
+// Explicit folder changes join every observed head. Concurrent unseen lock
+// changes fail closed; legacy local flags migrate without exposing the folder.
+export function folderIsLocked(state,id){
+ return !!(state?.records[id]?.kind==='folder'&&state.records[id].heads.some(h=>h.value.locked===true))||
+   (Array.isArray(state?.prefs?.lockedFolders)&&state.prefs.lockedFolders.includes(id));
+}
+export function editFolder(state,id,value){
+ const existing=state.records[id],clock={};
+ for(const h of existing?.heads||[])for(const [device,sequence] of Object.entries(h.clock))clock[device]=Math.max(clock[device]||0,sequence);
+ state.seq=Math.max(state.seq,clock[state.device]||0)+1;clock[state.device]=state.seq;
+ const h={rev:uid(),clock,updated:Date.now(),value};
+ state.records[id]={kind:'folder',heads:[h]};return h;
+}
+export function migrateFolderLocks(state){
+ if(!Array.isArray(state.prefs.lockedFolders))return false;
+ const remaining=[];let changed=false;
+ for(const id of new Set(state.prefs.lockedFolders)){
+  const r=state.records[id];if(r?.kind!=='folder'||!r.heads.length){remaining.push(id);continue;}
+  if(!r.heads.some(h=>h.value.locked===true))editFolder(state,id,{...r.heads[0].value,locked:true});
+  changed=true;
+ }
+ state.prefs.lockedFolders=remaining;return changed;
 }

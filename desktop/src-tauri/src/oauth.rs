@@ -28,28 +28,29 @@ pub struct Token {
     stored: bool,
 }
 pub struct Auth {
-    portable: bool,
+    credential_scope: String,
     generation: AtomicU64,
     credentials: Mutex<HashMap<String, Credential>>,
 }
 impl Auth {
-    pub fn new(portable: bool) -> Self {
-        Self { portable, generation: AtomicU64::new(0), credentials: Mutex::new(HashMap::new()) }
+    pub fn new(portable: bool, data_dir: &std::path::Path) -> Self {
+        // Installed credentials keep their existing key. Each portable notebook
+        // gets a separate Windows-user credential namespace, not a file beside the EXE.
+        let credential_scope=if portable {format!("portable:{}:",data_dir.canonicalize().unwrap_or_else(|_|data_dir.to_path_buf()).display())} else {String::new()};
+        Self { credential_scope, generation: AtomicU64::new(0), credentials: Mutex::new(HashMap::new()) }
     }
 
-    fn entry(provider: &str) -> Result<keyring::Entry, String> {
-        keyring::Entry::new(SERVICE, provider).map_err(|_| "Windows Credential Manager is unavailable.".into())
+    fn entry(&self, provider: &str) -> Result<keyring::Entry, String> {
+        let account=format!("{}{}",self.credential_scope,provider);
+        keyring::Entry::new(SERVICE, &account).map_err(|_| "Windows Credential Manager is unavailable.".into())
     }
     fn cached(&self, provider: &str) -> Option<Credential> {
         let mut creds = self.credentials.lock().ok()?;
         if let Some(c) = creds.get(provider) { return Some(c.clone()); }
-        if !self.portable {
-            let raw = Self::entry(provider).ok()?.get_password().ok()?;
-            let c: Credential = serde_json::from_str(&raw).ok()?;
-            creds.insert(provider.to_string(), c.clone());
-            return Some(c);
-        }
-        None
+        let raw = self.entry(provider).ok()?.get_password().ok()?;
+        let c: Credential = serde_json::from_str(&raw).ok()?;
+        creds.insert(provider.to_string(), c.clone());
+        Some(c)
     }
     pub fn has(&self, provider: &str, client_id: &str) -> bool {
         valid_provider(provider) && self.cached(provider).is_some_and(|c| c.client_id == client_id && !c.refresh_token.is_empty())
@@ -58,11 +59,9 @@ impl Auth {
         self.generation.fetch_add(1, Ordering::SeqCst);
         let mut creds = self.credentials.lock().map_err(|_| "Credential state unavailable")?;
         creds.clear();
-        if !self.portable {
-            for name in ["google","dropbox"] {
-                if let Err(e) = Self::entry(name)?.delete_credential() {
-                    if !matches!(e, keyring::Error::NoEntry) { return Err("Could not clear Windows credentials.".into()); }
-                }
+        for name in ["google","dropbox"] {
+            if let Err(e) = self.entry(name)?.delete_credential() {
+                if !matches!(e, keyring::Error::NoEntry) { return Err("Could not clear Windows credentials.".into()); }
             }
         }
         Ok(())
@@ -71,11 +70,8 @@ impl Auth {
         if c.refresh_token.is_empty() { return Ok(false); }
         let mut creds = self.credentials.lock().map_err(|_| "Credential state unavailable")?;
         if generation != self.generation.load(Ordering::SeqCst) { return Err("Account changed. Connect again.".into()); }
-        // Portable mode deliberately keeps credentials in memory only.
-        if !self.portable {
-            let raw = serde_json::to_string(&c).map_err(|_| "Credential serialization failed")?;
-            Self::entry(provider)?.set_password(&raw).map_err(|_| "Unable to save authorization in Windows Credential Manager.")?;
-        }
+        let raw = serde_json::to_string(&c).map_err(|_| "Credential serialization failed")?;
+        self.entry(provider)?.set_password(&raw).map_err(|_| "Unable to save authorization in Windows Credential Manager.")?;
         creds.insert(provider.to_string(), c);
         Ok(true)
     }
@@ -156,7 +152,12 @@ fn token_request(provider: &str,data: &[(&str,&str)]) -> Result<TokenResponse,St
     let url = match provider { "google"=>"https://oauth2.googleapis.com/token", "dropbox"=>"https://api.dropboxapi.com/oauth2/token", _=>return Err("Invalid cloud provider.".into()) };
     let client=Client::builder().timeout(Duration::from_secs(30)).redirect(reqwest::redirect::Policy::none()).build().map_err(|_| "Could not initialize secure connection.")?;
     let res=client.post(url).form(data).send().map_err(|_| "Cloud authorization connection failed.")?;
-    if !res.status().is_success() { return Err(format!("Cloud authorization failed ({}). Reconnect and verify your OAuth settings.",res.status().as_u16())); }
+    if !res.status().is_success() {
+        let status=res.status().as_u16();
+        let code=res.json::<serde_json::Value>().ok().and_then(|v|v.get("error").and_then(|e|e.as_str()).map(str::to_owned));
+        if code.as_deref()==Some("invalid_grant") { return Err("Cloud authorization expired. Reconnect in Settings.".into()); }
+        return Err(format!("Cloud authorization failed ({}). Reconnect and verify your OAuth settings.",status));
+    }
     res.json::<TokenResponse>().map_err(|_| "Invalid authorization response.".into())
 }
 fn read_callback(stream: &mut TcpStream, expected_state: &str) -> Option<Result<String,String>> {
@@ -185,3 +186,4 @@ fn read_callback(stream: &mut TcpStream, expected_state: &str) -> Option<Result<
     let _=write!(stream,"HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",body.len(),body);
     Some(result)
 }
+

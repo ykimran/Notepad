@@ -1,5 +1,5 @@
 {
-  "version": "0.1.1",
-  "notes": "## What's new\n- A compact themed title bar, integrated with Notepad's light, dark and AMOLED palettes.\n- Minimize, maximize/restore, drag and close controls with safe note-saving on close.\n- Existing Windows notes and settings remain in the same SQLite data directory.\n\nUnsigned Windows preview. Native Windows 11 snap-layout hover and physical-device testing are pending. Fingerprint-protected notes still require Android. Portable users should replace the EXE in the same folder without deleting Notepad-data.",
+  "version": "0.1.2",
+  "notes": "## What's new\n- New Notepad icon, cleaner note lists, categorized settings, and compact/comfortable list density.\n- Formatting toolbar at the top of the editor. Folder actions and collapsible folder section.\n- Google Drive/Dropbox synchronization: first sync resumes on return from authorization, expired credentials can be reconnected, and portable credentials persist securely in Windows Credential Manager for that notebook directory and Windows user.\n- Synchronized folder lock status is respected. Protected folders and fingerprint-protected notes require Android to unlock; no additional folder encryption.\n\nUnsigned Windows preview. Live cloud sign-in and physical-device UI tests are pending. Keep the existing Notepad-data directory when replacing the portable EXE. Older clients do not honor synchronized folder locks; update all devices.",
   "attempt": 1
 }

@@ -286,3 +286,32 @@ html,body,button,[role="button"],a,input,select,label,summary{-webkit-tap-highli
 .note-dates time{color:var(--muted)}
 #editing.keyboard-open .note-dates{display:none}
 #settings #amoledOption{width:100%;margin:0}
+
+
+/* Drawer and category navigation use the notebook palette. */
+#drawerScrim{display:none}
+.folder-section-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;padding:8px 12px;color:var(--muted);font-size:13px;font-weight:650;text-align:left;border-radius:10px}
+.folder-section-toggle svg{width:16px;transform:rotate(-90deg)}
+.folder-section-toggle[aria-expanded=false] svg{transform:rotate(180deg)}
+.library-group{margin-bottom:22px}
+.folder-row.context-focused{background:var(--tint);color:var(--on-tint)}
+.folder-row{touch-action:pan-y}
+#settingsMenu{display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-radius:15px;margin-top:12px;overflow:hidden}
+#settingsMenu>button{display:flex;align-items:center;text-align:left;gap:15px;padding:18px 16px;min-height:62px;width:100%;color:var(--ink);border-bottom:1px solid var(--line)}
+#settingsMenu>button:last-child{border-bottom:0}
+#settingsMenu>button>svg{color:var(--accent)}
+#settingsMenu>button>span{flex:1}
+#settingsMenu .settings-chevron{transform:rotate(180deg);width:18px}
+#settings:not([data-page="appearance"]) [data-settings="appearance"],#settings:not([data-page="account"]) [data-settings="account"],#settings:not([data-page="backup"]) [data-settings="backup"],#settings:not([data-page="privacy"]) [data-settings="privacy"],#settings:not([data-page="editing"]) [data-settings="editing"],#settings:not([data-page="updates"]) [data-settings="updates"],#settings:not([data-page="about"]) [data-settings="about"]{display:none}
+#settings[data-page]:not([data-page=""]) .settings-section>h3{display:none}
+body[data-density=compact] .note-row{min-height:54px;padding-block:0}
+body[data-density=compact] .note-open{padding-block:7px}
+body[data-density=compact] .note-row .thumbnail{width:36px;height:36px}
+@media(max-width:850px){
+ main[data-view=folders] #list{display:flex}
+ main[data-view=folders] #folders{display:flex;position:fixed;inset:0 auto 0 0;width:min(82vw,390px);z-index:8;height:100dvh;box-shadow:var(--shadow);border-radius:0 22px 22px 0}
+ main[data-view=folders] #drawerScrim{display:block;position:fixed;inset:0;z-index:7;background:#10151088;border-radius:0}
+ main[data-view=folders] #drawerScrim:hover{background:#10151088}
+ @media(prefers-reduced-motion:no-preference){main[data-view=folders] #folders{animation:drawer-in 180ms ease-out both}@keyframes drawer-in{from{transform:translateX(-100%)}to{transform:translateX(0)}}}
+}
+@media(hover:none),(pointer:coarse){#foldersBack:hover:not(:disabled),#back:hover:not(:disabled),#settings .settings-back:hover:not(:disabled){background:transparent}#foldersBack:active:not(:disabled),#back:active:not(:disabled),#settings .settings-back:active:not(:disabled){background:var(--hover)}}

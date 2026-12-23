@@ -71,6 +71,7 @@
 <nav id="folderRows" aria-label="Folders"></nav>
 
 </aside>
+<button id="drawerScrim" aria-label="Close folders"></button>
 <section id="list" class="pane">
 <header class="topbar"><button id="foldersBack" class="back action" aria-label="Back to folders"><svg><use href="#i-chevron"/></svg></button><span id="noteCount" aria-live="polite">0 notes</span><span id="selectionCount" aria-live="polite" hidden></span><div class="spacer"></div><button id="selectNotes" class="icon-btn" aria-label="Select notes"><svg><use href="#i-select"/></svg></button><button id="selectAllNotes" class="icon-btn" aria-label="Select all notes" hidden><svg><use href="#i-check"/></svg></button><button id="bulkMove" class="icon-btn" aria-label="Move selected notes" hidden><svg><use href="#i-move"/></svg></button><button id="bulkRestore" class="icon-btn" aria-label="Restore selected notes" hidden><svg><use href="#i-restore"/></svg></button><button id="bulkDelete" class="icon-btn danger" aria-label="Delete selected notes" hidden><svg><use href="#i-trash"/></svg></button><button id="emptyTrash" class="icon-btn danger" aria-label="Empty trash" hidden><svg><use href="#i-trash"/></svg></button><button id="listMenu" class="icon-btn" aria-label="Folder options"><svg><use href="#i-more"/></svg></button></header>
 <h1 id="heading">All Notes</h1>
@@ -106,15 +107,17 @@
 <dialog id="settings" aria-labelledby="settingsTitle">
 <header class="settings-header"><button type="button" data-close class="settings-back icon-btn" aria-label="Back" autofocus><svg aria-hidden="true"><use href="#i-chevron"/></svg></button><h2 id="settingsTitle">Settings</h2></header>
 <div class="settings-content">
-<section class="settings-section">
+<nav id="settingsMenu" aria-label="Settings categories"><button type="button" data-page="appearance"><svg aria-hidden="true"><use href="#i-palette"/></svg><span>Appearance</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="account"><svg aria-hidden="true"><use href="#i-cloud"/></svg><span>Account &amp; sync</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="backup"><svg aria-hidden="true"><use href="#i-download"/></svg><span>Backup &amp; transfer</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="privacy"><svg aria-hidden="true"><use href="#i-shield"/></svg><span>Privacy &amp; security</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="editing"><svg aria-hidden="true"><use href="#i-edit"/></svg><span>Editing</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="updates"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span>App updates</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="about"><svg aria-hidden="true"><use href="#i-info"/></svg><span>About</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button></nav>
+<section class="settings-section" data-settings="appearance">
 <h3><svg aria-hidden="true"><use href="#i-palette"/></svg>Appearance</h3>
 <select id="mode" hidden aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
 <div id="modeChoices" class="settings-choices" role="group" aria-label="Appearance"></div>
 <label id="amoledOption" class="switch-label" hidden>AMOLED<input id="amoledToggle" type="checkbox"></label>
 <select id="color" hidden aria-label="Color theme"><option id="dynamicOption" value="dynamic" hidden>Dynamic</option><option value="amber">Amber</option><option value="blue">Blue</option><option value="green">Green</option><option value="purple">Lavender</option><option value="rose">Rose</option></select>
 <div id="colorChoices" class="settings-choices color-choices" role="group" aria-label="Color theme"></div>
+<label>List density<select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
 </section>
-<section class="settings-section">
+<section class="settings-section" data-settings="account">
 <h3><svg aria-hidden="true"><use href="#i-cloud"/></svg>Account &amp; sync</h3>
 <p id="accountLabel" class="settings-description">Local account · notes stay on this device.</p>
 <button id="accountBtn" class="settings-pill">Choose account</button>
@@ -133,7 +136,7 @@
 <div id="cloudAdvanced" hidden><label id="keyLabel">Client ID<input id="clientKey" placeholder="Your app client ID"></label><div id="cloudSetup" class="muted"></div></div>
 </details>
 </section>
-<section class="settings-section">
+<section class="settings-section" data-settings="backup">
 <h3><svg aria-hidden="true"><use href="#i-download"/></svg>Backup and transfer</h3>
 <p class="settings-description">Save or merge your notes using a backup file.</p>
 <div class="settings-button-stack">
@@ -145,27 +148,28 @@
 <p id="installHint" class="muted" hidden></p>
 
 </section>
-<section id="appLockSettings" class="settings-section" hidden>
+<section id="appLockSettings" class="settings-section" hidden data-settings="privacy">
 <h3><svg aria-hidden="true"><use href="#i-shield"/></svg>Privacy</h3>
 <label class="switch-label">App lock<input type="checkbox" id="appLockToggle"></label>
 <div id="appLockTiming" hidden><p class="settings-field-label">Lock after</p><select id="appLockDelay" hidden aria-label="Lock after"><option value="immediate">Immediately</option><option value="1min">1 minute</option><option value="5min">5 minutes</option><option value="restart">App restart</option></select><div id="lockChoices" class="settings-choices" role="group" aria-label="Lock after"></div></div>
 <p id="appLockStatus" class="muted" role="status">Require device authentication when opening Notepad.</p>
 </section>
-<section class="settings-section">
+<section class="settings-section" data-settings="editing">
 <h3><svg aria-hidden="true"><use href="#i-edit"/></svg>Editing</h3>
 <button id="configureToolbarSettings" class="settings-pill">Customize editing toolbar</button>
 </section>
-<section id="appUpdates" class="settings-section" hidden>
+<section id="appUpdates" class="settings-section" hidden data-settings="updates">
 <h3><svg aria-hidden="true"><use href="#i-refresh"/></svg>App updates</h3>
 <button id="checkUpdate" class="settings-pill settings-primary">Check for updates</button>
 <button id="whatsNewButton" class="settings-pill">What’s new</button>
 <p id="updateStatus" class="muted" role="status"></p>
 </section>
-<section class="settings-section" id="aboutSettings">
+<section class="settings-section" id="aboutSettings" data-settings="about">
 <h3><svg aria-hidden="true"><use href="#i-info"/></svg>About</h3>
-<div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.18</p></div></div>
+<div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.19</p></div></div>
 <p class="settings-description">Developed by Imran Yakub</p>
 <a id="developerWebsite" class="settings-website" href="https://ykimran.github.io" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-link"/></svg>ykimran.github.io</a>
+<a id="privacyWebsite" class="settings-website" href="https://ykimran.github.io/notepad/privacy.html" rel="noopener noreferrer">Privacy policy</a>
 <p class="settings-description">Kotlin &amp; Jetpack Compose for native lists. Java for Android integration. HTML, CSS &amp; JavaScript for the editor and settings.</p>
 </section>
 </div></dialog>
@@ -173,9 +177,12 @@
 <div class="account-options"><button id="localAccount"><span class="account-icon" style="background:var(--tint);color:var(--on-tint)"><svg><use href="#i-notes"/></svg></span><span><strong>Local account</strong><small>No account or internet needed</small></span></button><button id="googleAccount"><span class="account-icon google">G</span><span><strong>Continue with Google</strong><small>Sync with Google Drive</small></span></button><button id="dropboxAccount"><span class="account-icon dropbox">◆</span><span><strong>Continue with Dropbox</strong><small>Sync with Dropbox</small></span></button></div><p class="muted">Cloud authorization requires a registered developer app and your consent.</p></dialog>
 <dialog id="menu" aria-labelledby="menuTitle"><div id="menuSurface"><div class="dialog-head"><h2 id="menuTitle"></h2><button data-close class="action">Close</button></div><div id="menuItems" class="menu-items"></div><div id="menuTip" role="status" aria-live="polite" hidden></div></div></dialog>
 <dialog id="whatsNewDialog" aria-labelledby="whatsNewTitle"><div class="dialog-head"><h2 id="whatsNewTitle">What’s new</h2><button type="button" data-close class="action" autofocus>Done</button></div>
-<p id="whatsNewVersion" class="muted">Version 0.18</p>
+<p id="whatsNewVersion" class="muted">Version 0.19</p>
 <ul class="release-notes">
-<li><svg aria-hidden="true"><use href="#i-cloud"/></svg><span><strong>Simpler cloud connection</strong><small>Connect to Google Drive or Dropbox without the extra confirmation popup.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-folder"/></svg><span><strong>Folder drawer and actions</strong><small>Swipe-style navigation, collapsible folders and long-press folder actions.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-shield"/></svg><span><strong>Synced folder protection</strong><small>Folder lock status follows your cloud notebook. Fingerprint access remains local.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>Cleaner lists and settings</strong><small>Compact or comfortable density, categorized settings and a new icon.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-plus"/></svg><span><strong>Share to Notepad</strong><small>Save shared text, links or an image as a new note.</small></span></li>
 </ul></dialog>
 <dialog id="permanentDeleteDialog" aria-labelledby="permanentDeleteTitle"><h2 id="permanentDeleteTitle">Delete permanently?</h2><p id="permanentDeleteText"></p><div class="confirm-actions"><button type="button" data-close class="action" autofocus>Cancel</button><button type="button" id="confirmPermanentDelete" class="danger-confirm">Delete permanently</button></div></dialog>
 <dialog id="photoViewer" aria-label="Photo preview"><div class="photo-viewer-bar"><button class="icon-btn" data-close aria-label="Close photo"><svg><use href="#i-close"/></svg></button></div><img id="previewPhoto" alt=""></dialog>
@@ -194,3 +201,4 @@
 <script type="module" src="./app.js"></script>
 </body>
 </html>
+

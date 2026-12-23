@@ -1,6 +1,6 @@
 [package]
 name = "notepad-desktop"
-version = "0.1.1"
+version = "0.1.2"
 description = "Notepad for Windows"
 edition = "2021"
 license = "MIT"
@@ -22,3 +22,4 @@ reqwest = { version = "0.12", default-features = false, features = ["blocking", 
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
+

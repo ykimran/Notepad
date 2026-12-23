@@ -1,6 +1,6 @@
 {
-  "tag": "v0.18",
-  "version_code": 18,
-  "notes": "## What's new\n- Removed the redundant cloud connection confirmation popup. Selecting a cloud provider proceeds directly to its authorization flow.\n- Existing Google Drive and Dropbox authorization, notes, settings and Android update signature checks remain intact.",
-  "attempt": 4
+  "tag": "v0.19",
+  "version_code": 19,
+  "notes": "## What's new\n- Removed dates and per-note three-dot buttons from note lists. Long-press a note for its existing actions.\n- Slide-out folder drawer with a collapsible folder section and a separate All Notes entry. Long-press a folder for New Note, Rename, Lock or Unlock, and Delete.\n- Lightweight categorized Settings, comfortable or compact list density, and consistent touch feedback.\n- Folder lock status now synchronizes as access-protection metadata; fingerprint authentication stays device-local. Existing encrypted note protection remains unchanged. Update all devices to honor synced folder locks.\n- Android Share to Notepad accepts plain text, links, and supported single images under 8 MB.\n- Updated launcher and in-app icon using the supplied transparent design.\n\nExisting local notes, cloud accounts and signing identity are preserved. Windows cannot authenticate Android fingerprint locks.",
+  "attempt": 1
 }
