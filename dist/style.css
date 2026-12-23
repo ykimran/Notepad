@@ -381,3 +381,10 @@ body[data-android=true][data-density=compact] .note-row{min-height:50px}
 body[data-android=true][data-density=compact] .note-open{padding-block:6px}
 body[data-android=true] .note-image-indicator{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:19px;height:19px;color:var(--muted)}
 body[data-android=true] .note-image-indicator svg{width:18px;height:18px}
+
+/* Shared folders heading: the creation control sits beside the section title. */
+#folders .pane-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-shrink:0}
+#folders .pane-heading h1{flex:1;min-width:0}
+@media(width > 850px){body:not([data-desktop=true]) #hideFolders{display:none}}
+/* Keep Android folders comfortably touchable, with slightly less unused space. */
+body[data-android=true] .folder-row{min-height:44px;padding-block:10px}
