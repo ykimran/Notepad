@@ -15,25 +15,27 @@ let open=false,frame=0,posted=0,hidden=0,dismissed=0,pending=new Map(),calls=[];
 const classes=new Set();
 const nodes={main:{dataset:{view:'list'},classList:{contains:c=>classes.has(c)}},search:{value:''},updateBanner:{hidden:true}};
 const native={nativeList(p){posted++;calls.push(JSON.parse(p));},hideNativeList(){hidden++;},dismissNativeMenu(){dismissed++;}};
-const ctx=vm.createContext({nativeListPreview:true,nativeAvailable:()=>false,smallScreen:{matches:true},state:{},normalizeFont,$:id=>nodes[id],document:{body:{},querySelector:()=>open?{}:null},lastRenderedList:[],noteTitle:v=>v.title,noteSummary:v=>v.summary,notePresentation:v=>({hasImage:!!v.hasImage}),selectionKey:n=>n.id+':'+n.rev,nativePageTransition:'forward',window:{MementoNative:native},requestAnimationFrame:f=>{pending.set(++frame,f);return frame;},cancelAnimationFrame:i=>pending.delete(i),getComputedStyle:()=>({getPropertyValue:()=> '#ffffff'}),folder:'all',folderName:()=> 'All Notes',selectionMode:false,selectionKeys:new Set(),trashContents:()=>[]});
+const ctx=vm.createContext({nativeListPreview:true,nativeAvailable:()=>false,smallScreen:{matches:true},state:{},normalizeFont,$:id=>nodes[id],document:{body:{dataset:{}},querySelector:()=>open?{}:null},lastRenderedList:[],noteTitle:v=>v.title,noteSummary:v=>v.summary,notePresentation:v=>({hasImage:!!v.hasImage}),selectionKey:n=>n.id+':'+n.rev,nativePageTransition:'forward',window:{MementoNative:native},requestAnimationFrame:f=>{pending.set(++frame,f);return frame;},cancelAnimationFrame:i=>pending.delete(i),getComputedStyle:()=>({getPropertyValue:()=> '#ffffff'}),folder:'all',folderName:()=> 'All Notes',selectionMode:false,selectionKeys:new Set(),trashContents:()=>[]});
 vm.runInContext(source,ctx);
 const tick=()=>{const work=[...pending.values()];pending.clear();work.forEach(f=>f());};
 ctx.publishNativeList();ctx.publishNativeList();assert.equal(pending.size,1);tick();assert.equal(posted,1);assert.equal(calls[0].transition,'forward');
 ctx.publishNativeList();tick();assert.equal(posted,1);
 open=true;ctx.publishNativeList();ctx.publishNativeList();assert.equal(hidden,1);
 open=false;ctx.publishNativeList();tick();assert.equal(posted,2);assert.equal(calls[1].transition,'');
-nodes.main.dataset.view='folders';ctx.publishNativeList();assert.equal(hidden,2);
-nodes.main.dataset.view='list';classes.add('drawer-closing');ctx.publishNativeList();tick();assert.equal(posted,2);
-classes.delete('drawer-closing');ctx.publishNativeList();tick();assert.equal(posted,3);assert.equal(calls[2].transition,'');
+nodes.main.dataset.view='folders';ctx.publishNativeList();tick();assert.equal(hidden,1);assert.equal(posted,3);assert.equal(calls[2].underDrawer,true);assert.equal(ctx.nativeListEligible(),false);assert.equal(ctx.document.body.dataset.nativeDrawer,'true');
+nodes.main.dataset.view='list';classes.add('drawer-closing');ctx.publishNativeList();tick();assert.equal(posted,3);assert.equal(hidden,1);
+classes.delete('drawer-closing');ctx.publishNativeList();tick();assert.equal(posted,4);assert.equal(calls[3].transition,'');assert.equal(calls[3].underDrawer,false);assert.equal(hidden,1);
 // Image-bearing notes now remain in the native renderer, without image bytes.
 const imageNote={id:'image-note',rev:'one',value:{title:'With image',summary:'A note',hasImage:true,attachments:[{data:'not rendered'}]}};
 ctx.lastRenderedList=[imageNote];ctx.publishNativeList();tick();
-assert.equal(posted,4);assert.equal(hidden,2);assert.equal(ctx.nativeListEligible(),true);
-assert.equal(calls[3].rows[0].hasImage,true);assert.doesNotMatch(JSON.stringify(calls[3]),/not rendered|attachments|thumbnail/);
+assert.equal(posted,5);assert.equal(hidden,1);assert.equal(ctx.nativeListEligible(),true);
+assert.equal(calls[4].rows[0].hasImage,true);assert.doesNotMatch(JSON.stringify(calls[4]),/not rendered|attachments|thumbnail/);
 nodes.search.value='no matching note';ctx.lastRenderedList=[];ctx.publishNativeList();tick();
-assert.equal(posted,5);assert.equal(hidden,2);assert.equal(ctx.nativeListEligible(),true);
+assert.equal(posted,6);assert.equal(hidden,1);assert.equal(ctx.nativeListEligible(),true);
 nodes.search.value='';ctx.lastRenderedList=[imageNote];ctx.publishNativeList();tick();
-assert.equal(posted,6);assert.equal(hidden,2);
+assert.equal(posted,7);assert.equal(hidden,1);
+nodes.main.dataset.view='editor';ctx.publishNativeList();assert.equal(hidden,2);assert.equal(ctx.document.body.dataset.nativeDrawer,undefined);
+console.log('PASS drawer opens and closes above the same native list; no renderer reset or duplicate native list');
 
 const appearance=s.slice(s.indexOf("let lastAppearance=''"),s.indexOf('function applyTheme()'));
 const appearanceCalls=[],meta={},theme={bg:'#f5f6f3',panel:'#fcfcfa',paper:'#fff'};
@@ -89,8 +91,8 @@ assert.match(nativeSource,/"Trash" to model.rows/);
 console.log('PASS Android drawer scrim, dialog and native-menu fades; Trash label on both renderers');
 
 assert.match(nativeSource,/if\(row.hasImage&&!row.locked\)NotebookIcon\("image"/);
-assert.match(nativeSource,/if\(model.compact\)50\.dp else 70\.dp/);
-assert.match(css,/body\[data-android=true\] \.note-row\{min-height:70px\}/);
+assert.match(nativeSource,/if\(model.compact\)48\.dp else 60\.dp/);
+assert.match(css,/body\[data-android=true\] \.note-row\{min-height:60px;margin-bottom:2px\}/);
 console.log('PASS lightweight Android image indicator, native search stability and tighter row spacing');
 
 assert.match(html,/id="hideFolders"[^>]*><svg class="sidebar-glyph sidebar-hide"/);
@@ -101,3 +103,14 @@ const showIcon=readFileSync(new URL('../dist/sidebar-show.png',import.meta.url))
 assert.deepEqual(showIcon,readFileSync(new URL('../android/app/src/main/res/drawable-nodpi/sidebar_show.png',import.meta.url)));
 assert.notDeepEqual(showIcon,readFileSync(new URL('../dist/sidebar-hide.png',import.meta.url)));
 console.log('PASS distinct user-supplied state icons and matching native Android asset');
+
+const host=readFileSync(new URL('../android/app/src/main/java/com/memento/notes/NotesHostActivity.java',import.meta.url),'utf8');
+assert.match(host,/ALLOWED_ASSETS=.*"sidebar-hide.png","sidebar-show.png"/);
+assert.match(host,/web.setBackgroundColor\(BuildConfig.NATIVE_LIST_PREVIEW\?Color.TRANSPARENT:color\)/);
+assert.match(nativeSource,/web.bringToFront\(\);web.requestFocus\(\)/);
+assert.match(nativeSource,/else target.bringToFront\(\)/);
+assert.match(nativeSource,/heightIn\(min=if\(model.compact\)48.dp else 60.dp\)/);
+assert.match(nativeSource,/Modifier.size\(if\(model.selecting\)28.dp else 22.dp\)/);
+assert.match(css,/body\[data-android=true\]\[data-native-drawer=true\] #list\{visibility:hidden\}/);
+assert.match(s,/if\(folderGrant\)\{hideNativeList\(\);folderGrant=null/);
+console.log('PASS native overlay ordering, transparent WebView, hidden duplicate list, icon allowlist and row sizes');

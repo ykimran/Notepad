@@ -378,10 +378,10 @@ body[data-desktop=true]:has(#main[data-view=editor]) #updateBanner{bottom:16px}
 .release-notes li>svg{flex:none}
 
 /* Android list rows have a slightly tighter rhythm and a lightweight image marker. */
-body[data-android=true] .note-row{min-height:70px}
-body[data-android=true] .note-open{padding-block:11px}
-body[data-android=true][data-density=compact] .note-row{min-height:50px}
-body[data-android=true][data-density=compact] .note-open{padding-block:6px}
+body[data-android=true] .note-row{min-height:60px;margin-bottom:2px}
+body[data-android=true] .note-open{padding-block:7px}
+body[data-android=true][data-density=compact] .note-row{min-height:48px}
+body[data-android=true][data-density=compact] .note-open{padding-block:5px}
 body[data-android=true] .note-image-indicator{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:19px;height:19px;color:var(--muted)}
 body[data-android=true] .note-image-indicator svg{width:18px;height:18px}
 
@@ -396,3 +396,8 @@ body[data-android=true] .folder-row{min-height:44px;padding-block:10px}
 svg.sidebar-glyph{background-color:currentColor;-webkit-mask:var(--sidebar-icon) center / contain no-repeat;mask:var(--sidebar-icon) center / contain no-repeat}
 svg.sidebar-hide{--sidebar-icon:url("./sidebar-hide.png")}
 svg.sidebar-show{--sidebar-icon:url("./sidebar-show.png")}
+
+/* Only the actual WebView drawer and scrim paint above the unchanged native note list. */
+body[data-android=true][data-native-drawer=true]{background:transparent}
+body[data-android=true][data-native-drawer=true] #list{visibility:hidden}
+body[data-android=true] #foldersBack .sidebar-glyph,body[data-android=true] #hideFolders .sidebar-glyph{width:22px;height:22px}

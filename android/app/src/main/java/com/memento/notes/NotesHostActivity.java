@@ -48,7 +48,7 @@ public class NotesHostActivity extends ComponentActivity {
     private static final String DROPBOX_KEY = BuildConfig.DROPBOX_APP_KEY;
     private static final String[] DROPBOX_SCOPES={"files.content.read","files.content.write","files.metadata.read"};
     private static final DbxRequestConfig DBX_CONFIG=DbxRequestConfig.newBuilder("Notepad/0.4").build();
-    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","checklist.js","model.js","lock.js","cloud.js","changelog.js","backup.js","markdown-import.js","marked.esm.js","manifest.webmanifest","icon-192.png","icon-512.png","sw.js","fonts/dm-mono-italic.ttf","fonts/dm-mono-regular.ttf","fonts/inter-bold-italic.ttf","fonts/inter-bold.ttf","fonts/inter-italic.ttf","fonts/inter-regular.ttf","fonts/lora-bold-italic.ttf","fonts/lora-bold.ttf","fonts/lora-italic.ttf","fonts/lora-regular.ttf","fonts/roboto-bold-italic.ttf","fonts/roboto-bold.ttf","fonts/roboto-italic.ttf","fonts/roboto-regular.ttf"));
+    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","checklist.js","model.js","lock.js","cloud.js","changelog.js","backup.js","markdown-import.js","marked.esm.js","manifest.webmanifest","icon-192.png","icon-512.png","sidebar-hide.png","sidebar-show.png","sw.js","fonts/dm-mono-italic.ttf","fonts/dm-mono-regular.ttf","fonts/inter-bold-italic.ttf","fonts/inter-bold.ttf","fonts/inter-italic.ttf","fonts/inter-regular.ttf","fonts/lora-bold-italic.ttf","fonts/lora-bold.ttf","fonts/lora-italic.ttf","fonts/lora-regular.ttf","fonts/roboto-bold-italic.ttf","fonts/roboto-bold.ttf","fonts/roboto-italic.ttf","fonts/roboto-regular.ttf"));
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private final Map<String,Export> exports=new HashMap<>();
     private static final long MAX_EXPORT=250_000_000;
@@ -127,7 +127,7 @@ public class NotesHostActivity extends ComponentActivity {
             });
         }
         getWindow().setNavigationBarColor(Color.rgb(245,246,243));
-        web=new WebView(this);root.addView(web,new FrameLayout.LayoutParams(-1,-1));
+        web=new WebView(this);if(BuildConfig.NATIVE_LIST_PREVIEW)web.setBackgroundColor(Color.TRANSPARENT);root.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(true);
         s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);
@@ -354,7 +354,7 @@ public class NotesHostActivity extends ComponentActivity {
             if(background==null||!background.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?"))return;
             final String hex=background.length()==4?"#"+background.charAt(1)+background.charAt(1)+background.charAt(2)+background.charAt(2)+background.charAt(3)+background.charAt(3):background;
             runOnUiThread(()->{
-                int color=Color.parseColor(hex);root.setBackgroundColor(color);web.setBackgroundColor(color);if(appLock!=null)appLock.updateAppearance(color,dark);
+                int color=Color.parseColor(hex);root.setBackgroundColor(color);web.setBackgroundColor(BuildConfig.NATIVE_LIST_PREVIEW?Color.TRANSPARENT:color);if(appLock!=null)appLock.updateAppearance(color,dark);
                 getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
                 if(Build.VERSION.SDK_INT>=29)getWindow().setNavigationBarContrastEnforced(false);
                 if(Build.VERSION.SDK_INT>=30){

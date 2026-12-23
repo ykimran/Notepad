@@ -188,25 +188,25 @@ console.log('PASS Windows Hello folder grants only after successful foreground v
 
 // Wide sidebar collapse preserves the actual notebook view and the original pane width.
 const toggleClasses=new Set(),toggleEvents=[];
-const toggleMain={clientWidth:1200,classList:{toggle:(c,on)=>on?toggleClasses.add(c):toggleClasses.delete(c),add:c=>toggleClasses.add(c),remove:c=>toggleClasses.delete(c)},dispatchEvent:e=>toggleEvents.push(e.type)};
+const toggleStyle={};const toggleMain={clientWidth:1200,style:{setProperty:(k,v)=>toggleStyle[k]=v},classList:{toggle:(c,on)=>on?toggleClasses.add(c):toggleClasses.delete(c),add:c=>toggleClasses.add(c),remove:c=>toggleClasses.delete(c)},dispatchEvent:e=>toggleEvents.push(e.type)};
 const hideFolders={...mockControl(),focus(){}},showFolders={...mockControl(),focus(){}},frame={inert:false};
 let drawerClosed=false;
 const toggleDoc={getElementById:id=>({main:toggleMain,hideFolders,showFolders,desktopFoldersFrame:frame,drawerScrim:{click(){drawerClosed=true}}})[id]};
 bindFolderToggle(toggleDoc,localStorage);
-hideFolders.listeners.click();assert.equal(frame.inert,true);assert.equal(toggleClasses.has('folders-collapsed'),true);assert.equal(showFolders.attributes['aria-expanded'],'false');
+hideFolders.listeners.click();assert.equal(frame.inert,true);assert.equal(toggleClasses.has('folders-collapsed'),true);assert.equal(showFolders.attributes['aria-expanded'],'false');assert.equal(toggleStyle['--folder-track'],'0px');assert.equal(showFolders.hidden,false);
 assert.equal(stored.get('notepad.desktop.foldersCollapsed'),'true');
 assert.deepEqual(fitPaneWidths(900,[325,400],true),[325,400]);
 assert.deepEqual(resizePaneWidth(900,[325,400],1,999,true),[325,580]);
-showFolders.listeners.click();assert.equal(frame.inert,false);assert.equal(toggleClasses.has('folders-collapsed'),false);
+showFolders.listeners.click();assert.equal(frame.inert,false);assert.equal(toggleClasses.has('folders-collapsed'),false);assert.equal(toggleStyle['--folder-track'],'var(--folders-width,225px)');assert.equal(showFolders.hidden,true);
 toggleMain.clientWidth=700;hideFolders.listeners.click();assert.equal(drawerClosed,true);
 assert.match(html,/<div class="pane-heading"><h1>Folders<\/h1><button id="folderAdd"/);
 assert.match(html,/<div class="pane-heading"><h1 id="heading">All Notes<\/h1><button id="newNote" class="icon-btn"/);
 assert.doesNotMatch(html,/<summary>Advanced settings<\/summary>/);
 assert.match(app,/syncAdvanced'\)\.hidden=!manual/);
 assert.match(css,/main\.folders-collapsed #desktopFoldersFrame #folders/);
-assert.match(css,/main\.folders-transitioning #desktopFoldersFrame\{transition:width 180ms/);
-assert.match(css,/main\.folders-collapsed #desktopFoldersFrame\{width:0;pointer-events:none\}/);
-assert.match(css,/grid-template-columns:max-content var\(--notes-width,300px\)/);
+assert.match(css,/main\.folders-transitioning\{transition:grid-template-columns 180ms/);
+assert.match(css,/main\.folders-collapsed #desktopFoldersFrame\{pointer-events:none\}/);
+assert.match(css,/grid-template-columns:var\(--folder-track,var\(--folders-width,225px\)\) var\(--notes-width,300px\)/);
 assert.equal(wideSidebar({clientWidth:850.5}),true);
 globalThis.matchMedia=()=>({matches:true});assert.equal(wideSidebar({clientWidth:851}),false);delete globalThis.matchMedia;
 console.log('PASS collapsible sidebar, restored widths, header creation controls and simplified account settings');

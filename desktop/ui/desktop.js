@@ -52,7 +52,12 @@ export function bindFolderToggle(doc,storage=globalThis.localStorage,timers={set
  if(!main||!hide||!show)return;
  const key='notepad.desktop.foldersCollapsed';
  let animationTimer=null,collapsed=false;
- const gate=()=>{if(frame)frame.inert=wideSidebar(main)&&collapsed;};
+ const gate=()=>{
+  const wide=wideSidebar(main);
+  if(frame)frame.inert=wide&&collapsed;
+  show.hidden=!wide||!collapsed;
+  main.style.setProperty('--folder-track',wide&&collapsed?'0px':'var(--folders-width,225px)');
+ };
  const set=(next,focus=false)=>{
   collapsed=next;
   if(focus){

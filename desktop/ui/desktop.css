@@ -36,14 +36,14 @@ body[data-desktop=true] #list:not(.trash-view):not(.selecting-view) #notes{paddi
 #showFolders{display:none}
 @media(max-width:850px){#desktopFoldersFrame{display:contents}}
 body[data-desktop=true] #foldersBack svg{width:19px;height:19px}
-@media(width > 850px){
- body[data-desktop=true] #desktopFoldersFrame{grid-area:1/1;width:var(--folders-width,225px);min-width:0;min-height:0;overflow:hidden}
- body[data-desktop=true] main.folders-collapsed #desktopFoldersFrame{width:0;pointer-events:none}
+@media(min-width:850.01px){
+ body[data-desktop=true] #desktopFoldersFrame{grid-area:1/1;width:100%;min-width:0;min-height:0;overflow:hidden}
+ body[data-desktop=true] main.folders-collapsed #desktopFoldersFrame{pointer-events:none}
  body[data-desktop=true] #desktopFoldersFrame #folders{width:var(--folders-width,225px);height:100%;transform:translateX(0)}
  body[data-desktop=true] main.folders-collapsed #desktopFoldersFrame #folders{transform:translateX(-100%)}
  body[data-desktop=true] main.folders-collapsed #foldersDivider{display:none}
  @media(prefers-reduced-motion:no-preference){
-  body[data-desktop=true] main.folders-transitioning #desktopFoldersFrame{transition:width 180ms cubic-bezier(.2,.8,.2,1)}
+  body[data-desktop=true] main.folders-transitioning{transition:grid-template-columns 180ms cubic-bezier(.2,.8,.2,1)}
   body[data-desktop=true] main.folders-transitioning #desktopFoldersFrame #folders{transition:transform 180ms cubic-bezier(.2,.8,.2,1)}
  }
  body[data-desktop=true] main.folders-collapsed #showFolders{display:inline-flex}
@@ -93,9 +93,9 @@ body[data-desktop=true] .scroll-active:not(#toolScroll){scrollbar-color:var(--sc
 
 /* Resize handles occupy the existing pane boundaries, not separate columns. */
 .pane-divider{display:none}
-@media(width > 850px){
- /* The first track follows the clipped frame itself, including its width animation. */
- body[data-desktop=true] main{grid-template-columns:max-content var(--notes-width,300px) minmax(320px,1fr);position:relative}
+@media(min-width:850.01px){
+ /* The first track itself collapses to zero; its clipped child can never reserve layout width. */
+ body[data-desktop=true] main{grid-template-columns:var(--folder-track,var(--folders-width,225px)) var(--notes-width,300px) minmax(0,1fr);position:relative}
  #list{grid-area:1/2}
  #editor{grid-area:1/3}
  .pane-divider{display:block;grid-row:1;position:relative;justify-self:end;align-self:stretch;width:9px;margin-right:-5px;z-index:5;cursor:col-resize;touch-action:none}

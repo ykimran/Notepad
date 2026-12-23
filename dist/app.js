@@ -212,7 +212,13 @@ let nativeListShown=false,nativeListFrame=0,nativeListPayload='',nativeMenuActio
 function nativeListEligible(){
  return nativeListPreview&&state&&smallScreen.matches&&$('main').dataset.view==='list'&&!$('main').classList.contains('drawer-closing')&&!document.querySelector('dialog[open]');
 }
+// Leave the native list mounted under the WebView's transparent drawer/scrim.
+function nativeDrawerOverlay(){
+ const main=$('main');
+ return nativeListShown&&state&&smallScreen.matches&&(main.dataset.view==='folders'||main.classList.contains('drawer-closing'));
+}
 function hideNativeList(){
+ delete document.body.dataset.nativeDrawer;
  nativePageTransition='';
  if(nativeListFrame){cancelAnimationFrame(nativeListFrame);nativeListFrame=0;}
  nativeMenuActions=null;nativeListPayload='';
@@ -220,15 +226,18 @@ function hideNativeList(){
 }
 function publishNativeList(){
  if(!nativeListPreview)return;
- if(!nativeListEligible()){hideNativeList();return;}
+ const drawer=nativeDrawerOverlay();
+ if(!nativeListEligible()&&!drawer){hideNativeList();return;}
+ if(drawer)document.body.dataset.nativeDrawer='true';
  if(!nativeListFrame)nativeListFrame=requestAnimationFrame(()=>{
   nativeListFrame=0;
-  if(!nativeListEligible()){hideNativeList();return;}
+  const underDrawer=!!nativeDrawerOverlay();
+  if(!nativeListEligible()&&!underDrawer){hideNativeList();return;}
   try{
    const styles=getComputedStyle(document.body),palette={};
    for(const k of ['bg','panel','paper','ink','muted','line','accent','tint','on-tint','danger'])palette[k]=styles.getPropertyValue('--'+k).trim();
    const rows=lastRenderedList.map(n=>({id:n.id,rev:n.rev,title:noteTitle(n.value)+(n.conflict?' · version '+n.version:''),summary:noteSummary(n.value),pinned:!!n.value.pinned,locked:!!n.value.lock,hasImage:notePresentation(n.value).hasImage,chosen:selectionKeys.has(selectionKey(n))}));
-   const data={updateVersion:!selectionMode&&!$('updateBanner').hidden?pendingUpdateVersion:'',font:normalizeFont(state.prefs?.font),density:state.prefs?.density||'comfortable',folder,heading:folderName(folder),search:$('search').value,rows,palette,selecting:selectionMode,selectionCount:selectionKeys.size,hasTrash:trashContents().length>0};
+   const data={underDrawer,updateVersion:!selectionMode&&!$('updateBanner').hidden?pendingUpdateVersion:'',font:normalizeFont(state.prefs?.font),density:state.prefs?.density||'comfortable',folder,heading:folderName(folder),search:$('search').value,rows,palette,selecting:selectionMode,selectionCount:selectionKeys.size,hasTrash:trashContents().length>0};
    const payload=JSON.stringify(data),transition=nativePageTransition;nativePageTransition='';
    if(payload.length>1_900_000){hideNativeList();return;}
    if(!nativeListShown||payload!==nativeListPayload||transition){window.MementoNative.nativeList(JSON.stringify({...data,transition}));nativeListShown=true;nativeListPayload=payload;}
@@ -473,17 +482,18 @@ function updateDate(time,created){
 
 async function leaveEditor(target='list',message=''){
  if(navigating)return;navigating=true;
- try{if(!await flushDraft())return;clearEditor();if(target==='folders'){clearSelection();if(folderGrant){folderGrant=null;folderTrash=null;folder='all';$('search').value='';}renderFolders();}view(target);renderList();if(message)toast(message);}finally{navigating=false;}
+ try{if(!await flushDraft())return;clearEditor();if(target==='folders'){clearSelection();if(folderGrant){hideNativeList();folderGrant=null;folderTrash=null;folder='all';$('search').value='';}renderFolders();}view(target);renderList();if(message)toast(message);}finally{navigating=false;}
 }
 async function chooseFolder(id,trashScope=null){if(navigating)return;navigating=true;try{if(!await flushDraft())return;const target=trashScope||id;if(folderLocked(target)&&folderGrant!==target&&!await authenticateFolder())return;clearSelection();folderGrant=folderLocked(target)?target:null;folderTrash=trashScope;folder=id;$('search').value='';clearEditor();renderFolders();renderList();view('list');}finally{navigating=false;}}
 async function toggleFolderLock(id){
  const before=getFolder(id),locked=folderLocked(id);if(!before||!await flushDraft()||!await authenticateFolder(locked?'remove':'lock'))return;
  const f=getFolder(id);if(!f||locked!==folderLocked(id)){toast('Folder changed. Try again.');return;}const next=!locked;
+ if(next)hideNativeList();
  editFolder(state,id,{...f.value,locked:next});
  if(Array.isArray(state.prefs.lockedFolders))state.prefs.lockedFolders=state.prefs.lockedFolders.filter(x=>x!==id);
  if(next&&(folder===id||folderTrash===id||draft?.folder===id)){clearEditor();folder='all';folderTrash=null;$('search').value='';view('folders');}
  if(folderGrant===id)folderGrant=null;
- await persist();renderFolders();renderList();scheduleSync();toast(next?'Folder locked':'Folder unlocked');
+ renderFolders();renderList();await persist();scheduleSync();toast(next?'Folder locked':'Folder unlocked');
 }
 async function folderPermission(id){return !folderLocked(id)||folderGrant===id||await authenticateFolder();}
 async function renameFolder(id){
@@ -505,7 +515,7 @@ function showFolderMenu(id,anchor){
 }
 function relockFolder(){
  if(!folderGrant)return false;
- clearSelection();folderGrant=null;folderTrash=null;folder='all';$('search').value='';closePhoto();
+ hideNativeList();clearSelection();folderGrant=null;folderTrash=null;folder='all';$('search').value='';closePhoto();
  if(menu.open)menu.close();
  if($('permanentDeleteDialog')?.open)$('permanentDeleteDialog').close();
  if($('toolPrompt')?.open)$('toolPrompt').close();
