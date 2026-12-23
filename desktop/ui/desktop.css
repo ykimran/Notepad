@@ -154,3 +154,8 @@ body[data-desktop=true] .note-table-scroll:hover::-webkit-scrollbar-thumb{backgr
 /* Local note drag: highlight only a valid folder target. */
 body[data-desktop=true] .note-row.note-dragging{opacity:.5}
 body[data-desktop=true] .folder-row.note-drop-target{background:var(--tint);color:var(--on-tint);outline:2px solid var(--accent);outline-offset:-2px}
+
+/* Labeled editor actions stay compact with mouse-sized rows. */
+body[data-desktop=true] #menu.editor-action-menu #menuSurface{width:min(196px,calc(100% - 24px));padding:5px;border-radius:15px}
+body[data-desktop=true] #menu.editor-action-menu #menuItems button{min-height:36px;padding:8px 10px;font-size:13px;gap:10px;border-radius:8px}
+body[data-desktop=true] #menu.editor-action-menu #menuItems button svg{width:18px;height:18px}

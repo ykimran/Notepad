@@ -883,7 +883,7 @@ function showMenu(title,items,icons=false,anchor=null){
  }
  menu.classList.remove('menu-ready','closing');
  clearMenuTip();$('menuTitle').textContent=title;menu.classList.toggle('icon-menu',icons);
- menu.classList.toggle('editor-action-menu',androidHost&&anchor===$('editorMenu')&&!icons);
+ menu.classList.toggle('editor-action-menu',anchor===$('editorMenu')&&!icons);
  const surface=$('menuSurface');clearMenuFocus();surface.style.cssText='';
  const rect=anchor?.getBoundingClientRect();const anchored=!!(rect&&rect.width&&rect.height);menu.classList.toggle('context-menu',anchored);
  const m=$('menuItems');m.replaceChildren();
@@ -921,7 +921,7 @@ menu.addEventListener('close',()=>{clearMenuTip();menuOutsidePointer=null;if(!me
 window.addEventListener('resize',()=>{if(menu.open&&menu.classList.contains('context-menu'))closeMenu();});
 function showNoteMenu(n=findHead(),anchor=null){
  if(!n||navigating||!folderAccess(n.value.folder))return;const v=n.value;
- const fromEditor=anchor===$('editorMenu'),icons=!androidHost||!fromEditor,extraActions=!androidHost||fromEditor;
+ const fromEditor=anchor===$('editorMenu'),icons=!fromEditor,extraActions=fromEditor;
  const isUnlocked=!!(unlocked&&selected?.id===n.id&&selected?.rev===n.rev);
  if(v.trashed){showMenu('Note options',[['Restore note',()=>patchTarget(n,{trashed:false},'Note restored'),false,'restore'],['Delete permanently',()=>confirmPermanent([n]),true,'trash']],icons,anchor);return;}
  const items=[
@@ -932,7 +932,7 @@ function showNoteMenu(n=findHead(),anchor=null){
  if(isUnlocked)items.push(['Remove lock',()=>removePassword(n),false,'unlock']);
  if(extraActions&&!v.lock)items.push(['Duplicate note',async()=>{const current=await refreshTarget(n);if(!current)return;const id=uid(),copy={...structuredClone(current.value),title:noteTitle(current.value)+' (copy)'};const h=edit(state,'note',id,copy);save();renderFolders();renderList();if(!copy.lock)openNote({id,...h,conflict:false});else toast('Locked copy created');},false,'copy']);
  // Never export decrypted protected contents through the ordinary text-export action.
- if(extraActions&&!v.lock)items.push([androidHost?'Save (.txt)':'Export note as text',async()=>{const current=await refreshTarget(n);if(!current||current.value.lock)return;const title=noteTitle(current.value);downloadBlob(new Blob([title+'\n\n'+plain(current.value.body)],{type:'text/plain'}),title.slice(0,50)+'.txt');},false,'download']);
+ if(extraActions&&!v.lock)items.push(['Save (.txt)',async()=>{const current=await refreshTarget(n);if(!current||current.value.lock)return;const title=noteTitle(current.value);downloadBlob(new Blob([title+'\n\n'+plain(current.value.body)],{type:'text/plain'}),title.slice(0,50)+'.txt');},false,'download']);
  items.push(['Delete note',()=>patchTarget(n,{trashed:true},'Moved to Trash'),true,'trash']);
  showMenu('Note options',items,icons,anchor);
 }

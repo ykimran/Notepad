@@ -192,7 +192,15 @@ const server=http.createServer((req,res)=>{
   });
   await destination.click();
   await page.locator('#notes .note-row').first().click();
+  // Right-click note list actions stay compact, while editor actions are labeled.
+  await page.locator('#notes .note-open').first().click({button:'right'});
+  assert.deepEqual(await page.locator('#menuItems button').evaluateAll(buttons=>buttons.map(b=>b.getAttribute('aria-label'))),['Pin note','Move note','Lock note','Delete note']);
+  assert.ok(await page.locator('#menu').evaluate(e=>e.classList.contains('icon-menu')));
+  await page.keyboard.press('Escape');
+  await page.locator('#menu').waitFor({state:'hidden'});
   await page.locator('#editorMenu').click();
+  assert.deepEqual(await page.locator('#menuItems button').allTextContents(),['Pin note','Move note','Lock note','Duplicate note','Save (.txt)','Delete note']);
+  assert.equal(await page.locator('#menuItems').evaluate(e=>getComputedStyle(e).flexDirection),'column');
   await page.getByRole('button',{name:'Lock note',exact:true}).click();
   await page.waitForFunction(()=>{
    const note=Object.values(JSON.parse(localStorage.getItem('test-notebook')).records).find(r=>r.kind==='note').heads[0].value;
