@@ -90,7 +90,7 @@ final class AppLock {
         if(Build.VERSION.SDK_INT>=33)host.setRecentsScreenshotEnabled(!enabled());
     }
     private void lock(){
-        locked=true;contents.setVisibility(View.INVISIBLE);
+        locked=true;host.refreshSystemBars();contents.setVisibility(View.INVISIBLE);
         contents.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         cover.setVisibility(View.VISIBLE);cover.bringToFront();cover.requestFocus();
         host.setNotebookForeground(false);
@@ -98,7 +98,7 @@ final class AppLock {
         if(ime!=null)ime.hideSoftInputFromWindow(contents.getWindowToken(),0);
     }
     private void reveal(){
-        locked=false;backgroundAt=-1;cover.setVisibility(View.GONE);contents.setVisibility(View.VISIBLE);
+        locked=false;host.refreshSystemBars();backgroundAt=-1;cover.setVisibility(View.GONE);contents.setVisibility(View.VISIBLE);
         contents.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         if(resumed)host.setNotebookForeground(true);
     }
@@ -173,3 +173,4 @@ final class AppLock {
         }catch(Exception e){credential(text);}
     }
 }
+

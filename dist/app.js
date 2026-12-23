@@ -342,7 +342,7 @@ function publishNativeList(){
 }
 if(nativeAvailable()){
  const observer=new MutationObserver(()=>{syncNativeAppearance();publishNativeList();});
- for(const d of document.querySelectorAll('dialog'))observer.observe(d,{attributes:true,attributeFilter:['open']});
+ for(const d of document.querySelectorAll('dialog'))observer.observe(d,{attributes:true,attributeFilter:d===menu?['open','class']:['open']});
  smallScreen.addEventListener('change',()=>{if(!smallScreen.matches)clearDrawerClosing();updateDrawerInert();syncNativeAppearance();publishNativeList();});
 }
 function dismissNativeMenu(){
@@ -883,6 +883,7 @@ function showMenu(title,items,icons=false,anchor=null){
  }
  menu.classList.remove('menu-ready','closing');
  clearMenuTip();$('menuTitle').textContent=title;menu.classList.toggle('icon-menu',icons);
+ menu.classList.toggle('editor-action-menu',androidHost&&anchor===$('editorMenu')&&!icons);
  const surface=$('menuSurface');clearMenuFocus();surface.style.cssText='';
  const rect=anchor?.getBoundingClientRect();const anchored=!!(rect&&rect.width&&rect.height);menu.classList.toggle('context-menu',anchored);
  const m=$('menuItems');m.replaceChildren();
@@ -920,19 +921,20 @@ menu.addEventListener('close',()=>{clearMenuTip();menuOutsidePointer=null;if(!me
 window.addEventListener('resize',()=>{if(menu.open&&menu.classList.contains('context-menu'))closeMenu();});
 function showNoteMenu(n=findHead(),anchor=null){
  if(!n||navigating||!folderAccess(n.value.folder))return;const v=n.value;
+ const fromEditor=anchor===$('editorMenu'),icons=!androidHost||!fromEditor,extraActions=!androidHost||fromEditor;
  const isUnlocked=!!(unlocked&&selected?.id===n.id&&selected?.rev===n.rev);
- if(v.trashed){showMenu('Note options',[['Restore note',()=>patchTarget(n,{trashed:false},'Note restored'),false,'restore'],['Delete permanently',()=>confirmPermanent([n]),true,'trash']],true,anchor);return;}
+ if(v.trashed){showMenu('Note options',[['Restore note',()=>patchTarget(n,{trashed:false},'Note restored'),false,'restore'],['Delete permanently',()=>confirmPermanent([n]),true,'trash']],icons,anchor);return;}
  const items=[
   [v.pinned?'Unpin note':'Pin note',()=>patchTarget(n,{pinned:!v.pinned}),false,v.pinned?'pin-off':'pin'],
   ['Move note',()=>showMenu('Move note',[['All Notes',()=>patchTarget(n,{folder:''},'Note moved')],...allFolders().map(f=>[f.value.name+(folderLocked(f.id)?' (locked)':''),()=>patchTarget(n,{folder:f.id},'Note moved')])]),false,'move'],
   [v.lock?(isUnlocked?'Lock now':'Unlock note'):'Lock note',()=>v.lock?(isUnlocked?leaveEditor('list','Note locked'):openNote(n)):lockTarget(n),false,v.lock&&!isUnlocked?'unlock':'lock'],
  ];
  if(isUnlocked)items.push(['Remove lock',()=>removePassword(n),false,'unlock']);
- if(!v.lock)items.push(['Duplicate note',async()=>{const current=await refreshTarget(n);if(!current)return;const id=uid(),copy={...structuredClone(current.value),title:noteTitle(current.value)+' (copy)'};const h=edit(state,'note',id,copy);save();renderFolders();renderList();if(!copy.lock)openNote({id,...h,conflict:false});else toast('Locked copy created');},false,'copy']);
+ if(extraActions&&!v.lock)items.push(['Duplicate note',async()=>{const current=await refreshTarget(n);if(!current)return;const id=uid(),copy={...structuredClone(current.value),title:noteTitle(current.value)+' (copy)'};const h=edit(state,'note',id,copy);save();renderFolders();renderList();if(!copy.lock)openNote({id,...h,conflict:false});else toast('Locked copy created');},false,'copy']);
  // Never export decrypted protected contents through the ordinary text-export action.
- if(!v.lock)items.push(['Export note as text',async()=>{const current=await refreshTarget(n);if(!current||current.value.lock)return;const title=noteTitle(current.value);downloadBlob(new Blob([title+'\n\n'+plain(current.value.body)],{type:'text/plain'}),title.slice(0,50)+'.txt');},false,'download']);
+ if(extraActions&&!v.lock)items.push([androidHost?'Save (.txt)':'Export note as text',async()=>{const current=await refreshTarget(n);if(!current||current.value.lock)return;const title=noteTitle(current.value);downloadBlob(new Blob([title+'\n\n'+plain(current.value.body)],{type:'text/plain'}),title.slice(0,50)+'.txt');},false,'download']);
  items.push(['Delete note',()=>patchTarget(n,{trashed:true},'Moved to Trash'),true,'trash']);
- showMenu('Note options',items,true,anchor);
+ showMenu('Note options',items,icons,anchor);
 }
 function showListMenu(){
  const f=getFolder(folder),items=[
@@ -1244,14 +1246,33 @@ document.querySelectorAll('dialog:not(#menu)').forEach(dialog=>bindDialogBackdro
  dismissDialogBackdrop(dialog);
 }));
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{const d=b.closest('dialog');if(d===menu)closeMenu();else if(d===photoViewer)closePhoto();else if(d===settings&&settingsPage!=='')openSettingsPage('');else d.close();});
-let lastAppearance='';
+let lastAppearance='',lastBarScrim=0;
+function nativeBarScrim(fullSettings,fullToolbar){
+ // Same scrim color and opacity as the WebView's CSS. Native Compose menus
+ // supply their own per-frame scrim progress directly to the host.
+ let amount=!fullSettings&&!fullToolbar&&smallScreen.matches&&$('main').dataset.view==='folders'?0x88/255:0;
+ for(const dialog of document.querySelectorAll('dialog[open]')){
+  if((fullSettings&&dialog===settings)||(fullToolbar&&dialog===$('toolbarConfig'))||(dialog===menu&&menu.classList.contains('closing')))continue;
+  const opacity=dialog===menu&&menu.classList.contains('context-menu')?0x55/255:0x70/255;
+  amount=1-(1-amount)*(1-opacity);
+ }
+ return amount;
+}
 function syncNativeAppearance(){
  const page=$('main').dataset.view,styles=getComputedStyle(document.body),dark=document.body.classList.contains('dark');
  const fullSettings=smallScreen.matches&&settings.open,fullToolbar=smallScreen.matches&&$('toolbarConfig').open;
- const key=fullToolbar?'paper':fullSettings?'bg':!smallScreen.matches?'bg':page==='list'?'panel':page==='editor'?'paper':'bg';
+ const key=fullToolbar?'paper':fullSettings?'bg':!smallScreen.matches?'bg':page==='list'||(androidHost&&page==='folders')?'panel':page==='editor'?'paper':'bg';
  const bg=styles.getPropertyValue('--'+key).trim(),next=bg+':'+dark;
- if(next===lastAppearance)return;lastAppearance=next;document.querySelector('meta[name=theme-color]').content=bg;
- if(nativeAvailable()&&window.MementoNative.setAppearance)window.MementoNative.setAppearance(bg,dark);
+ if(next!==lastAppearance){lastAppearance=next;document.querySelector('meta[name=theme-color]').content=bg;
+  if(nativeAvailable()&&window.MementoNative.setAppearance)window.MementoNative.setAppearance(bg,dark);
+ }
+ if(androidHost&&window.MementoNative.setSystemBarScrim){
+  const amount=nativeBarScrim(fullSettings,fullToolbar);
+  if(amount!==lastBarScrim){
+   const entering=amount>lastBarScrim,duration=reducedMotion.matches?0:entering?250:$('main').classList.contains('drawer-closing')?180:menu.open?130:0;
+   lastBarScrim=amount;window.MementoNative.setSystemBarScrim(amount,duration,entering);
+  }
+ }
 }
 let nativeSystemDark;
 function applyTheme(){

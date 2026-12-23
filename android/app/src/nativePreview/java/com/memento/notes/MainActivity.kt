@@ -68,9 +68,12 @@ class MainActivity : NotesHostActivity() {
     private var listSession by mutableStateOf(0)
     private var drawerLayer = false
     private var menu by mutableStateOf<NativeMenuModel?>(null)
+    private var menuDismissRequested by mutableStateOf(false)
     private fun finishMenu(index: Int) {
         val current = menu ?: return
         menu = null
+        menuDismissRequested = false
+        setNativeMenuBarScrim(0f)
         web.evaluateJavascript("window.mementoNativeMenuAction?.(${current.token},$index)", null)
     }
     override fun onNativeMenu(payload: String) {
@@ -79,9 +82,10 @@ class MainActivity : NotesHostActivity() {
             web.evaluateJavascript("window.mementoNativeMenuAction?.(${parsed.token},-1)", null)
             return
         }
+        menuDismissRequested = false
         menu = parsed
     }
-    override fun onNativeMenuDismissed() { menu = null }
+    override fun onNativeMenuDismissed() { menuDismissRequested = true }
     override fun drawerSwipeAllowed(): Boolean = menu == null
 
     override fun onNativeList(payload: String) {
@@ -97,7 +101,7 @@ class MainActivity : NotesHostActivity() {
                     CompositionLocalProvider(LocalNotebookFont provides notebookFont(current.font)) {
                     Box(Modifier.fillMaxSize()) {
                         key(listSession) { NativeNoteList(current, menu?.anchor, ::action) }
-                        menu?.let { NativeMenuOverlay(it, current, ::finishMenu) }
+                        menu?.let { NativeMenuOverlay(it, current, menuDismissRequested, ::setNativeMenuBarScrim, ::finishMenu) }
                     }
                     }
                 }
@@ -128,6 +132,8 @@ class MainActivity : NotesHostActivity() {
 
     override fun onNativeListHidden() {
         menu = null
+        menuDismissRequested = false
+        setNativeMenuBarScrim(0f)
         drawerLayer=false
         // A fresh list session must read the canonical query after navigation,
         // even if it returns to the same folder. Drop stale search focus/state.
@@ -352,10 +358,13 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun NativeMenuOverlay(menu:NativeMenuModel, model:NativeListModel, finish:(Int)->Unit) {
+@Composable private fun NativeMenuOverlay(menu:NativeMenuModel, model:NativeListModel, dismissRequested:Boolean, onScrim:(Float)->Unit, finish:(Int)->Unit) {
     val progress=remember(menu.token){Animatable(if(ValueAnimator.areAnimatorsEnabled())0f else 1f)}
     val scrimProgress=remember(menu.token){Animatable(if(ValueAnimator.areAnimatorsEnabled())0f else 1f)}
     var dismissIndex by remember(menu.token){mutableStateOf<Int?>(null)}
+    LaunchedEffect(menu.token,dismissRequested){if(dismissRequested&&dismissIndex==null)dismissIndex=-1}
+    // One animated scrim drives both the content and system-bar background.
+    SideEffect{onScrim(.32f*scrimProgress.value)}
     LaunchedEffect(menu.token,dismissIndex){
         val target=if(dismissIndex==null)1f else 0f
         if(!ValueAnimator.areAnimatorsEnabled())scrimProgress.snapTo(target)

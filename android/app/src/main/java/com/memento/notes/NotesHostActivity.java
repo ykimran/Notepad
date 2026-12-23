@@ -2,6 +2,9 @@ package com.memento.notes;
 
 import androidx.activity.ComponentActivity;
 import android.app.PendingIntent;
+import android.animation.ValueAnimator;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.AccelerateInterpolator;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -65,6 +68,10 @@ public class NotesHostActivity extends ComponentActivity {
     private volatile String activeAuthId="";
     private String googlePendingId="",dropboxPendingId="";
     private boolean imeVisible=false;
+    private int systemBarBase=Color.rgb(245,246,243),lastSystemBarColor=0;
+    private boolean systemBarDark=false,lastSystemBarDark=false;
+    private float webBarScrim=0f,nativeMenuBarScrim=0f;
+    private ValueAnimator systemBarAnimation;
     private int drawerSwipeMode=DrawerSwipe.OFF,drawerDownMode=DrawerSwipe.OFF;
     private float drawerDownX,drawerDownY;
     private boolean drawerCandidate,drawerConsumed;
@@ -188,6 +195,52 @@ public class NotesHostActivity extends ComponentActivity {
             root.setPadding(bars.left,bars.top,bars.right,bottom);
         boolean visible=keyboard.bottom>bars.bottom;
         if(visible!=imeVisible){imeVisible=visible;sendKeyboardVisibility();}
+    }
+    private void animateSystemBarScrim(float target,int duration,boolean entering){
+        if(systemBarAnimation!=null){systemBarAnimation.cancel();systemBarAnimation=null;}
+        if(duration==0||webBarScrim==target||(Build.VERSION.SDK_INT>=26&&!ValueAnimator.areAnimatorsEnabled())){
+            webBarScrim=target;refreshSystemBars();return;
+        }
+        systemBarAnimation=ValueAnimator.ofFloat(webBarScrim,target);
+        systemBarAnimation.setDuration(duration);
+        systemBarAnimation.setInterpolator(entering?new DecelerateInterpolator(1.5f):new AccelerateInterpolator(1.5f));
+        systemBarAnimation.addUpdateListener(animation->{webBarScrim=(float)animation.getAnimatedValue();refreshSystemBars();});
+        systemBarAnimation.start();
+    }
+    protected void setNativeMenuBarScrim(float opacity){
+        if(nativeMenuBarScrim==opacity)return;
+        nativeMenuBarScrim=opacity;refreshSystemBars();
+    }
+    void refreshSystemBars(){
+        if(root==null||isDestroyed())return;
+        boolean covered=appLock!=null&&appLock.locked();
+        int color=systemBarBase;
+        if(!covered){
+            color=blendSystemBar(color,0xFF101510,webBarScrim);
+            color=blendSystemBar(color,Color.BLACK,nativeMenuBarScrim);
+        }
+        // Contrast-aware system glyphs; keep dark theme glyphs light.
+        boolean dark=systemBarDark||Color.luminance(color)<0.18f;
+        if(color==lastSystemBarColor&&dark==lastSystemBarDark)return;
+        lastSystemBarColor=color;lastSystemBarDark=dark;
+        // Android 15+ forces transparent system bars: the root's inset padding
+        // actually paints their background. Explicit colors cover older Android.
+        root.setBackgroundColor(color);
+        getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
+        if(Build.VERSION.SDK_INT>=29)getWindow().setNavigationBarContrastEnforced(false);
+        if(Build.VERSION.SDK_INT>=30){
+            WindowInsetsController controller=getWindow().getInsetsController();
+            int flags=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if(controller!=null)controller.setSystemBarsAppearance(dark?0:flags,flags);
+        }else{
+            int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            View decor=getWindow().getDecorView();decor.setSystemUiVisibility((decor.getSystemUiVisibility()&~flags)|(dark?0:flags));
+        }
+    }
+    private static int blendSystemBar(int base,int tint,float opacity){
+        float alpha=Math.max(0f,Math.min(1f,opacity)),rest=1f-alpha;
+        return Color.rgb(Math.round(Color.red(base)*rest+Color.red(tint)*alpha),
+            Math.round(Color.green(base)*rest+Color.green(tint)*alpha),Math.round(Color.blue(base)*rest+Color.blue(tint)*alpha));
     }
     private boolean systemDark(){
         return (getApplicationContext().getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
@@ -397,18 +450,17 @@ public class NotesHostActivity extends ComponentActivity {
             if(background==null||!background.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?"))return;
             final String hex=background.length()==4?"#"+background.charAt(1)+background.charAt(1)+background.charAt(2)+background.charAt(2)+background.charAt(3)+background.charAt(3):background;
             runOnUiThread(()->{
-                int color=Color.parseColor(hex);root.setBackgroundColor(color);web.setBackgroundColor(BuildConfig.NATIVE_LIST_PREVIEW?Color.TRANSPARENT:color);if(appLock!=null)appLock.updateAppearance(color,dark);
-                getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
-                if(Build.VERSION.SDK_INT>=29)getWindow().setNavigationBarContrastEnforced(false);
-                if(Build.VERSION.SDK_INT>=30){
-                    WindowInsetsController controller=getWindow().getInsetsController();
-                    int flags=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                    if(controller!=null)controller.setSystemBarsAppearance(dark?0:flags,flags);
-                }else{
-                    int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-                    View decor=getWindow().getDecorView();
-                    decor.setSystemUiVisibility((decor.getSystemUiVisibility()&~flags)|(dark?0:flags));
-                }
+                if(isDestroyed())return;
+                int color=Color.parseColor(hex);systemBarBase=color;systemBarDark=dark;
+                web.setBackgroundColor(BuildConfig.NATIVE_LIST_PREVIEW?Color.TRANSPARENT:color);
+                if(appLock!=null)appLock.updateAppearance(color,dark);
+                refreshSystemBars();
+            });
+        }
+        @JavascriptInterface public void setSystemBarScrim(float opacity,int duration,boolean entering){
+            if(!Float.isFinite(opacity)||opacity<0||opacity>1)return;
+            runOnUiThread(()->{
+                if(!isDestroyed())animateSystemBarScrim(opacity,Math.max(0,Math.min(duration,250)),entering);
             });
         }
         @JavascriptInterface public String configuration(){JSONObject result=new JSONObject();try{result.put("google",true);result.put("systemDark",systemDark());result.put("imeInsets",Build.VERSION.SDK_INT>=30);result.put("nativeListPreview",BuildConfig.NATIVE_LIST_PREVIEW);result.put("dropboxKey",DROPBOX_KEY);result.put("packageName",getPackageName());result.put("version",BuildConfig.VERSION_NAME);result.put("sha1",certificateSha1());if(Build.VERSION.SDK_INT>=31){result.put("lightPalette",palette(false));result.put("darkPalette",palette(true));}}catch(Exception ignored){}return result.toString();}
@@ -443,6 +495,6 @@ public class NotesHostActivity extends ComponentActivity {
         if(request==SAVE_FILE){Export export=pendingExport;pendingExport=null;if(export==null)return;if(result!=RESULT_OK||data==null||data.getData()==null){export.file.delete();return;}Uri destination=data.getData();executor.execute(()->{boolean ok=false;try(InputStream in=new FileInputStream(export.file);OutputStream out=getContentResolver().openOutputStream(destination,"w")){if(out==null)throw new IOException();byte[] buffer=new byte[64*1024];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);ok=true;}catch(Exception e){}finally{export.file.delete();}boolean success=ok;runOnUiThread(()->Toast.makeText(this,success?"File saved":"Could not save file",Toast.LENGTH_SHORT).show());});}
     }
     @Override public void onBackPressed(){if(appLock!=null&&appLock.locked()){moveTaskToBack(true);return;}if(web!=null)web.evaluateJavascript("window.mementoBack&&window.mementoBack()",result->{if(!"true".equals(result))super.onBackPressed();});else super.onBackPressed();}
-    @Override public void onDestroy(){if(appLock!=null)appLock.destroy();if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
+    @Override public void onDestroy(){if(systemBarAnimation!=null)systemBarAnimation.cancel();if(appLock!=null)appLock.destroy();if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
 }
 
