@@ -63,16 +63,40 @@ function folderName(id){return id==='all'?'All Notes':id==='trash'?'Recently Del
 function allNotes(){return listVersions(state,'note').filter(n=>!n.value.deleted);}
 function findHead(){if(!selected)return null;return listVersions(state,'note').find(n=>n.id===selected.id&&n.rev===selected.rev);}
 function noteInFolder(n,id){const f=n.value.folder;if(id==='trash')return n.value.trashed&&(folderTrash?f===folderTrash&&folderAccess(f):!folderLocked(f));if(n.value.trashed)return false;if(folderLocked(f))return id===f&&folderGrant===f;return id==='all'||f===id;}
-let nativePageTransition='';
+let nativePageTransition='',drawerCloseTimer=0;
+function updateDrawerInert(){
+ const main=$('main');
+ const closing=main.classList.contains('drawer-closing');
+ $('list').inert=smallScreen.matches&&(main.dataset.view==='folders'||closing);
+ $('folders').inert=smallScreen.matches&&closing;
+}
+function clearDrawerClosing(){
+ clearTimeout(drawerCloseTimer);drawerCloseTimer=0;$('main').classList.remove('drawer-closing');updateDrawerInert();
+}
+function finishDrawerClosing(){
+ clearDrawerClosing();syncNativeAppearance();publishNativeList();
+}
 function view(v){
- const main=$('main'),previous=main.dataset.view;main.dataset.view=v;$('list').inert=smallScreen.matches&&v==='folders';
+ const main=$('main'),previous=main.dataset.view,drawerReturn=previous==='folders'&&v==='list';
+ if(v!==previous)clearDrawerClosing();
+ main.dataset.view=v;
+ if(drawerReturn&&smallScreen.matches&&!reducedMotion.matches){
+  main.classList.add('drawer-closing');
+  // A fallback completes the handoff if the animation is interrupted or disabled.
+  drawerCloseTimer=setTimeout(finishDrawerClosing,220);
+ }
+ updateDrawerInert();
  if(v!==previous){
+  nativePageTransition='';
   const order={folders:0,list:1,editor:2},direction=order[v]>order[previous]?'forward':'back';
   const pane=$(v);pane.classList.remove('page-forward','page-back');
-  if(smallScreen.matches&&!reducedMotion.matches){if(v==='list'&&nativeListEligible()){nativePageTransition=direction;}else if(v!=='folders')pane.classList.add('page-'+direction);}
+  if(v==='folders')$('list').classList.remove('page-forward','page-back');
+  // A drawer is an overlay, not a page navigation. The underlying notes never slide.
+  if(!drawerReturn&&smallScreen.matches&&!reducedMotion.matches){if(v==='list'&&nativeListEligible()){nativePageTransition=direction;}else if(v!=='folders')pane.classList.add('page-'+direction);}
  }
  if(v!=='editor')setActiveCell(null);updateToolbarVisibility();syncNativeAppearance();publishNativeList();
 }
+$('folders').addEventListener('animationend',e=>{if(e.target===$('folders')&&e.animationName==='drawer-out'&&$('main').classList.contains('drawer-closing'))finishDrawerClosing();});
 for(const pane of document.querySelectorAll('main .pane'))pane.addEventListener('animationend',e=>{if(e.target===pane&&e.animationName.startsWith('page-enter-'))pane.classList.remove('page-forward','page-back');});
 let foldersCollapsed=false;
 function renderFolders(){
@@ -163,7 +187,7 @@ const nativeListPreview=nativeAvailable()&&!!nativeConfig().nativeListPreview;
 const smallScreen=matchMedia('(max-width:850px)');
 let nativeListShown=false,nativeListFrame=0,nativeListPayload='',nativeMenuActions=null,nativeMenuSerial=0,nativeMenuAnchor=null;
 function nativeListEligible(){
- return nativeListPreview&&state&&smallScreen.matches&&$('main').dataset.view==='list'&&!document.querySelector('dialog[open]')&&!lastRenderedList.some(n=>notePresentation(n.value).thumbnail);
+ return nativeListPreview&&state&&smallScreen.matches&&$('main').dataset.view==='list'&&!$('main').classList.contains('drawer-closing')&&!document.querySelector('dialog[open]')&&!lastRenderedList.some(n=>notePresentation(n.value).thumbnail);
 }
 function hideNativeList(){
  nativePageTransition='';
@@ -191,7 +215,7 @@ function publishNativeList(){
 if(nativeAvailable()){
  const observer=new MutationObserver(()=>{syncNativeAppearance();publishNativeList();});
  for(const d of document.querySelectorAll('dialog'))observer.observe(d,{attributes:true,attributeFilter:['open']});
- smallScreen.addEventListener('change',()=>{$('list').inert=smallScreen.matches&&$('main').dataset.view==='folders';syncNativeAppearance();publishNativeList();});
+ smallScreen.addEventListener('change',()=>{if(!smallScreen.matches)clearDrawerClosing();updateDrawerInert();syncNativeAppearance();publishNativeList();});
 }
 function dismissNativeMenu(){
  if(!nativeMenuActions)return false;

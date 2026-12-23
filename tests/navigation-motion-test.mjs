@@ -8,7 +8,8 @@ assert.ok(!css.includes('nav-appear'));
 assert.ok(!css.includes('max-height 130ms'));
 const source=s.slice(s.indexOf('let nativeListShown='),s.indexOf('window.mementoNativeListAction='));
 let open=false,frame=0,posted=0,hidden=0,dismissed=0,pending=new Map(),calls=[];
-const nodes={main:{dataset:{view:'list'}},search:{value:''}};
+const classes=new Set();
+const nodes={main:{dataset:{view:'list'},classList:{contains:c=>classes.has(c)}},search:{value:''}};
 const native={nativeList(p){posted++;calls.push(JSON.parse(p));},hideNativeList(){hidden++;},dismissNativeMenu(){dismissed++;}};
 const ctx=vm.createContext({nativeListPreview:true,nativeAvailable:()=>false,smallScreen:{matches:true},state:{},$:id=>nodes[id],document:{body:{},querySelector:()=>open?{}:null},lastRenderedList:[],nativePageTransition:'forward',window:{MementoNative:native},requestAnimationFrame:f=>{pending.set(++frame,f);return frame;},cancelAnimationFrame:i=>pending.delete(i),getComputedStyle:()=>({getPropertyValue:()=> '#ffffff'}),folder:'all',folderName:()=> 'All Notes',selectionMode:false,selectionKeys:new Set(),trashContents:()=>[]});
 vm.runInContext(source,ctx);
@@ -18,6 +19,8 @@ ctx.publishNativeList();tick();assert.equal(posted,1);
 open=true;ctx.publishNativeList();ctx.publishNativeList();assert.equal(hidden,1);
 open=false;ctx.publishNativeList();tick();assert.equal(posted,2);assert.equal(calls[1].transition,'');
 nodes.main.dataset.view='folders';ctx.publishNativeList();assert.equal(hidden,2);
+nodes.main.dataset.view='list';classes.add('drawer-closing');ctx.publishNativeList();tick();assert.equal(posted,2);
+classes.delete('drawer-closing');ctx.publishNativeList();tick();assert.equal(posted,3);assert.equal(calls[2].transition,'');
 const appearance=s.slice(s.indexOf("let lastAppearance=''"),s.indexOf('function applyTheme()'));
 const appearanceCalls=[],meta={},theme={bg:'#f5f6f3',panel:'#fcfcfa',paper:'#fff'};
 const a=vm.createContext({$:id=>id==='main'?nodes.main:{open:false},smallScreen:{matches:true},settings:{open:false},document:{body:{classList:{contains:()=>false}},querySelector:()=>meta},getComputedStyle:()=>({getPropertyValue:key=>theme[key.slice(2)]}),nativeAvailable:()=>true,window:{MementoNative:{setAppearance:(...args)=>appearanceCalls.push(args)}}});
@@ -25,3 +28,25 @@ vm.runInContext(appearance,a);
 for(const page of ['folders','list','editor','editor','folders']){nodes.main.dataset.view=page;a.syncNativeAppearance();}
 assert.deepEqual(appearanceCalls.map(c=>c[0]),['#f5f6f3','#fcfcfa','#fff','#f5f6f3']);
 console.log('PASS header sync, single navigation animation, coalesced list updates, modal hiding, matching screen colors');
+
+
+// Exercise the actual navigation function in both rendering paths.
+const motion=s.slice(s.indexOf("let nativePageTransition=''"),s.indexOf("let foldersCollapsed=false;"));
+const pane=()=>{const names=new Set(),listeners={};return {names,listeners,addEventListener:(n,f)=>(listeners[n]??=[]).push(f),classList:{add:(...c)=>c.forEach(x=>names.add(x)),remove:(...c)=>c.forEach(x=>names.delete(x)),contains:c=>names.has(c)}};};
+const views={main:{...pane(),dataset:{view:'list'}},list:pane(),folders:pane(),editor:pane()};
+const timers=new Map();let timer=0,nativeEligible=true;
+const m=vm.createContext({$:id=>views[id],smallScreen:{matches:true},reducedMotion:{matches:false},nativeListEligible:()=>nativeEligible,setActiveCell(){},updateToolbarVisibility(){},syncNativeAppearance(){},publishNativeList(){},setTimeout:f=>{timers.set(++timer,f);return timer;},clearTimeout:id=>timers.delete(id),document:{querySelectorAll:()=>[views.list,views.folders,views.editor]}});
+vm.runInContext(motion,m);
+const transition=()=>vm.runInContext('nativePageTransition',m);
+m.view('folders');assert.equal(views.list.inert,true);
+m.view('list');assert.equal(views.main.names.has('drawer-closing'),true);assert.equal(views.list.inert,true);assert.equal(transition(),'');assert.equal(views.list.names.size,0);
+views.folders.listeners.animationend.forEach(fn=>fn({target:views.folders,animationName:'drawer-out'}));assert.equal(views.main.names.size,0);assert.equal(views.list.inert,false);assert.equal(timers.size,0);
+nativeEligible=false;m.view('folders');m.view('list');assert.equal(views.list.names.size,0);
+const fallback=[...timers.values()][0];fallback();assert.equal(views.main.names.size,0);
+m.view('editor');assert.equal(views.editor.names.has('page-forward'),true);
+m.view('list');assert.equal(views.list.names.has('page-back'),true);
+m.view('folders');assert.equal(views.list.names.size,0);
+m.view('list');m.view('folders');assert.equal(timers.size,0);assert.equal(views.main.names.size,0);assert.equal(views.list.inert,true);
+m.reducedMotion.matches=true;m.view('list');assert.equal(views.list.inert,false);assert.equal(views.main.names.size,0);
+assert.match(css,/@keyframes drawer-out\{from\{transform:translateX\(0\)\}to\{transform:translateX\(-100%\)\}\}/);
+console.log('PASS reversed drawer close, stationary notes, native handoff, rapid reopen, and reduced motion');

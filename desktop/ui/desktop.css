@@ -103,4 +103,4 @@ body[data-desktop=true] #editor>.topbar{order:0}
 body[data-desktop=true] #tools{order:1;border-top:0;border-bottom:1px solid var(--line);margin-bottom:10px}
 body[data-desktop=true] #tableTools{order:2}
 body[data-desktop=true] #emptyEditor,body[data-desktop=true] #editing{order:3}
-@media(max-width:850px){body[data-desktop=true] .pane{height:calc(100dvh - var(--desktop-titlebar-height))}body[data-desktop=true] main[data-view=folders] #folders,body[data-desktop=true] #drawerScrim{top:var(--desktop-titlebar-height);height:calc(100dvh - var(--desktop-titlebar-height))}}
+@media(max-width:850px){body[data-desktop=true] .pane{height:calc(100dvh - var(--desktop-titlebar-height))}body[data-desktop=true] main[data-view=folders] #folders,body[data-desktop=true] main.drawer-closing #folders,body[data-desktop=true] #drawerScrim{top:var(--desktop-titlebar-height);height:calc(100dvh - var(--desktop-titlebar-height))}}
