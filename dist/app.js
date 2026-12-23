@@ -1350,7 +1350,7 @@ function startAutomaticUpdateCheck(){
  try{window.MementoNative.checkUpdateAvailability();}catch{}
 }
 
-$('checkUpdate').onclick=()=>{if(!nativeAvailable()||typeof window.MementoNative.checkForUpdates!=='function')return;dismissUpdateOffer();window.mementoUpdateStatus('Checking GitHub…',true);try{window.MementoNative.checkForUpdates();}catch{window.mementoUpdateStatus('Could not check for updates.',false);}};
+$('checkUpdate').onclick=()=>{if(!nativeAvailable()||typeof window.MementoNative.checkForUpdates!=='function')return;dismissUpdateOffer();window.mementoUpdateStatus('Checking for updates…',true);try{window.MementoNative.checkForUpdates();}catch{window.mementoUpdateStatus('Could not check for updates.',false);}};
 // Keep the existing settings inputs as the canonical state; visible chips simply
 // use the same change handlers. No account or preference migration is necessary.
 function renderSettingsChoices(){

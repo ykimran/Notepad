@@ -21,7 +21,8 @@ import javax.net.ssl.HttpsURLConnection;
 /** Foreground launch metadata check and user-initiated signed APK update. */
 final class AppUpdater {
     static final int INSTALL_PERMISSION_REQUEST=307;
-    private static final String API="https://api.github.com/repos/ykimran/Notepad/releases?per_page=30";
+    private static final String MANIFEST="https://github.com/ykimran/Notepad/releases/latest/download/updates.json";
+    private static final int MAX_MANIFEST=64_000;
     private static final String DOWNLOAD="https://github.com/ykimran/Notepad/releases/download/";
     private static final long MAX_APK=100L*1024*1024;
     private final NotesHostActivity activity;
@@ -57,7 +58,7 @@ final class AppUpdater {
         if(worker!=null){if(checkingOnly)manualRequested=true;return;}
         cancelled=false;
         worker=new Thread(this::run,"notepad-manual-update");
-        status("Checking GitHub…",true);worker.start();
+        status("Checking for updates…",true);worker.start();
     }
     void cancelDownload(){
         if(manualRequested)status("Update check paused. Tap to retry.",false);manualRequested=false;Thread t=worker;if(t==null)return;
@@ -66,35 +67,31 @@ final class AppUpdater {
     private void active() throws IOException{
         if(cancelled||Thread.currentThread().isInterrupted())throw new IOException("Update canceled");
     }
-    private HttpsURLConnection get(URL url,boolean api) throws Exception{
+    private HttpsURLConnection get(URL url,boolean manifest) throws Exception{
         for(int redirects=0;redirects<6;redirects++){
             active();String host=url.getHost().toLowerCase(Locale.ROOT);
             if(!"https".equals(url.getProtocol())||url.getUserInfo()!=null||url.getPort()!=-1&&url.getPort()!=443||
-                !(api?"api.github.com".equals(host):
-                 "github.com".equals(host)||"release-assets.githubusercontent.com".equals(host)||
-                 "objects.githubusercontent.com".equals(host)||"github-releases.githubusercontent.com".equals(host)))
+                !("github.com".equals(host)&&url.getPath().startsWith("/ykimran/Notepad/releases/")||
+                 "release-assets.githubusercontent.com".equals(host)||"objects.githubusercontent.com".equals(host)||
+                 "github-releases.githubusercontent.com".equals(host)))
                 throw new IOException("Unexpected download host");
             HttpsURLConnection c=(HttpsURLConnection)url.openConnection();connection=c;
             c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(20000);
             c.setRequestProperty("User-Agent","Notepad-Android/"+BuildConfig.VERSION_NAME);
-            if(api)c.setRequestProperty("Accept","application/vnd.github+json");
+            if(manifest){c.setRequestProperty("Accept","application/json, application/octet-stream");c.setRequestProperty("Cache-Control","no-cache");}
             int code=c.getResponseCode();
             if(code>=300&&code<400){
                 String location=c.getHeaderField("Location");c.disconnect();
                 if(location==null)throw new IOException("Invalid redirect");url=new URL(url,location);continue;
             }
-            if(code!=200){c.disconnect();throw new IOException("GitHub request failed ("+code+")");}
+            if(code!=200){c.disconnect();throw new IOException((manifest?"Update manifest unavailable (":"Update download failed (")+code+")");}
             return c;
         }
         throw new IOException("Too many redirects");
     }
     private static final class Release{
-        final String version,url,digest;final long bytes;
-        Release(String version,String url,String digest,long bytes){this.version=version;this.url=url;this.digest=digest;this.bytes=bytes;}
-    }
-    private static String version(String tag){
-        if(tag==null||!tag.matches("v?[0-9]{1,5}(\\.[0-9]{1,5}){1,3}"))return null;
-        return tag.startsWith("v")?tag.substring(1):tag;
+        final String version,url,digest;final long bytes,versionCode;
+        Release(String version,String url,String digest,long bytes,long versionCode){this.version=version;this.url=url;this.digest=digest;this.bytes=bytes;this.versionCode=versionCode;}
     }
     static int compareVersion(String a,String b){
         String[] x=a.split("\\."),y=b.split("\\.");
@@ -105,34 +102,41 @@ final class AppUpdater {
         return 0;
     }
     private Release latest() throws Exception{
-        HttpsURLConnection c=get(new URL(API),true);
+        HttpsURLConnection c=get(new URL(MANIFEST),true);
         ByteArrayOutputStream out=new ByteArrayOutputStream();
         try(InputStream in=c.getInputStream()){
             byte[] buffer=new byte[8192];int n;
-            while((n=in.read(buffer))!=-1){active();if(out.size()+n>2_000_000)throw new IOException("Release list too big");out.write(buffer,0,n);}
+            while((n=in.read(buffer))!=-1){active();if(out.size()+n>MAX_MANIFEST)throw new IOException("Update manifest too large");out.write(buffer,0,n);}
         }finally{c.disconnect();connection=null;}
-        JSONArray releases=new JSONArray(out.toString("UTF-8"));Release best=null;
-        for(int i=0;i<releases.length();i++){
-            JSONObject r=releases.getJSONObject(i);
-            if(r.optBoolean("draft")||r.optBoolean("prerelease"))continue;String tag=r.optString("tag_name"),v=version(tag);
-            if(v==null||compareVersion(v,BuildConfig.VERSION_NAME)<=0||best!=null&&compareVersion(v,best.version)<=0)continue;
-            JSONArray assets=r.optJSONArray("assets");if(assets==null)continue;
-            for(int j=0;j<assets.length();j++){
-                JSONObject a=assets.getJSONObject(j);String name="Notepad-v"+v+".apk",url=DOWNLOAD+tag+"/"+name;
-                long size=a.optLong("size",-1);String digest=a.optString("digest","");
-                if(name.equals(a.optString("name"))&&url.equals(a.optString("browser_download_url"))&&size>0&&size<=MAX_APK){
-                    best=new Release(v,url,digest,size);break;
-                }
-            }
+        return selectManifest(new JSONObject(out.toString("UTF-8")),BuildConfig.VERSION_NAME,BuildConfig.VERSION_CODE);
+    }
+    static Release selectManifest(JSONObject manifest,String installed,long installedCode) throws Exception{
+        String tag=manifest.optString("tag_name","");
+        long code=manifest.optLong("version_code",-1);
+        if(manifest.optInt("schema",-1)!=1||!tag.matches("v[0-9]{1,5}\\.[0-9]{1,5}\\.[0-9]{1,5}")||code<=0||code>Integer.MAX_VALUE)
+            throw new IOException("Invalid update manifest");
+        String v=tag.substring(1),name="Notepad-"+tag+".apk",url=DOWNLOAD+tag+"/"+name;
+        JSONArray assets=manifest.getJSONArray("assets");Release selected=null;
+        if(assets.length()!=3)throw new IOException("Invalid update asset list");
+        for(int i=0;i<assets.length();i++){
+            JSONObject a=assets.getJSONObject(i);
+            if(!name.equals(a.optString("name")))continue;
+            long size=a.optLong("size",-1);String digest=a.optString("digest","");
+            if(selected!=null||!url.equals(a.optString("browser_download_url"))||size<=0||size>MAX_APK||
+                !digest.matches("sha256:[a-fA-F0-9]{64}"))throw new IOException("Invalid APK update metadata");
+            selected=new Release(v,url,digest.toLowerCase(Locale.ROOT),size,code);
         }
-        return best;
+        if(selected==null)throw new IOException("APK missing from update manifest");
+        if(compareVersion(v,installed)<=0)return null;
+        if(code<=installedCode)throw new IOException("Update version code is not newer");
+        return selected;
     }
     private void run(){
         File part=null;
         try{
             if(verified==null)verified=new File(new File(activity.getCacheDir(),"updates"),"Notepad-update.apk");
             if(verified.isFile()){
-                try{verify(verified);finishDownload(verified);return;}catch(Exception e){verified.delete();verified=null;}
+                try{verify(verified,null);finishDownload(verified);return;}catch(Exception e){verified.delete();verified=null;}
             }
             Release update=latest();active();
             if(update==null){status("You're up to date (v"+BuildConfig.VERSION_NAME+").",false);return;}
@@ -151,8 +155,8 @@ final class AppUpdater {
                 }
             }finally{c.disconnect();connection=null;}
             active();if(bytes!=update.bytes)throw new IOException("Incomplete APK download");
-            if(update.digest.startsWith("sha256:")&&!update.digest.equalsIgnoreCase("sha256:"+hex(sha.digest())))throw new IOException("APK checksum mismatch");
-            status("Verifying APK…",true);verify(part);active();
+            if(!update.digest.equalsIgnoreCase("sha256:"+hex(sha.digest())))throw new IOException("APK checksum mismatch");
+            status("Verifying APK…",true);verify(part,update);active();
             File apk=new File(dir,"Notepad-update.apk");if(apk.exists()&&!apk.delete())throw new IOException("Could not replace old update");
             if(!part.renameTo(apk))throw new IOException("Could not prepare update");part=null;verified=apk;finishDownload(apk);
         }catch(Exception e){
@@ -165,7 +169,7 @@ final class AppUpdater {
             status("Update ready to install.",false);requestInstall(apk);
         });
     }
-    private void verify(File apk) throws Exception{
+    private void verify(File apk,Release expected) throws Exception{
         PackageManager pm=activity.getPackageManager();
         // Android 9's archive parser collects certificates only when GET_SIGNATURES is
         // present, even when GET_SIGNING_CERTIFICATES was requested. Request both
@@ -177,6 +181,7 @@ final class AppUpdater {
         long old=Build.VERSION.SDK_INT>=28?installed.getLongVersionCode():installed.versionCode;
         long newer=Build.VERSION.SDK_INT>=28?candidate.getLongVersionCode():candidate.versionCode;
         if(newer<=old)throw new IOException("APK is not a newer version");
+        if(expected!=null&&(newer!=expected.versionCode||!expected.version.equals(candidate.versionName)))throw new IOException("APK version differs from update manifest");
         Set<String> installedSigners=signers(installed),candidateSigners=signers(candidate);
         if(installedSigners.isEmpty()||candidateSigners.isEmpty())throw new IOException("Could not verify APK signature. Download from Notepad GitHub Releases and install over the existing app.");
         if(!installedSigners.equals(candidateSigners))throw new IOException("APK signature does not match this app");

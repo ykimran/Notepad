@@ -148,7 +148,7 @@ jobs:
           trap 'rm -rf "$SIGN_DIR"' EXIT
           python3 - <<'PY'
           import base64, json, os, pathlib, re
-          request = json.loads(pathlib.Path('release-input/request.json').read_text())
+          request = json.loads(pathlib.Path('release-input/request.json').read_text(encoding='utf-8'))
           assert re.fullmatch(r'v[0-9]+\.[0-9]+(?:\.[0-9]+)?', request['tag'])
           assert type(request['version_code']) is int and 1 <= request['version_code'] <= 2147483647
           assert isinstance(request['notes'], str) and 0 < len(request['notes']) <= 20000
@@ -177,7 +177,7 @@ jobs:
           "$TOOLS/aapt" dump badging "Notepad-$TAG.apk" > "$SIGN_DIR/badging"
           python3 - <<'PY'
           import json, os, pathlib, re
-          request = json.loads(pathlib.Path('release-input/request.json').read_text())
+          request = json.loads(pathlib.Path('release-input/request.json').read_text(encoding='utf-8'))
           line = pathlib.Path(os.environ['SIGN_DIR'], 'badging').read_text().splitlines()[0]
           fields = dict(re.findall(r"(\w+)='([^']*)'", line))
           assert fields['name'] == 'com.memento.notes', 'Incorrect package'
@@ -207,7 +207,36 @@ jobs:
           test -s "release-desktop/$PORTABLE"
           cp "release-desktop/$SETUP" "release-desktop/$PORTABLE" .
           sha256sum "Notepad-$TAG.apk" "$SETUP" "$PORTABLE" > SHA256SUMS.txt
+          # BEGIN UPDATE MANIFEST GENERATOR (also exercised by the regression test).
+          python3 - <<'PY'
+          import hashlib, json, pathlib, re
+          request = json.loads(pathlib.Path('release-input/request.json').read_text(encoding='utf-8'))
+          tag = request['tag']
+          assert re.fullmatch(r'v[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}', tag)
+          assert type(request['version_code']) is int and 1 <= request['version_code'] <= 2147483647
+          version = tag[1:]
+          names = [
+              (f'Notepad-{tag}.apk', 100 * 1024 * 1024),
+              (f'Notepad-{version}-windows-x64-setup.exe', 128 * 1024 * 1024),
+              (f'Notepad-{version}-windows-x64-portable.exe', 128 * 1024 * 1024),
+          ]
+          assets = []
+          for name, limit in names:
+              path = pathlib.Path(name)
+              size = path.stat().st_size
+              assert 0 < size <= limit, f'Invalid update asset size: {name}'
+              with path.open('rb') as file:
+                  digest = hashlib.file_digest(file, 'sha256').hexdigest()
+              assets.append({'name': name, 'size': size, 'digest': 'sha256:' + digest,
+                  'browser_download_url': f'https://github.com/ykimran/Notepad/releases/download/{tag}/{name}'})
+          manifest = {'schema': 1, 'tag_name': tag, 'version_code': request['version_code'],
+              'release_notes': request['notes'], 'assets': assets}
+          payload = (json.dumps(manifest, ensure_ascii=False, separators=(',', ':')) + '\n').encode('utf-8')
+          assert len(payload) <= 64_000, 'Update manifest too large'
+          pathlib.Path('updates.json').write_bytes(payload)
+          PY
+          # END UPDATE MANIFEST GENERATOR
           RELEASE_TITLE="$(python3 -c 'import json; r=json.load(open("release-input/request.json")); print(r.get("title", "Notepad " + r["tag"]))')"
-          gh release create "$TAG" "Notepad-$TAG.apk" "$SETUP" "$PORTABLE" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
+          gh release create "$TAG" "Notepad-$TAG.apk" "$SETUP" "$PORTABLE" SHA256SUMS.txt updates.json --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "$RELEASE_TITLE" --notes-file release-notes.md --latest
 

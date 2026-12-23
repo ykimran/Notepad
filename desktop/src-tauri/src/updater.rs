@@ -6,13 +6,14 @@ use sha2::{Digest,Sha256};
 use std::{fs::{self,File},io::{Read,Write},path::{Path,PathBuf},process::Command,sync::Mutex,time::Duration};
 use tempfile::{Builder,TempDir};
 
-const API:&str="https://api.github.com/repos/ykimran/Notepad/releases?per_page=100";
+const MANIFEST:&str="https://github.com/ykimran/Notepad/releases/latest/download/updates.json";
+const MAX_MANIFEST:u64=64_000;
 const DOWNLOAD:&str="https://github.com/ykimran/Notepad/releases/download/";
 const MAX_EXE:u64=128*1024*1024;
 #[derive(Deserialize)]
-struct Release { tag_name:String, draft:bool, assets:Vec<Asset> }
+struct Manifest { schema:u32, tag_name:String, version_code:u32, assets:Vec<Asset> }
 #[derive(Clone,Deserialize)]
-struct Asset { name:String, size:u64, digest:Option<String>, browser_download_url:String }
+struct Asset { name:String, size:u64, digest:String, browser_download_url:String }
 #[derive(Clone,Serialize)]
 #[serde(rename_all="camelCase")]
 pub struct Update { pub version:String, pub size:u64, #[serde(skip)] url:String, #[serde(skip)] digest:String }
@@ -32,28 +33,28 @@ fn version(tag:&str)->Option<([u32;3],&str)> {
 fn sha256_valid(digest:&str)->bool {
     digest.len()==71 && digest.starts_with("sha256:") && digest[7..].bytes().all(|b|b.is_ascii_hexdigit())
 }
-fn select_release(releases:Vec<Release>,installed:&str,portable:bool)->Option<Update> {
-    let (current,_)=version(installed)?;
-    let suffix=if portable{"portable"}else{"setup"};
-    let mut best:Option<([u32;3],Update)>=None;
-    for release in releases {
-        if release.draft || !(release.tag_name.starts_with("desktop-v")||release.tag_name.starts_with('v')){continue}
-        let Some((number,raw))=version(&release.tag_name) else {continue};
-        if number<=current || best.as_ref().is_some_and(|(v,_)|number<=*v){continue}
-        let name=format!("Notepad-{raw}-windows-x64-{suffix}.exe");
-        let url=format!("{DOWNLOAD}{}/{name}",release.tag_name);
-        for asset in release.assets {
-            let Some(digest)=asset.digest else {continue};
-            if asset.name==name && asset.browser_download_url==url && asset.size>0 && asset.size<=MAX_EXE && sha256_valid(&digest){
-                best=Some((number,Update{version:raw.to_owned(),size:asset.size,url:url.clone(),digest:digest.to_ascii_lowercase()}));break
-            }
-        }
+fn select_manifest(manifest:Manifest,installed:&str,portable:bool)->Result<Option<Update>,String> {
+    let (current,_)=version(installed).ok_or("Invalid installed version.")?;
+    let (number,raw)=version(&manifest.tag_name).ok_or("Invalid update version.")?;
+    if manifest.schema!=1 || manifest.version_code==0 || manifest.version_code>i32::MAX as u32 ||
+        manifest.tag_name!=format!("v{raw}") || raw.split('.').count()!=3 || manifest.assets.len()!=3 {
+        return Err("Invalid update manifest.".into());
     }
-    best.map(|(_,update)|update)
+    let suffix=if portable{"portable"}else{"setup"};
+    let name=format!("Notepad-{raw}-windows-x64-{suffix}.exe");
+    let url=format!("{DOWNLOAD}{}/{name}",manifest.tag_name);
+    let mut candidates=manifest.assets.iter().filter(|a|a.name==name);
+    let asset=candidates.next().ok_or("Windows update missing from manifest.")?;
+    if candidates.next().is_some()||asset.browser_download_url!=url||asset.size==0||asset.size>MAX_EXE||!sha256_valid(&asset.digest){
+        return Err("Invalid Windows update metadata.".into());
+    }
+    if number<=current{return Ok(None)}
+    Ok(Some(Update{version:raw.to_owned(),size:asset.size,url,digest:asset.digest.to_ascii_lowercase()}))
 }
 fn trusted_url(url:&url::Url)->bool {
     url.scheme()=="https"&&url.port().is_none_or(|p|p==443)&&url.username().is_empty()&&url.password().is_none()&&
-        matches!(url.host_str(),Some("api.github.com"|"github.com"|"release-assets.githubusercontent.com"|"objects.githubusercontent.com"|"github-releases.githubusercontent.com"))
+        (url.host_str()==Some("github.com")&&url.path().starts_with("/ykimran/Notepad/releases/")||
+         matches!(url.host_str(),Some("release-assets.githubusercontent.com"|"objects.githubusercontent.com"|"github-releases.githubusercontent.com")))
 }
 fn client()->Result<Client,String>{
     Client::builder().user_agent(format!("Notepad-Windows/{}",env!("CARGO_PKG_VERSION")))
@@ -76,13 +77,14 @@ fn verify(path:&Path,update:&Update)->Result<(),String>{
 impl Updater {
     pub fn new()->Self{Self{pending:Mutex::new(None),ready:Mutex::new(None)}}
     pub fn check(&self,portable:bool)->Result<Option<Update>,String>{
-        let response=client()?.get(API).header("Accept","application/vnd.github+json").send().and_then(|r|r.error_for_status())
-            .map_err(|_|"Could not check GitHub. Try again.")?;
+        let response=client()?.get(MANIFEST).header("Accept","application/json, application/octet-stream").header("Cache-Control","no-cache").send()
+            .map_err(|_|"Could not reach the update manifest. Try again.")?;
+        if !response.status().is_success(){return Err(format!("Update manifest unavailable ({}). Try again.",response.status().as_u16()))}
         let mut data=Vec::new();
-        response.take(4_000_001).read_to_end(&mut data).map_err(|_|"Could not read the release list.")?;
-        if data.len()>4_000_000{return Err("Release list is too large.".into())}
-        let releases:Vec<Release>=serde_json::from_slice(&data).map_err(|_|"Could not read the release list.")?;
-        let next=select_release(releases,env!("CARGO_PKG_VERSION"),portable);
+        response.take(MAX_MANIFEST+1).read_to_end(&mut data).map_err(|_|"Could not read the update manifest.")?;
+        if data.len() as u64>MAX_MANIFEST{return Err("Update manifest is too large.".into())}
+        let manifest:Manifest=serde_json::from_slice(&data).map_err(|_|"Invalid update manifest.")?;
+        let next=select_manifest(manifest,env!("CARGO_PKG_VERSION"),portable)?;
         *self.pending.lock().map_err(|_|"Updater unavailable.")?=next.clone();
         *self.ready.lock().map_err(|_|"Updater unavailable.")?=None;
         Ok(next)
@@ -205,24 +207,34 @@ pub fn maybe_run_helper()->bool{false}
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn release(tag:&str,portable:bool)->Release {
-        let (_,v)=version(tag).unwrap();let mode=if portable{"portable"}else{"setup"};
-        let name=format!("Notepad-{v}-windows-x64-{mode}.exe");
-        Release{tag_name:tag.into(),draft:false,assets:vec![Asset{size:100,digest:Some(format!("sha256:{}","a".repeat(64))),browser_download_url:format!("{DOWNLOAD}{tag}/{name}"),name}]}
+    fn manifest(tag:&str)->Manifest {
+        let (_,v)=version(tag).unwrap();
+        let names=[format!("Notepad-{tag}.apk"),format!("Notepad-{v}-windows-x64-setup.exe"),format!("Notepad-{v}-windows-x64-portable.exe")];
+        Manifest{schema:1,tag_name:tag.into(),version_code:26,assets:names.into_iter().map(|name|
+            Asset{size:100,digest:format!("sha256:{}","a".repeat(64)),browser_download_url:format!("{DOWNLOAD}{tag}/{name}"),name}).collect()}
     }
-    #[test]fn combined_release_and_old_desktop_assets(){
-        let updates=vec![release("desktop-v0.1.4",true),release("v0.20.0",true),release("v0.21.0",false)];
-        assert_eq!(select_release(updates,"0.1.4",true).unwrap().version,"0.20.0");
-        assert!(select_release(vec![release("v0.20.0",true)],"0.20.0",true).is_none());
-        assert_eq!(select_release(vec![release("v0.21.0",false)],"0.20.0",false).unwrap().version,"0.21.0");
+    #[test]fn selects_exact_platform_and_only_newer_release(){
+        let update=select_manifest(manifest("v0.21.1"),"0.21.0",true).unwrap().unwrap();
+        assert_eq!(update.version,"0.21.1");assert!(update.url.ends_with("-portable.exe"));
+        let update=select_manifest(manifest("v0.21.1"),"0.21.0",false).unwrap().unwrap();
+        assert!(update.url.ends_with("-setup.exe"));
+        assert!(select_manifest(manifest("v0.21.0"),"0.21.0",true).unwrap().is_none());
+        assert!(select_manifest(manifest("v0.21.1"),"0.22.0",false).unwrap().is_none());
     }
-    #[test]fn rejects_untrusted_asset_and_missing_digest(){
-        let mut r=release("v0.21.0",false);r.assets[0].browser_download_url="https://example.com/update.exe".into();
-        assert!(select_release(vec![r],"0.20.0",false).is_none());
-        let mut r=release("v0.21.0",false);r.assets[0].digest=None;
-        assert!(select_release(vec![r],"0.20.0",false).is_none());
+    #[test]fn rejects_untrusted_url_missing_digest_and_invalid_schema(){
+        let mut r=manifest("v0.21.1");r.assets[1].browser_download_url="https://example.com/update.exe".into();
+        assert!(select_manifest(r,"0.21.0",false).is_err());
+        let mut r=manifest("v0.21.1");r.assets[1].digest="".into();
+        assert!(select_manifest(r,"0.21.0",false).is_err());
+        let mut r=manifest("v0.21.1");r.schema=2;
+        assert!(select_manifest(r,"0.21.0",false).is_err());
+        let mut r=manifest("v0.21.1");r.assets[1].size=0;
+        assert!(select_manifest(r,"0.21.0",false).is_err());
         assert!(!trusted_url(&url::Url::parse("https://github.com.example.com/file").unwrap()));
+        assert!(!trusted_url(&url::Url::parse("https://github.com/other/repo/releases/download/v1.0.0/update.exe").unwrap()));
+        assert!(trusted_url(&url::Url::parse(MANIFEST).unwrap()));
         assert!(trusted_url(&url::Url::parse("https://release-assets.githubusercontent.com/file").unwrap()));
+        assert!(!trusted_url(&url::Url::parse("http://github.com/ykimran/Notepad/releases/latest/download/updates.json").unwrap()));
     }
     #[test]fn checksum_and_length(){
         let dir=tempfile::tempdir().unwrap();let path=dir.path().join("update.exe");fs::write(&path,b"notepad").unwrap();
