@@ -20,7 +20,7 @@ const server=http.createServer((req,res)=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,channel:process.env.CHROMIUM_CHANNEL||undefined,args:['--no-sandbox']});
   const page=await browser.newPage({viewport:{width:1100,height:760},reducedMotion:'no-preference'});
-  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Browser error:',e.message);});
   await page.addInitScript(version=>{
    let store=JSON.stringify({schema:1,device:'test-device',seq:0,records:{},prefs:{accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
    window.__TAURI__={core:{invoke:async(name,args)=>{
@@ -40,8 +40,23 @@ const server=http.createServer((req,res)=>{
   const width=()=>page.locator('#desktopFoldersFrame').evaluate(node=>node.getBoundingClientRect().width);
   const expanded=await width();assert.ok(expanded>=165,'initial folder width');
   const start=await page.locator('#main').evaluate(e=>e.getBoundingClientRect().left);
+  const layoutState=()=>page.evaluate(()=>{
+   const main=document.querySelector('#main'),frame=document.querySelector('#desktopFoldersFrame'),toggle=document.querySelector('#hideFolders'),show=document.querySelector('#showFolders');
+   const box=toggle.getBoundingClientRect(),style=getComputedStyle(main);
+   return {view:main.dataset.view,body:document.body.dataset.desktop,viewport:innerWidth,wide:!matchMedia('(max-width:850px)').matches,classes:main.className,inline:main.style.cssText,grid:style.gridTemplateColumns,display:style.display,frameWidth:frame.getBoundingClientRect().width,frameInert:frame.inert,showHidden:show.hidden,hideDisabled:toggle.disabled,hit:document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)?.outerHTML.slice(0,150),events:window.layoutEvents};
+  });
+  await page.evaluate(()=>{window.layoutEvents=[];for(const name of ['pointerdown','pointerup','click'])document.addEventListener(name,e=>window.layoutEvents.push(name+':'+e.target.closest('button')?.id),true);});
+  console.log('Before collapse:',JSON.stringify(await layoutState()));
   await page.locator('#hideFolders').click();
-  await page.waitForFunction(()=>document.querySelector('#desktopFoldersFrame').getBoundingClientRect().width<.5);
+  await page.waitForTimeout(400);
+  console.log('After collapse:',JSON.stringify(await layoutState()));
+  if(await width()>=.5){
+   await page.evaluate(()=>document.querySelector('#hideFolders').click());
+   await page.waitForTimeout(400);
+   console.log('After diagnostic DOM click:',JSON.stringify(await layoutState()));
+   throw Error('Pointer click did not collapse the sidebar');
+  }
+  await page.waitForFunction(()=>document.querySelector('#desktopFoldersFrame').getBoundingClientRect().width<.5,{},{timeout:3000});
   assert.ok(await width()<.5);
   assert.ok(await page.locator('#showFolders').isVisible(),'reopen button visible in note list');
   assert.ok(Math.abs(await page.locator('#list').evaluate(e=>e.getBoundingClientRect().left)-start)<1,'notes pane reaches left edge');
