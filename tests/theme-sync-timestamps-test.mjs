@@ -33,7 +33,7 @@ stateMock.prefs.mode='system';ctx.applyTheme();assert.equal(amoled,false);assert
 ctx.window.mementoSystemThemeChanged(true);assert.equal(amoled,true);assert.equal(themeNodes.amoledOption.hidden,false);
 stateMock.prefs.amoled=false;ctx.applyTheme();assert.equal(amoled,false);assert.equal(dark,true);
 assert.match(html,/<header class="topbar">[^\n]*id="editorSyncBadge"[^\n]*id="saveState"/);
-assert.match(html,/<div id="noteContent">[\s\S]*?<div id="noteDates"/);
+assert.match(html,/<div id="noteDates"[^>]*>[\s\S]*?<div id="noteContent"/);
 assert.match(css,/#noteContent\{min-height:100%/);
 assert.ok(!html.includes('Saved on this device'));
 assert.match(script,/await cloudWrite\(p,state.device,data,files\);verify\(\);state.prefs.cloudReceipts=/);

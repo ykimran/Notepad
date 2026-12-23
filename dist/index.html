@@ -80,9 +80,13 @@
 <button id="newNote" class="compose" aria-label="Create note"><svg><use href="#i-plus"/></svg></button>
 </section>
 <section id="editor" class="pane">
-<header class="topbar"><button id="back" class="back action" aria-label="Back to notes"><svg><use href="#i-chevron"/></svg></button><div id="editorSyncBadge" class="editor-sync cloud-status" role="status" hidden><svg class="sync-ok" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="11"/><path d="m7 12 3.5 3.5 6.5-7"/></svg><span id="saveState"></span></div><button id="editorMenu" class="icon-btn" aria-label="Note options"><svg><use href="#i-more"/></svg></button><button id="done" class="action">Done</button></header>
+<header class="topbar"><button id="back" class="back action" aria-label="Back to notes"><svg><use href="#i-chevron"/></svg></button><div id="editorSyncBadge" class="editor-sync cloud-status" role="status" hidden><svg class="sync-ok" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="11"/><path d="m7 12 3.5 3.5 6.5-7"/></svg><span id="saveState"></span></div><div id="editorModified" hidden>Modified <time id="editorModifiedDate"></time></div><button id="editorMenu" class="icon-btn" aria-label="Note options"><svg><use href="#i-more"/></svg></button><button id="done" class="action">Done</button></header>
 <div id="emptyEditor"><svg><use href="#i-notes"/></svg><h2>Make a note.</h2><p>Select a note or create a new one.</p></div>
 <div id="editing" hidden>
+<div id="noteDates" class="note-dates" hidden>
+ <span id="createdDateRow" hidden>Created <time id="createdDate"></time></span>
+ <span>Modified <time id="date"></time></span>
+</div>
 <div id="noteScroll">
 <div id="noteContent">
 <div id="conflict" class="notice" hidden>Another device edited this note too. Both versions were kept.</div>
@@ -91,10 +95,7 @@
 <div id="attachments"></div>
 </div>
 </div>
-<div id="noteDates" class="note-dates" hidden>
- <span id="createdDateRow" hidden>Created <time id="createdDate"></time></span>
- <span>Modified <time id="date"></time></span>
-</div>
+<div id="noteStats" class="note-stats"><span id="wordCount">0 words</span><span id="characterCount">0 characters</span></div>
 </div>
 <div id="tableTools" role="toolbar" aria-label="Table actions" hidden><span>Table</span><button id="rowAdd" aria-label="Add row below">+ Row</button><button id="columnAdd" aria-label="Add column to the right">+ Column</button><button id="tableMore" aria-label="More table actions"><svg><use href="#i-more"/></svg></button></div>
 <footer id="tools" hidden>

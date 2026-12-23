@@ -278,15 +278,18 @@ html,body,button,[role="button"],a,input,select,label,summary{-webkit-tap-highli
 .cloud-status .sync-ok path{fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .editor-sync{flex:1}
 #editor>.topbar>.action,#editor>.topbar>.icon-btn{flex-shrink:0}
-#editing{position:relative;overflow:hidden;padding:0;--date-pull:0px}
-#noteScroll{height:100%;overflow:auto;padding:0 4px;overscroll-behavior-y:none;transform:translateY(calc(-1 * var(--date-pull)))}
+#editing{position:relative;display:flex;flex-direction:column;overflow:hidden;padding:0;--date-pull:0px}
+#noteScroll{flex:1;min-height:0;overflow:auto;padding:0 4px;overscroll-behavior-y:none;transform:translateY(var(--date-pull))}
 @media(max-width:850px){#noteScroll{padding-inline:1px}}
 #editing.retracting-dates #noteScroll,#editing.retracting-dates .note-dates{transition:transform 280ms cubic-bezier(.18,.85,.32,1)}
 @media(prefers-reduced-motion:reduce){#editing.retracting-dates #noteScroll,#editing.retracting-dates .note-dates{transition:none}}
 #noteContent{min-height:100%;display:flow-root;padding-bottom:14px}
-.note-dates{position:absolute;bottom:0;left:0;right:0;transform:translateY(calc(100% - var(--date-pull)));pointer-events:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:12px;row-gap:3px;padding:12px 0 calc(14px + env(safe-area-inset-bottom));font-size:11px;line-height:1.45;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.note-dates{position:absolute;top:0;left:0;right:0;transform:translateY(calc(-100% + var(--date-pull)));pointer-events:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:12px;row-gap:3px;padding:12px 0;font-size:11px;line-height:1.45;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
 .note-dates time{color:var(--muted)}
 #editing.keyboard-open .note-dates{display:none}
+#editorModified{display:none}
+.note-stats{position:relative;z-index:1;flex:none;align-self:flex-end;display:flex;align-items:center;gap:8px;padding:4px 9px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:var(--paper);color:var(--muted);font-size:11px;line-height:1.3;font-variant-numeric:tabular-nums;user-select:none;white-space:nowrap;pointer-events:none}
+
 #settings #amoledOption{width:100%;margin:0}
 
 

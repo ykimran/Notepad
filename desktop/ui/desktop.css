@@ -55,6 +55,12 @@ body[data-desktop=true] #editor{padding-inline:20px}
 body[data-desktop=true] #editor>.topbar{margin-bottom:8px}
 /* The folders header is the single desktop cloud status indicator. */
 body[data-desktop=true] #editorSyncBadge{display:none}
+body[data-desktop=true] #editorModified{display:flex;flex:1;min-width:0;justify-content:center;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);white-space:nowrap;user-select:none}
+body[data-desktop=true] #editorModified time{overflow:hidden;text-overflow:ellipsis;min-width:0}
+body[data-desktop=true] #editor:has(#editing[hidden]) #editorModified{display:none}
+body[data-desktop=true] .note-dates{display:none}
+body[data-desktop=true] #noteScroll{transform:none}
+
 body[data-desktop=true] #noteContent{width:min(100%,840px);margin:0 auto;padding:12px 12px 20px}
 body[data-desktop=true] #title{font-size:26px}
 body[data-desktop=true] #body{font-size:16px;line-height:1.6}
