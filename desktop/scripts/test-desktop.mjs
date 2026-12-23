@@ -17,7 +17,7 @@ globalThis.window={__TAURI__:{core:{invoke:async(name,args={})=>{
  if(name==='desktop_clear_auth')return;
  throw Error('Unexpected command '+name);
 }}},dispatchEvent(){}};
-const {desktop,bindScrollIndicators,fitPaneWidths,resizePaneWidth,bindPaneResize}=await import('../frontend/desktop.js');
+const {desktop,bindScrollIndicators,bindToolbarWheel,fitPaneWidths,resizePaneWidth,bindPaneResize}=await import('../frontend/desktop.js');
 await desktop.init();assert.equal(document.body.dataset.portable,'true');assert.equal(await desktop.read(),null);
 await desktop.write({schema:1,device:'test',prefs:{},records:{id:{kind:'note'}}});
 assert.equal((await desktop.read()).records.id.kind,'note');
@@ -151,3 +151,16 @@ requireSave=false;await updateButton.onclick();assert.deepEqual(events,['downloa
 requireSave=true;await updateButton.onclick();assert.deepEqual(events,['download','save','save','install']);
 assert.doesNotMatch(updateCode,/desktop\.open|confirm\(/);
 console.log('PASS in-app updater check/download/verify/install and save-before-restart safeguards');
+
+let wheelHandler;
+const toolStrip={scrollWidth:900,clientWidth:300,scrollLeft:0};
+const toolBar={addEventListener(type,handler,options){assert.equal(type,'wheel');assert.deepEqual(options,{passive:false});wheelHandler=handler}};
+bindToolbarWheel({getElementById:id=>({tools:toolBar,toolScroll:toolStrip})[id]});
+const wheel=(deltaY,deltaX=0,deltaMode=0,ctrlKey=false)=>{const e={deltaY,deltaX,deltaMode,ctrlKey,preventDefault(){this.prevented=true;}};wheelHandler(e);return e;};
+assert.equal(wheel(120).prevented,true);assert.equal(toolStrip.scrollLeft,120);
+wheel(-50);assert.equal(toolStrip.scrollLeft,70);
+wheel(2,30);assert.equal(toolStrip.scrollLeft,100);
+wheel(1,0,1);assert.equal(toolStrip.scrollLeft,116);
+assert.equal(wheel(120,0,0,true).prevented,undefined);assert.equal(toolStrip.scrollLeft,116);
+toolStrip.scrollWidth=300;assert.equal(wheel(120).prevented,undefined);assert.equal(toolStrip.scrollLeft,116);
+console.log('PASS hovered formatting toolbar wheel scrolling, trackpad input, zoom and non-overflow behavior');

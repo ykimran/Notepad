@@ -13,6 +13,21 @@ export function bindScrollIndicators(doc,timers={setTimeout,clearTimeout}){
  },{capture:true,passive:true});
 }
 
+// A vertical mouse wheel over the editor toolbar pans the tool strip horizontally.
+export function bindToolbarWheel(doc){
+ const toolbar=doc.getElementById('tools'),strip=doc.getElementById('toolScroll');
+ if(!toolbar||!strip)return;
+ toolbar.addEventListener('wheel',event=>{
+  if(event.ctrlKey||event.defaultPrevented||strip.scrollWidth<=strip.clientWidth)return;
+  // Preserve native horizontal trackpad input and avoid doubling diagonal motion.
+  const delta=Math.abs(event.deltaX)>Math.abs(event.deltaY)?event.deltaX:event.deltaY;
+  if(!Number.isFinite(delta)||delta===0)return;
+  const scale=event.deltaMode===1?16:event.deltaMode===2?strip.clientWidth:1;
+  event.preventDefault();
+  strip.scrollLeft+=delta*scale;
+ },{passive:false});
+}
+
 const paneDefaults=[225,300],paneMin=[165,220],editorMin=320,paneKey='notepad.desktop.paneWidths';
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
 export function fitPaneWidths(width,preferred){
@@ -94,7 +109,7 @@ export const desktop = {
  info:{version:'0.20.0',portable:false,googleClientId:null},
  googleClientKey(configured=''){return String(configured||'').trim()||this.info.googleClientId||'';},
  isBundledGoogle(clientId){return !!this.info.googleClientId&&clientId===this.info.googleClientId;},
- async init(){this.info=await call('desktop_info');document.body.dataset.desktop='true';document.body.dataset.portable=String(this.info.portable);bindScrollIndicators(document);bindPaneResize(document);const name=document.getElementById?.('desktopWindowName');if(name)name.textContent=this.info.portable?'Notepad (Portable)':'Notepad';},
+ async init(){this.info=await call('desktop_info');document.body.dataset.desktop='true';document.body.dataset.portable=String(this.info.portable);bindScrollIndicators(document);bindToolbarWheel(document);bindPaneResize(document);const name=document.getElementById?.('desktopWindowName');if(name)name.textContent=this.info.portable?'Notepad (Portable)':'Notepad';},
  async read(){const data=await call('desktop_read');return data===null?null:JSON.parse(data);},
  write(notebook){return call('desktop_write',{notebook:JSON.stringify(notebook)});},
  open(url){return call('desktop_open_url',{url});},
