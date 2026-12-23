@@ -271,3 +271,7 @@ pointerButton.listeners.focus();assert.equal(label.hidden,false);
 pointerButton.onclick();assert.equal(clicks,1);assert.equal(label.hidden,true);
 assert.match(css,/#menu\.icon-menu #menuItems button\{width:42px;height:40px/);
 console.log('PASS smaller Windows contextual buttons and hover/keyboard labels');
+
+assert.match(css,/body\[data-desktop=true\] #editorSyncBadge\{display:none\}/);
+assert.doesNotMatch(css,/#folderSyncBadge\{display:none\}/);
+console.log('PASS desktop shows only the folders sync indicator');

@@ -53,6 +53,8 @@ body[data-desktop=true] #foldersBack svg{width:19px;height:19px}
 
 body[data-desktop=true] #editor{padding-inline:20px}
 body[data-desktop=true] #editor>.topbar{margin-bottom:8px}
+/* The folders header is the single desktop cloud status indicator. */
+body[data-desktop=true] #editorSyncBadge{display:none}
 body[data-desktop=true] #noteContent{width:min(100%,840px);margin:0 auto;padding:12px 12px 20px}
 body[data-desktop=true] #title{font-size:26px}
 body[data-desktop=true] #body{font-size:16px;line-height:1.6}
