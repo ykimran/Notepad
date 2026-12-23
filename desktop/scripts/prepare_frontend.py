@@ -47,10 +47,9 @@ import json, re
 version = json.loads((desktop/'src-tauri/tauri.conf.json').read_text())['version']
 s = re.sub(r'(id="(?:aboutVersion|whatsNewVersion)"[^>]*>Version )[^<]+', lambda m: m[1]+version, s)
 s = segment(s, '<ul class="release-notes">', '</ul></dialog>', '''<ul class="release-notes">
-<li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>Roomier workspace, smaller controls</strong><small>More notes and folders fit on screen. Drag either pane divider to resize; widths are remembered.</small></span></li>
-<li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>Less visual clutter</strong><small>Click outside popups to dismiss. Slim scroll indicators appear only while scrolling.</small></span></li>
-<li><svg aria-hidden="true"><use href="#i-cloud"/></svg><span><strong>Continue with Google</strong><small>Official Windows builds include Google sign-in configuration. No per-PC OAuth setup is needed.</small></span></li>
-<li><svg aria-hidden="true"><use href="#i-shield"/></svg><span><strong>Desktop preview</strong><small>Folder access protection syncs. Fingerprint-protected notes and folders require unlocking on Android.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>Choose your font</strong><small>Five offline fonts in Appearance.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-refresh"/></svg><span><strong>Update inside Notepad</strong><small>Download and verify the appropriate Windows update without opening your browser.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>One release, all devices</strong><small>Windows and Android now share a version number.</small></span></li>
 ''')
 # The Windows desktop instance, not the installable web version.
 s = replacement(s, '<button id="install" class="settings-pill">Install app</button>', '<button id="install" class="settings-pill" hidden>Install app</button>')
@@ -148,12 +147,33 @@ s=replacement(s,"$('connect').textContent=saved?'Reconnect':'Connect';","$('conn
 
 s=replacement(s,"if(!nativeAvailable()&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{console.warn('Offline installation unavailable');});","/* Windows uses bundled offline assets and native storage; no service worker. */")
 s=replacement(s,"if(!state){state=emptyState();state.prefs.whatsNewVersion=installedVersion();", "if(!state){state=emptyState();state.prefs.autoSync=false;state.prefs.whatsNewVersion=installedVersion();")
-s=segment(s,"$('checkUpdate').onclick=()=>{","// Keep the existing settings inputs",'''$('checkUpdate').onclick=async()=>{
- window.mementoUpdateStatus('Checking GitHub…',true);
- try{const update=await desktop.checkUpdates();
-  if(update){window.mementoUpdateStatus('Desktop v'+update.version+' available.',false);if(confirm('Open the release page to download the new version?'))await desktop.open(update.url);}
-  else window.mementoUpdateStatus('You have the latest desktop version.',false);
- }catch(e){window.mementoUpdateStatus(e.message,false);}
+s=segment(s,"$('checkUpdate').onclick=()=>{","// Keep the existing settings inputs",'''let desktopUpdating=false,nextDesktopUpdate=null,desktopUpdateReady=false;
+$('checkUpdate').onclick=async()=>{
+ if(desktopUpdating||desktopClosing)return;desktopUpdating=true;
+ const button=$('checkUpdate');
+ try{
+  if(!nextDesktopUpdate){
+   window.mementoUpdateStatus('Checking for updates…',true);
+   nextDesktopUpdate=await desktop.checkUpdates();
+   if(!nextDesktopUpdate){window.mementoUpdateStatus('You have the latest version.',false);return;}
+   button.textContent='Download update';
+   window.mementoUpdateStatus('Version '+nextDesktopUpdate.version+' available.',false);
+   return;
+  }
+  if(!desktopUpdateReady){
+   window.mementoUpdateStatus('Downloading update…',true);
+   await desktop.downloadUpdate(nextDesktopUpdate.version,p=>window.mementoUpdateStatus('Downloading · '+Math.floor(p.received*100/p.total)+'%',true));
+   desktopUpdateReady=true;button.textContent='Install and restart';
+   window.mementoUpdateStatus('Update verified. Your notes will be kept.',false);
+   return;
+  }
+  desktopClosing=true;
+  window.mementoUpdateStatus('Saving and installing update…',true);
+  if(state&&!await flushDraft())throw Error('Could not save your note.');
+  await queue;
+  await desktop.installUpdate();
+ }catch(e){desktopClosing=false;window.mementoUpdateStatus(e.message||'Update failed. Try again.',false);}
+ finally{desktopUpdating=false;}
 };
 ''')
 # An explicit first sync waits for the user's return from the browser, even

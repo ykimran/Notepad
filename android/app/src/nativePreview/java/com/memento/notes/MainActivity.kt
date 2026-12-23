@@ -47,6 +47,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -88,9 +91,11 @@ class MainActivity : NotesHostActivity() {
             view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             view.setContent {
                 model?.let { current ->
+                    CompositionLocalProvider(LocalNotebookFont provides notebookFont(current.font)) {
                     Box(Modifier.fillMaxSize()) {
                         NativeNoteList(current, menu?.anchor, ::action)
                         menu?.let { NativeMenuOverlay(it, current, ::finishMenu) }
+                    }
                     }
                 }
             }
@@ -135,7 +140,7 @@ private data class NoteRow(val id: String, val rev: String, val title: String, v
 private data class NativeListModel(val folder: String,val heading: String,val search: String,
                                    val rows: List<NoteRow>, val bg: Color,val panel: Color,val paper: Color,val ink: Color,val muted: Color,
                                    val line: Color,val accent: Color,val tint: Color,val onTint: Color,val danger: Color,
-                                   val selecting: Boolean,val selectionCount: Int,val hasTrash: Boolean,val transition: String,val compact: Boolean) {
+                                   val selecting: Boolean,val selectionCount: Int,val hasTrash: Boolean,val transition: String,val compact: Boolean,val font: String) {
     companion object {
         fun parse(o: JSONObject): NativeListModel {
             val palette = o.getJSONObject("palette")
@@ -149,13 +154,32 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                 (0 until rows.length()).map { i -> rows.getJSONObject(i).let {
                     NoteRow(it.getString("id"),it.getString("rev"),it.getString("title"),it.getString("summary"),
                         it.getBoolean("pinned"),it.getBoolean("locked"),it.optBoolean("chosen"))
-                } },color("bg"),color("panel"),color("paper"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"),color("danger"),o.optBoolean("selecting"),o.optInt("selectionCount"),o.optBoolean("hasTrash"),o.optString("transition"),o.optString("density")=="compact")
+                } },color("bg"),color("panel"),color("paper"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"),color("danger"),o.optBoolean("selecting"),o.optInt("selectionCount"),o.optBoolean("hasTrash"),o.optString("transition"),o.optString("density")=="compact",o.optString("font","system"))
         }
+    }
+}
+// Use the same packaged font files for Compose and the shared WebView editor.
+private val LocalNotebookFont=compositionLocalOf { FontFamily.Default }
+@Composable private fun notebookFont(id:String):FontFamily {
+    val assets=LocalContext.current.assets
+    return remember(id,assets) {
+        if(id !in setOf("inter","roboto","lora","dm-mono")) FontFamily.Default
+        else runCatching {
+            val faces=mutableListOf(
+                Font(path="fonts/$id-regular.ttf",assetManager=assets,weight=FontWeight.Normal),
+                Font(path="fonts/$id-italic.ttf",assetManager=assets,weight=FontWeight.Normal,style=FontStyle.Italic)
+            )
+            if(id!="dm-mono"){
+                faces.add(Font(path="fonts/$id-bold.ttf",assetManager=assets,weight=FontWeight.Bold))
+                faces.add(Font(path="fonts/$id-bold-italic.ttf",assetManager=assets,weight=FontWeight.Bold,style=FontStyle.Italic))
+            }
+            FontFamily(faces)
+        }.getOrDefault(FontFamily.Default)
     }
 }
 @Composable private fun Label(text: String,color: Color,size: Int,modifier: Modifier=Modifier,
                               weight: FontWeight=FontWeight.Normal, maxLines: Int=1) {
-    BasicText(text,modifier,style=TextStyle(color=color,fontSize=size.sp,fontWeight=weight),maxLines=maxLines,overflow=TextOverflow.Ellipsis)
+    BasicText(text,modifier,style=TextStyle(fontFamily=LocalNotebookFont.current,color=color,fontSize=size.sp,fontWeight=weight),maxLines=maxLines,overflow=TextOverflow.Ellipsis)
 }
 @Composable private fun NotebookIcon(name: String,color: Color,modifier: Modifier=Modifier.size(24.dp)) {
     val resource=when(name) {
@@ -205,7 +229,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
         val centeredWidth=(maxWidth-(if(model.selecting||trash)252.dp else 168.dp)).coerceAtLeast(24.dp)
         BasicText(if(model.selecting) model.selectionCount.toString()+" selected" else model.rows.size.toString()+if(model.rows.size==1)" note" else " notes",
             Modifier.align(Alignment.Center).widthIn(max=centeredWidth),
-            style=TextStyle(color=if(model.selecting)model.ink else model.muted,fontSize=if(model.selecting)15.sp else 13.sp,
+            style=TextStyle(fontFamily=LocalNotebookFont.current,color=if(model.selecting)model.ink else model.muted,fontSize=if(model.selecting)15.sp else 13.sp,
                 fontWeight=if(model.selecting)FontWeight.SemiBold else FontWeight.Medium,textAlign=TextAlign.Center),
             maxLines=1,overflow=TextOverflow.Ellipsis)
         Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
@@ -228,12 +252,12 @@ private data class NativeListModel(val folder: String,val heading: String,val se
         }
         }
         BasicText(model.heading,Modifier.padding(start=5.dp,top=15.dp,bottom=20.dp),
-            style=TextStyle(color=model.ink,fontSize=35.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1.2).sp))
+            style=TextStyle(fontFamily=LocalNotebookFont.current,color=model.ink,fontSize=35.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1.2).sp))
         Row(Modifier.fillMaxWidth().heightIn(min=44.dp).background(model.bg,RoundedCornerShape(13.dp)).border(1.dp,model.line,RoundedCornerShape(13.dp))
             .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             NotebookIcon("search",model.muted,Modifier.size(18.dp))
             BasicTextField(search,{search=it;action("search",it,"",null)},Modifier.weight(1f),singleLine=true,
-                textStyle=TextStyle(color=model.ink,fontSize=16.sp),cursorBrush=SolidColor(model.accent),
+                textStyle=TextStyle(fontFamily=LocalNotebookFont.current,color=model.ink,fontSize=16.sp),cursorBrush=SolidColor(model.accent),
                 decorationBox={inner->Box(Modifier.padding(vertical=10.dp)){if(search.isEmpty())Label("Search notes",model.muted,16);inner()}})
         }
         Spacer(Modifier.height(16.dp))

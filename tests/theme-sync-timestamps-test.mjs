@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {emptyState,edit,validateSnapshot,snapshot,cloudReceipt,receiptContains,receiptMatches} from '../dist/model.js';
+import {emptyState,normalizeFont,edit,validateSnapshot,snapshot,cloudReceipt,receiptContains,receiptMatches} from '../dist/model.js';
 const state=emptyState(),note={title:'Example',body:'',folder:'',pinned:false,deleted:false,trashed:false,attachments:[]};
 const original=edit(state,'note','new-note',note);
 assert.equal(original.created,original.updated);
@@ -22,7 +22,7 @@ const themeCode=script.slice(script.indexOf('let nativeSystemDark;'),script.inde
 let dark=false,amoled=false,nativeDark=true,mode='system';
 const stateMock={prefs:{color:'rose',mode}};
 const themeNodes={amoledOption:{},amoledToggle:{}};
-const ctx=vm.createContext({$:id=>themeNodes[id],state:stateMock,document:{body:{dataset:{},style:{removeProperty(){}},classList:{toggle:(key,value)=>{if(key==='dark')dark=value;if(key==='amoled')amoled=value;}}}},window:{},nativeConfig:()=>({systemDark:nativeDark}),nativeAvailable:()=>true,matchMedia:()=>({matches:false,addEventListener(){}}),syncNativeAppearance(){},publishNativeList(){}});
+const ctx=vm.createContext({$:id=>themeNodes[id],state:stateMock,normalizeFont,document:{body:{dataset:{},style:{removeProperty(){}},classList:{toggle:(key,value)=>{if(key==='dark')dark=value;if(key==='amoled')amoled=value;}}}},window:{},nativeConfig:()=>({systemDark:nativeDark}),nativeAvailable:()=>true,matchMedia:()=>({matches:false,addEventListener(){}}),syncNativeAppearance(){},publishNativeList(){}});
 vm.runInContext(themeCode,ctx);
 ctx.applyTheme();assert.equal(dark,true);
 ctx.window.mementoSystemThemeChanged(false);assert.equal(dark,false);
@@ -51,3 +51,4 @@ assert.deepEqual(Array.from(status.syncBadgeState(true,'google',true)),['Synced 
 status.busy=true;assert.deepEqual(Array.from(status.syncBadgeState(true,'google',true)),['Synced to cloud',true]);
 status.syncFailed=true;assert.deepEqual(Array.from(status.syncBadgeState(false,'google',true)),['Sync failed',false]);
 console.log('PASS green cloud tick only for confirmed revision, no busy-state flicker for already-synced notes');
+

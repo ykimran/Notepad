@@ -2,7 +2,7 @@ import {continueChecklist} from './checklist.js';
 import {createHistory} from './history.js';
 import {createAccountNoteKey,createNoteKey,sealNote,openSealedNote,openWithRecoveryKey,isRecoveryKey,recoveryKeyFromPassword} from './lock.js';
 import {createMarkdownArchive,readZip} from './backup.js';
-import {uid,emptyState,edit,mergeRecords,snapshot,validateSnapshot,listVersions,imageWidth,cloudReceipt,receiptContains,receiptMatches,folderIsLocked,editFolder,migrateFolderLocks} from './model.js';
+import {uid,emptyState,normalizeFont,edit,mergeRecords,snapshot,validateSnapshot,listVersions,imageWidth,cloudReceipt,receiptContains,receiptMatches,folderIsLocked,editFolder,migrateFolderLocks} from './model.js';
 import {authorize,connected,clearAuth,restoreAuth,handleRedirect,loadGoogle,cloudList,cloudRead,cloudWrite,cloudWriteRecovery,isNoteSnapshot,recoveryName,redirectUri,nativeAvailable,nativeConfig,refreshNativeAuth,reauthorizationRequired,pendingDropboxCode,completeDropboxCode} from './cloud.js';
 const $=id=>document.getElementById(id), icon=id=>'<svg aria-hidden="true"><use href="#i-'+id+'"/></svg>';
 let db,state,folder='all',selected=null,draft=null,saveTimer,dirty=false,sort='updated',busy=false,syncTimer,installPrompt,toastTimer,entryCallback;
@@ -205,7 +205,7 @@ function publishNativeList(){
    const styles=getComputedStyle(document.body),palette={};
    for(const k of ['bg','panel','paper','ink','muted','line','accent','tint','on-tint','danger'])palette[k]=styles.getPropertyValue('--'+k).trim();
    const rows=lastRenderedList.map(n=>({id:n.id,rev:n.rev,title:noteTitle(n.value)+(n.conflict?' · version '+n.version:''),summary:notePresentation(n.value).summary,pinned:!!n.value.pinned,locked:!!n.value.lock,chosen:selectionKeys.has(selectionKey(n))}));
-   const data={density:state.prefs?.density||'comfortable',folder,heading:folderName(folder),search:$('search').value,rows,palette,selecting:selectionMode,selectionCount:selectionKeys.size,hasTrash:trashContents().length>0};
+   const data={font:normalizeFont(state.prefs?.font),density:state.prefs?.density||'comfortable',folder,heading:folderName(folder),search:$('search').value,rows,palette,selecting:selectionMode,selectionCount:selectionKeys.size,hasTrash:trashContents().length>0};
    const payload=JSON.stringify(data),transition=nativePageTransition;nativePageTransition='';
    if(payload.length>1_900_000){hideNativeList();return;}
    if(!nativeListShown||payload!==nativeListPayload||transition){window.MementoNative.nativeList(JSON.stringify({...data,transition}));nativeListShown=true;nativeListPayload=payload;}
@@ -1103,6 +1103,7 @@ function syncNativeAppearance(){
 let nativeSystemDark;
 function applyTheme(){
  if(state.prefs.mode==='amoled'){state.prefs.mode='dark';state.prefs.amoled=true;}
+ document.body.dataset.font=state.prefs.font=normalizeFont(state.prefs.font);
  document.body.dataset.density=state.prefs.density||'comfortable';document.body.dataset.color=state.prefs.color;const native=nativeConfig(),mode=state.prefs.mode;
  const dark=mode==='dark'||mode==='system'&&(nativeSystemDark??native.systemDark??matchMedia('(prefers-color-scheme: dark)').matches);
  if(nativeAvailable()&&state.prefs.color==='dynamic'){const palette=dark?native.darkPalette:native.lightPalette;for(const [k,v] of Object.entries(palette||{}))document.body.style.setProperty('--'+k,v);}
@@ -1115,7 +1116,7 @@ window.mementoSystemThemeChanged=dark=>{nativeSystemDark=!!dark;if(state?.prefs.
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(state?.prefs.mode==='system'&&nativeSystemDark===undefined)applyTheme();});
 // Local bundled release notes: shown once per installed version, no network or background task.
 let startupReady=false;
-function installedVersion(){return nativeConfig().version||'0.19';}
+function installedVersion(){return nativeConfig().version||'0.20.0';}
 function showWhatsNew(){
  if(!state||$('whatsNewDialog').open)return;
  $('whatsNewVersion').textContent='Version '+installedVersion();$('whatsNewDialog').showModal();
@@ -1157,9 +1158,10 @@ function openSettingsPage(page){
 }
 $('settingsMenu').onclick=e=>{const b=e.target.closest('[data-page]');if(b)openSettingsPage(b.dataset.page);};
 settings.addEventListener('cancel',e=>{if(settingsPage){e.preventDefault();openSettingsPage('');}});
+$('font').onchange=()=>{state.prefs.font=normalizeFont($('font').value);applyTheme();save();};
 $('density').onchange=()=>{state.prefs.density=$('density').value;document.body.dataset.density=state.prefs.density;save();renderList();};
 $('privacyWebsite').onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink(e.currentTarget.href);}};
-function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.19');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();openSettingsPage('');}}
+function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.20.0');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();openSettingsPage('');}}
 window.mementoAppLockStatus=(enabled,message)=>{$('appLockToggle').checked=!!enabled;$('appLockToggle').disabled=false;$('appLockTiming').hidden=!enabled;$('appLockDelay').disabled=false;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';$('appLockStatus').textContent=message||'Require device authentication when opening Notepad.';renderSettingsChoices();};
 $('appLockToggle').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLock)return;$('appLockToggle').disabled=true;window.MementoNative.setAppLock($('appLockToggle').checked);};
 $('appLockDelay').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLockDelay)return;$('appLockDelay').disabled=true;window.MementoNative.setAppLockDelay($('appLockDelay').value);};

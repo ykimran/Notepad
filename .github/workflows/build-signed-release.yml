@@ -1,4 +1,4 @@
-name: Build and publish signed Notepad
+name: Build and publish Notepad for Android and Windows
 on:
   push:
     branches: [biometric-pin-motion]
@@ -37,6 +37,11 @@ jobs:
           assert type(request['version_code']) is int and 1 <= request['version_code'] <= 2147483647
           assert isinstance(request['notes'], str) and 0 < len(request['notes']) <= 20000
           PY
+      - name: Shared UI regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in tests/*.mjs; do node "$test"; done
       - name: Android SDK
         shell: bash
         run: |
@@ -78,8 +83,14 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  build-windows:
+    uses: ./.github/workflows/windows-desktop.yml
+    secrets:
+      NOTEPAD_GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.NOTEPAD_GOOGLE_DESKTOP_CLIENT_ID }}
+      NOTEPAD_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.NOTEPAD_GOOGLE_DESKTOP_CLIENT_SECRET }}
+
   sign-and-publish:
-    needs: build
+    needs: [build, build-windows]
     if: github.repository == 'ykimran/Notepad' && github.ref == 'refs/heads/biometric-pin-motion'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -91,6 +102,16 @@ jobs:
         with:
           name: unsigned-notepad
           path: release-input
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: notepad-windows-x64
+          path: release-desktop
+      - name: Verify Windows build artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-desktop
+          sha256sum -c SHA256SUMS.txt
       - name: Install signing tools
         shell: bash
         run: |
@@ -179,5 +200,13 @@ jobs:
               return tuple((parts + [0, 0, 0])[:3])
           assert version(sys.argv[2]) > version(sys.argv[1]), 'Release must be newer than the current latest version'
           PY
-          gh release create "$TAG" "Notepad-$TAG.apk" --repo "$GITHUB_REPOSITORY" \
+          VERSION="${TAG#v}"
+          SETUP="Notepad-$VERSION-windows-x64-setup.exe"
+          PORTABLE="Notepad-$VERSION-windows-x64-portable.exe"
+          test -s "release-desktop/$SETUP"
+          test -s "release-desktop/$PORTABLE"
+          cp "release-desktop/$SETUP" "release-desktop/$PORTABLE" .
+          sha256sum "Notepad-$TAG.apk" "$SETUP" "$PORTABLE" > SHA256SUMS.txt
+          gh release create "$TAG" "Notepad-$TAG.apk" "$SETUP" "$PORTABLE" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "Notepad $TAG" --notes-file release-notes.md --latest
+

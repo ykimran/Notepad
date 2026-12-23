@@ -323,3 +323,24 @@ body[data-density=compact] .note-row .thumbnail{width:36px;height:36px}
  }
 }
 @media(hover:none),(pointer:coarse){#foldersBack:hover:not(:disabled),#back:hover:not(:disabled),#settings .settings-back:hover:not(:disabled){background:transparent}#foldersBack:active:not(:disabled),#back:active:not(:disabled),#settings .settings-back:active:not(:disabled){background:var(--hover)}}
+
+/* Fonts are packaged locally; system typography remains the default. */
+@font-face{font-family:'Notepad Inter';src:url('./fonts/inter-regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Notepad Inter';src:url('./fonts/inter-italic.ttf') format('truetype');font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:'Notepad Inter';src:url('./fonts/inter-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'Notepad Inter';src:url('./fonts/inter-bold-italic.ttf') format('truetype');font-weight:700;font-style:italic;font-display:swap}
+@font-face{font-family:'Notepad Roboto';src:url('./fonts/roboto-regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Notepad Roboto';src:url('./fonts/roboto-italic.ttf') format('truetype');font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:'Notepad Roboto';src:url('./fonts/roboto-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'Notepad Roboto';src:url('./fonts/roboto-bold-italic.ttf') format('truetype');font-weight:700;font-style:italic;font-display:swap}
+@font-face{font-family:'Notepad Lora';src:url('./fonts/lora-regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Notepad Lora';src:url('./fonts/lora-italic.ttf') format('truetype');font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:'Notepad Lora';src:url('./fonts/lora-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'Notepad Lora';src:url('./fonts/lora-bold-italic.ttf') format('truetype');font-weight:700;font-style:italic;font-display:swap}
+@font-face{font-family:'Notepad DM Mono';src:url('./fonts/dm-mono-regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Notepad DM Mono';src:url('./fonts/dm-mono-italic.ttf') format('truetype');font-weight:400;font-style:italic;font-display:swap}
+body[data-font=inter]{font-family:'Notepad Inter',system-ui,sans-serif}
+body[data-font=roboto]{font-family:'Notepad Roboto',system-ui,sans-serif}
+body[data-font=lora]{font-family:'Notepad Lora',serif}
+body[data-font=dm-mono]{font-family:'Notepad DM Mono',ui-monospace,monospace}
+.font-preview{font-size:15px;margin:0;color:var(--muted);line-height:1.5}

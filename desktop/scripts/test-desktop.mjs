@@ -8,7 +8,7 @@ let saved=false;
 let commands=[];
 globalThis.window={__TAURI__:{core:{invoke:async(name,args={})=>{
  commands.push([name,args]);
- if(name==='desktop_info')return {version:'0.1.4',portable:true,googleClientId:'test-bundled.apps.googleusercontent.com'};
+ if(name==='desktop_info')return {version:'0.20.0',portable:true,googleClientId:'test-bundled.apps.googleusercontent.com'};
  if(name==='desktop_read')return db;
  if(name==='desktop_write'){db=args.notebook;return;}
  if(name==='desktop_save_file'){saved=true;return true}
@@ -133,3 +133,21 @@ grid.clientWidth=851;resize();assert.equal(parseInt(cssVars.get('--folders-width
 grid.clientWidth=1200;resize();assert.equal(cssVars.get('--folders-width'),'325px');assert.equal(cssVars.get('--notes-width'),'308px');
 handles[1].listeners.dblclick();assert.equal(cssVars.get('--notes-width'),'300px');
 console.log('PASS pointer drag, persisted widths, keyboard resize, viewport clamping and reset');
+
+const updateCode=app.slice(app.indexOf('let desktopUpdating=false,'),app.indexOf('// Keep the existing settings inputs'));
+const updateButton={textContent:'Check for updates'},status=[],events=[];
+let requireSave=true;
+const updater=vm.createContext({
+ $:()=>updateButton,state:{},queue:Promise.resolve(),
+ desktopClosing:false,flushDraft:async()=>{events.push('save');return requireSave;},
+ window:{mementoUpdateStatus:(message,busy)=>status.push([message,busy])},
+ desktop:{checkUpdates:async()=>({version:'0.21.0'}),downloadUpdate:async(v,callback)=>{assert.equal(v,'0.21.0');events.push('download');callback({received:50,total:100});},installUpdate:async()=>events.push('install')}
+});
+vm.runInContext(updateCode,updater);
+await updateButton.onclick();assert.equal(updateButton.textContent,'Download update');assert.deepEqual(events,[]);
+await updateButton.onclick();assert.equal(updateButton.textContent,'Install and restart');assert.deepEqual(events,['download']);
+assert.ok(status.some(([text])=>text==='Downloading · 50%'));
+requireSave=false;await updateButton.onclick();assert.deepEqual(events,['download','save']);
+requireSave=true;await updateButton.onclick();assert.deepEqual(events,['download','save','save','install']);
+assert.doesNotMatch(updateCode,/desktop\.open|confirm\(/);
+console.log('PASS in-app updater check/download/verify/install and save-before-restart safeguards');

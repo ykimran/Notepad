@@ -91,7 +91,7 @@ async function guardedAuth(provider,clientId,command,args){
 }
 
 export const desktop = {
- info:{version:'0.1.4',portable:false,googleClientId:null},
+ info:{version:'0.20.0',portable:false,googleClientId:null},
  googleClientKey(configured=''){return String(configured||'').trim()||this.info.googleClientId||'';},
  isBundledGoogle(clientId){return !!this.info.googleClientId&&clientId===this.info.googleClientId;},
  async init(){this.info=await call('desktop_info');document.body.dataset.desktop='true';document.body.dataset.portable=String(this.info.portable);bindScrollIndicators(document);bindPaneResize(document);const name=document.getElementById?.('desktopWindowName');if(name)name.textContent=this.info.portable?'Notepad (Portable)':'Notepad';},
@@ -126,15 +126,11 @@ export const desktop = {
   return guardedAuth(provider,clientId,'desktop_refresh_auth',{provider,clientId});
  },
  finishClose(){return call('desktop_finish_close');},
- async checkUpdates(){
-  const response=await fetch('https://api.github.com/repos/ykimran/Notepad/releases?per_page=100',{headers:{Accept:'application/vnd.github+json'}});
-  if(!response.ok)throw Error('Could not check GitHub.');
-  const list=await response.json(),version=s=>s.split('.').map(Number),compare=(a,b)=>{
-   const av=version(a),bv=version(b);for(let i=0;i<3;i++){const d=(av[i]||0)-(bv[i]||0);if(d)return d;}return 0;
-  };
-  const release=list.filter(r=>!r.draft&&/^desktop-v\d+\.\d+\.\d+$/.test(r.tag_name)&&r.assets?.some(a=>a.name==='Notepad-'+r.tag_name.slice(9)+'-windows-x64-setup.exe'||a.name==='Notepad-'+r.tag_name.slice(9)+'-windows-x64-portable.exe')).sort((a,b)=>compare(b.tag_name.slice(9),a.tag_name.slice(9)))[0];
-  if(!release||compare(release.tag_name.slice(9),this.info.version)<=0)return null;
-  return {version:release.tag_name.slice(9),url:'https://github.com/ykimran/Notepad/releases/tag/'+release.tag_name};
- }
+ checkUpdates(){return call('desktop_check_updates');},
+ downloadUpdate(version,onProgress){
+  const channel=new window.__TAURI__.core.Channel();
+  channel.onmessage=onProgress;
+  return call('desktop_download_update',{version,onProgress:channel});
+ },
+ installUpdate(){return call('desktop_install_update');}
 };
-

@@ -48,7 +48,7 @@ public class NotesHostActivity extends ComponentActivity {
     private static final String DROPBOX_KEY = BuildConfig.DROPBOX_APP_KEY;
     private static final String[] DROPBOX_SCOPES={"files.content.read","files.content.write","files.metadata.read"};
     private static final DbxRequestConfig DBX_CONFIG=DbxRequestConfig.newBuilder("Notepad/0.4").build();
-    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","checklist.js","model.js","lock.js","cloud.js","backup.js","markdown-import.js","marked.esm.js","manifest.webmanifest","icon-192.png","icon-512.png","sw.js"));
+    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","checklist.js","model.js","lock.js","cloud.js","backup.js","markdown-import.js","marked.esm.js","manifest.webmanifest","icon-192.png","icon-512.png","sw.js","fonts/dm-mono-italic.ttf","fonts/dm-mono-regular.ttf","fonts/inter-bold-italic.ttf","fonts/inter-bold.ttf","fonts/inter-italic.ttf","fonts/inter-regular.ttf","fonts/lora-bold-italic.ttf","fonts/lora-bold.ttf","fonts/lora-italic.ttf","fonts/lora-regular.ttf","fonts/roboto-bold-italic.ttf","fonts/roboto-bold.ttf","fonts/roboto-italic.ttf","fonts/roboto-regular.ttf"));
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private final Map<String,Export> exports=new HashMap<>();
     private static final long MAX_EXPORT=250_000_000;
@@ -149,12 +149,12 @@ public class NotesHostActivity extends ComponentActivity {
                 String path=uri.getPath();String asset=path==null||path.equals("/")?"index.html":path.substring(1);
                 if(!ALLOWED_ASSETS.contains(asset))return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
                 try{
-                    String mime=asset.endsWith(".html")?"text/html":asset.endsWith(".js")?"text/javascript":asset.endsWith(".css")?"text/css":asset.endsWith(".png")?"image/png":"application/manifest+json";
+                    String mime=asset.endsWith(".html")?"text/html":asset.endsWith(".js")?"text/javascript":asset.endsWith(".css")?"text/css":asset.endsWith(".png")?"image/png":asset.endsWith(".ttf")?"font/ttf":"application/manifest+json";
                     Map<String,String> headers=new HashMap<>();
                     headers.put("Cache-Control","no-store");
                     headers.put("X-Content-Type-Options","nosniff");
                     headers.put("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://www.googleapis.com https://api.dropboxapi.com https://content.dropboxapi.com; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'");
-                    return new WebResourceResponse(mime,asset.endsWith(".png")?null:"UTF-8",200,"OK",headers,getAssets().open(asset));
+                    return new WebResourceResponse(mime,(asset.endsWith(".png")||asset.endsWith(".ttf"))?null:"UTF-8",200,"OK",headers,getAssets().open(asset));
                 }catch(IOException e){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){

@@ -2,6 +2,7 @@
 
 mod oauth;
 mod storage;
+mod updater;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use oauth::{Auth, Token};
 use serde::Serialize;
@@ -15,6 +16,7 @@ struct Desktop {
     auth: Arc<Auth>,
     portable: bool,
     closing: AtomicBool,
+    updater: Arc<updater::Updater>,
 }
 
 #[derive(Serialize)]
@@ -84,6 +86,23 @@ async fn desktop_refresh_auth(state: State<'_, Desktop>,provider:String,client_i
     tauri::async_runtime::spawn_blocking(move ||auth.refresh(&provider,&client_id)).await.map_err(|_|"Authorization failed".to_string())?
 }
 #[tauri::command]
+async fn desktop_check_updates(state:State<'_,Desktop>)->Result<Option<updater::Update>,String>{
+    let service=state.updater.clone();let portable=state.portable;
+    tauri::async_runtime::spawn_blocking(move||service.check(portable)).await.map_err(|_|"Update check failed".to_string())?
+}
+#[tauri::command]
+async fn desktop_download_update(state:State<'_,Desktop>,version:String,on_progress:tauri::ipc::Channel<updater::Progress>)->Result<(),String>{
+    let service=state.updater.clone();
+    tauri::async_runtime::spawn_blocking(move||service.download(&version,|p|{let _=on_progress.send(p);})).await.map_err(|_|"Update download failed".to_string())?
+}
+#[tauri::command]
+fn desktop_install_update(app:tauri::AppHandle,state:State<'_,Desktop>)->Result<(),String>{
+    state.updater.install(state.portable)?;
+    state.closing.store(true,Ordering::SeqCst);
+    app.exit(0);
+    Ok(())
+}
+#[tauri::command]
 fn desktop_finish_close(window: WebviewWindow,state:State<'_,Desktop>) -> Result<(),String> {
     state.closing.store(true,Ordering::SeqCst);
     window.close().map_err(|e|e.to_string())
@@ -98,6 +117,7 @@ fn data_location(app:&tauri::App) -> Result<(PathBuf,bool),Box<dyn std::error::E
 }
 
 fn main() {
+    if updater::maybe_run_helper(){return;}
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
@@ -108,7 +128,7 @@ fn main() {
             })?;
             let profile=dir.join("webview");
             std::fs::create_dir_all(&profile)?;
-            app.manage(Desktop{storage:Arc::new(store),auth:Arc::new(Auth::new(portable,&dir)),portable,closing:AtomicBool::new(false)});
+            app.manage(Desktop{storage:Arc::new(store),auth:Arc::new(Auth::new(portable,&dir)),portable,closing:AtomicBool::new(false),updater:Arc::new(updater::Updater::new())});
             WebviewWindowBuilder::new(app,"main",WebviewUrl::App("index.html".into()))
                 .title(if portable {"Notepad (Portable)"} else {"Notepad"})
                 .decorations(false)
@@ -131,7 +151,7 @@ fn main() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![desktop_info,desktop_read,desktop_write,desktop_save_file,desktop_open_url,desktop_auth_present,desktop_clear_auth,desktop_google_auth,desktop_dropbox_auth,desktop_refresh_auth,desktop_finish_close])
+        .invoke_handler(tauri::generate_handler![desktop_info,desktop_read,desktop_write,desktop_save_file,desktop_open_url,desktop_auth_present,desktop_clear_auth,desktop_google_auth,desktop_dropbox_auth,desktop_refresh_auth,desktop_check_updates,desktop_download_update,desktop_install_update,desktop_finish_close])
         .run(tauri::generate_context!())
         .expect("Notepad could not start");
 }
