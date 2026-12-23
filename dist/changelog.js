@@ -2,6 +2,20 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.21.0",
+  "date": "2026-12-24",
+  "notes": [
+    "Android and Windows: Note preview in Appearance now offers First line or None. Existing Full excerpt preferences fall back to First line.",
+    "Android and Windows: compact note-list actions include Pin, Move, Lock and Delete. Opened-note actions use a vertical menu with visible labels; Windows retains hover labels for icon-only actions.",
+    "Android and Windows: save individual notes as Markdown. Text-only notes export as .md; notes with images or attachments export as a ZIP containing the Markdown file and linked assets. Internal rich-text storage and full backup/restore are unchanged.",
+    "Windows: drag notes onto folders to move them, with destination highlighting and existing protected-folder verification.",
+    "Windows: individual encrypted notes can be locked and unlocked with Windows Hello. Account-based recovery is compatible with Android locked notes after syncing; Windows Hello must be configured.",
+    "Windows: word and character counts float in the editor corner without reserving a full-width footer, and folder/notes scrollbars sit closer to the pane edges.",
+    "Android: status and navigation bars dim smoothly alongside drawers and popups and restore the active theme color on dismissal.",
+    "Android: the pressed and long-pressed note row uses a single theme-colored highlight, without an extra dark ripple."
+  ]
+},
+{
     "tag": "v0.20.4",
     "date": "2026-12-23",
     "notes": [
@@ -266,6 +280,13 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.21.0':[
+  {icon:'lock',title:'Private notes on Windows',description:'Use Windows Hello to lock individual notes and unlock synced encrypted notes from Android.'},
+  {icon:'move',title:'Move notes naturally',description:'Drag a note straight into a folder on Windows.'},
+  {icon:'download',title:'Take your notes anywhere',description:'Save as Markdown, with images and files bundled together in a ZIP when needed.'},
+  {icon:'notes',title:'Cleaner note lists and actions',description:'Show only note titles if you prefer. Compact list actions and a labeled editor menu keep the essentials easy to find.'},
+  {icon:'palette',title:'Small details, smoother feel',description:'Android system bars fade with popups and note highlights stay consistent. Windows has edge-aligned scrollbars and a floating word count.'}
+ ],
  '0.20.4':[
   {icon:'folder',title:'More fluid navigation',description:'Swipe right to open Folders and left to close it on Android, with a steady notes list and a smaller sidebar icon.'},
   {icon:'image',title:'Cleaner note lists',description:'Less space between Android notes and a small image indicator on both Android and Windows.'},

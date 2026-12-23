@@ -207,6 +207,7 @@ jobs:
           test -s "release-desktop/$PORTABLE"
           cp "release-desktop/$SETUP" "release-desktop/$PORTABLE" .
           sha256sum "Notepad-$TAG.apk" "$SETUP" "$PORTABLE" > SHA256SUMS.txt
+          RELEASE_TITLE="$(python3 -c 'import json; r=json.load(open("release-input/request.json")); print(r.get("title", "Notepad " + r["tag"]))')"
           gh release create "$TAG" "Notepad-$TAG.apk" "$SETUP" "$PORTABLE" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "Notepad $TAG" --notes-file release-notes.md --latest
+            --target "$GITHUB_SHA" --title "$RELEASE_TITLE" --notes-file release-notes.md --latest
 
