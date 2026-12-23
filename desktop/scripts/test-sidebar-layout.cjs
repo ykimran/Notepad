@@ -23,7 +23,16 @@ const server=http.createServer((req,res)=>{
   const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Browser error:',e.message);});
   await page.addInitScript(version=>{
    let store=localStorage.getItem('test-notebook')||JSON.stringify({schema:1,device:'test-device',seq:0,records:{},prefs:{accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
+   const keys=new Map();window.testNoteConsent=true;window.testNotePrompts=[];
    window.__TAURI__={core:{invoke:async(name,args)=>{
+    if(name==='desktop_note_has')return keys.has(args.id+':'+args.salt);
+    if(name==='desktop_note_forget'){keys.delete(args.id+':'+args.salt);return null;}
+    if(name==='desktop_note_auth'){
+     const key=args.id+':'+args.salt;window.testNotePrompts.push(args.method);
+     if(!window.testNoteConsent)return {status:'cancel'};
+     if(args.method==='enroll'){keys.set(key,args.secret);return {status:'ok'};}
+     return keys.has(key)?{status:'ok',secret:keys.get(key)}:{status:'missing'};
+    }
     if(name==='desktop_info')return {version,portable:false,googleClientId:null};
     if(name==='desktop_read')return store;
     if(name==='desktop_write'){store=args.notebook;localStorage.setItem('test-notebook',store);return null;}
@@ -158,6 +167,50 @@ const server=http.createServer((req,res)=>{
   assert.ok(Math.abs(await width()-expanded)<1);
   await page.locator('#notes .note-row').first().click();
   await verifyTables();
+  // Change the actual setting and ensure note previews disappear immediately.
+  await page.locator('#settingsBtn').click();
+  await page.locator('#settingsMenu [data-page="appearance"]').click();
+  await page.locator('#notePreview').selectOption('none');
+  await page.waitForFunction(()=>document.querySelector('#notes .note-row')?.classList.contains('title-only'));
+  assert.equal(await page.locator('#notes .note-row small').count(),0);
+  await page.locator('#notePreview').selectOption('first-line');
+  await page.waitForSelector('#notes .note-row small');
+  await page.locator('#settings .settings-back').click();
+  await page.locator('#settings .settings-back').click();
+  // Real pointer drag-and-drop must move the existing note, preserving its data.
+  await page.locator('#folderAdd').click();
+  await page.locator('#entryInput').fill('Drop destination');
+  await page.locator('#entryForm button[type=submit]').click();
+  const destination=page.locator('#folderRows .folder-row').filter({hasText:'Drop destination'});
+  await destination.waitFor();
+  await page.locator('#folderRows .folder-row').filter({hasText:'All Notes'}).click();
+  await page.locator('#notes .note-open').first().dragTo(destination);
+  await page.waitForFunction(()=>{
+   const entries=Object.entries(JSON.parse(localStorage.getItem('test-notebook')).records);
+   const target=entries.find(([,r])=>r.kind==='folder'&&r.heads[0].value.name==='Drop destination');
+   return target&&entries.some(([,r])=>r.kind==='note'&&r.heads[0].value.folder===target[0]&&r.heads[0].value.body.includes('Controller 8'));
+  });
+  await destination.click();
+  await page.locator('#notes .note-row').first().click();
+  await page.locator('#editorMenu').click();
+  await page.getByRole('button',{name:'Lock note',exact:true}).click();
+  await page.waitForFunction(()=>{
+   const note=Object.values(JSON.parse(localStorage.getItem('test-notebook')).records).find(r=>r.kind==='note').heads[0].value;
+   return note.lock?.account&&note.body===''&&document.querySelector('#editing').hidden;
+  });
+  assert.ok(!(await page.evaluate(()=>localStorage.getItem('test-notebook'))).includes('Controller 8'),'locked content is encrypted at rest');
+  await page.evaluate(()=>window.testNoteConsent=false);
+  await page.locator('#notes .note-row').first().click();
+  await page.waitForFunction(()=>window.testNotePrompts.includes('unlock'));
+  assert.ok(await page.locator('#editing').evaluate(e=>e.hidden),'canceled Windows Hello keeps the editor locked');
+  await page.evaluate(()=>window.testNoteConsent=true);
+  await page.locator('#notes .note-row').first().click();
+  await page.waitForSelector('#body .note-table-scroll');
+  await verifyTables();
+  await page.evaluate(()=>window.notepadNativeFocusChanged(false));
+  await page.waitForFunction(()=>document.querySelector('#editing').hidden);
+  assert.deepEqual(await page.evaluate(()=>window.testNotePrompts),['enroll','unlock','unlock']);
+  console.log('PASS note preview None, desktop drag-and-drop, encrypted note lock, canceled unlock, successful unlock, focus relock (mock Windows Hello)');
   assert.deepEqual(errors,[]);
   console.log('PASS actual Windows frontend: collapse, notes-pane reflow, reopening, active note, reduced motion, narrow drawer, persisted state');
   // A separate local-only mock exercises the actual connected-account UI.

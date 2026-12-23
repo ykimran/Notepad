@@ -403,3 +403,9 @@ svg.sidebar-show{--sidebar-icon:url("./sidebar-show.png")}
 body[data-android=true][data-native-drawer=true]{background:transparent}
 body[data-android=true][data-native-drawer=true] #list{visibility:hidden}
 body[data-android=true] #foldersBack .sidebar-glyph,body[data-android=true] #hideFolders .sidebar-glyph{width:22px;height:22px}
+
+/* Title-only note rows remain easy to tap without an unused subtitle area. */
+#notes .note-row.title-only{min-height:48px}
+#notes .note-row.title-only .note-open{padding-block:7px}
+body[data-density=compact] #notes .note-row.title-only{min-height:44px}
+body[data-density=compact] #notes .note-row.title-only .note-open{padding-block:5px}

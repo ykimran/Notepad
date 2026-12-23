@@ -59,7 +59,11 @@ console.log('PASS one-click bundled Google OAuth, manual fallback, and matching 
 
 const app=readFileSync(new URL('../frontend/app.js',import.meta.url),'utf8');
 assert.match(app,/function readDb\(\)\{return desktop.read\(\);\}/);
-assert.match(app,/Fingerprint-protected note\. Unlock it on Android/);
+assert.doesNotMatch(app,/Unlock it on Android|items\.splice\(2,1\)/);
+assert.match(app,/desktop.authenticateNote/);
+assert.match(app,/await desktop.hasNoteUnlock/);
+assert.match(app,/cloudWriteDesktopNoteRecovery\(p,n.id,salt\)/);
+assert.doesNotMatch(app,/window.MementoNative.noteRecoveryForSync\(n.id,salt\)/);
 assert.match(app,/window\.notepadPrepareClose=async/);
 assert.doesNotMatch(app,/navigator\.serviceWorker\.register/);
 assert.match(app,/desktop\.googleClientKey\(state\.prefs\.google\)/);
@@ -183,7 +187,7 @@ answer='inactive';assert.equal(await auth.authenticateFolder(),false);assert.ok(
 visibility='visible';assert.equal(await auth.authenticateFolder('export'),true);
 assert.doesNotMatch(app,/Protected folder\. Unlock it on an Android device/);
 assert.match(app,/items\.push\(\[locked\?'Unlock folder':'Lock folder'/);
-assert.match(app,/!desktopFolderAuthPending\)relockFolder\(\)/);
+assert.match(app,/!desktopFolderAuthPending\)\{[\s\S]*?if\(relockFolder\(\)\)return;/);
 console.log('PASS Windows Hello folder grants only after successful foreground verification, lock/unlock/export routes, and relock on blur');
 
 // Wide sidebar collapse preserves the actual notebook view and the original pane width.

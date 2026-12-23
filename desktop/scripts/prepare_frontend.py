@@ -103,6 +103,15 @@ export async function completeDropboxCode(code){
 ''')
 # Drop browser redirect handling, unnecessary in the Tauri shell.
 s = segment(s, 'export async function handleRedirect(){','async function request(', 'export async function handleRedirect(){return false;}\n')
+# Recovery keys are uploaded inside the native vault, not exposed via sync IPC.
+s=replacement(s,"async function cloudWriteNamed(provider,name,data,files){", """export async function cloudWriteDesktopNoteRecovery(provider,id,salt){
+ if(!connected(provider))throw Error('Connect your account first.');
+ const generation=authGeneration,key=auth.key;
+ const uploaded=await desktop.syncNoteRecovery(provider,id,salt,auth.token);
+ if(generation!==authGeneration||auth?.provider!==provider||auth?.key!==key)throw Error('Cloud account changed. Sync canceled.');
+ return uploaded;
+}
+async function cloudWriteNamed(provider,name,data,files){""")
 p.write_text(s,encoding="utf-8")
 
 p=out/"app.js"
@@ -116,9 +125,28 @@ s=segment(s,"async function downloadBlob(blob,name){","$('exportZip').onclick",'
 ''')
 s=replacement(s,"else window.open(href,'_blank','noopener,noreferrer');","else desktop.open(href).catch(e=>toast(e.message));")
 s=replacement(s,"$('developerWebsite').onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink('https://ykimran.github.io');}};","$('developerWebsite').onclick=e=>{e.preventDefault();desktop.open('https://ykimran.github.io').catch(e=>toast(e.message));};")
-s=replacement(s,"async function openLockedNote(note){","async function openLockedNote(note){\n if(note.value.lock.account){toast('Fingerprint-protected note. Unlock it on Android.');return null;}")
-s=replacement(s,"async function accountRecovery(note){","async function accountRecovery(note){return null; /* Account recovery is intentionally unavailable on Windows until local device authentication is implemented. */\n")
-s=segment(s,"async function accountRecovery(note){","async function decryptAuthenticated(", "async function accountRecovery(note){return null;}\n")
+# Use native Windows Hello for encrypted notes, retaining Android's shared recovery format.
+s=replacement(s,"cloudWrite,cloudWriteRecovery,","cloudWrite,cloudWriteRecovery,cloudWriteDesktopNoteRecovery,")
+s=segment(s,"// Android biometrics authenticate the portable encrypted note key.","async function accountRecovery(note){",'''// Windows Hello authenticates the portable encrypted note key.
+const nativeNoteLock=()=>true,nativeAccountRecovery=()=>true;
+let nativeUnlockRequest=null;
+async function nativeUnlock(method,id,salt,secret){
+ if(nativeUnlockRequest||desktopFolderAuthPending)return {status:'cancel'};
+ if(method!=='enrollNoteUnlock'&&method!=='unlockNote')return {status:'error'};
+ nativeUnlockRequest={id,salt};desktopFolderAuthPending=true;
+ try{
+  const result=await desktop.authenticateNote(method==='enrollNoteUnlock'?'enroll':'unlock',id,salt,secret);
+  return result;
+ }catch(e){toast(e.message||'Windows Hello authentication failed.');return {status:'error'};}
+ finally{nativeUnlockRequest=null;desktopFolderAuthPending=false;}
+}
+function forgetNativeUnlock(id,salt){void desktop.forgetNoteUnlock(id,salt).catch(()=>{});}
+async function rememberLegacyRecovery(){} // Legacy passwords are converted on successful enrollment.
+''')
+s=replacement(s,"nativeNoteLock()&&window.MementoNative.hasNoteUnlock(note.id,salt)","await desktop.hasNoteUnlock(note.id,salt)")
+s=s.replace("Set up a fingerprint in Android Settings first.","Set up Windows Hello (PIN or fingerprint) in Windows Settings first.").replace("Fingerprint authentication failed. Try again.","Windows Hello authentication failed. Try again.").replace("Could not set fingerprint lock.","Could not set Windows Hello lock.")
+s=replacement(s,"   if(!nativeAccountRecovery())throw Error('Update the Android app to use account recovery.');","")
+s=replacement(s,"    if(known.has(name)||!window.MementoNative.hasNoteRecovery(n.id,salt))continue;\n    const token=window.MementoNative.noteRecoveryForSync(n.id,salt);\n    if(!isRecoveryKey(token))throw Error('Could not read a local recovery key.');\n    await cloudWriteRecovery(p,salt,token,files);known.add(name);","    if(known.has(name))continue;\n    if(await cloudWriteDesktopNoteRecovery(p,n.id,salt))known.add(name);\n    verify();")
 
 # Windows folder protection uses the OS consent dialog, not Android's biometric vault.
 s=segment(s,"async function authenticateFolder(purpose='open'){","function allFolders()",'''let desktopFolderAuthPending=false;
@@ -141,8 +169,6 @@ async function authenticateFolder(purpose='open'){
 ''')
 assert s.count("if(nativeAvailable()&&window.MementoNative.authenticateFolder)items.push(")==2
 s=s.replace("if(nativeAvailable()&&window.MementoNative.authenticateFolder)items.push(","items.push(")
-# Hide unavailable new lock action; locked notes may be opened only if password-based legacy.
-s=replacement(s,"if(isUnlocked)items.push(['Remove lock'", "if(!v.lock)items.splice(2,1);\n if(isUnlocked)items.push(['Remove lock'")
 s=replacement(s,"if(!startupReady||!nativeAvailable()||!state||!foreground()", "if(!startupReady||!state||!foreground()")
 s=replacement(s,"function showSettings(){$('aboutVersion').textContent","function showSettings(){$('appUpdates').hidden=false;$('install').hidden=true;$('installHint').hidden=true;$('aboutVersion').textContent")
 s=replacement(s,"function hasStoredAuth(p){","function hasStoredAuth(p){return desktop.hasStoredAuth(p,state?.prefs?.[p]);\n")
@@ -255,7 +281,13 @@ desktop.bindSettingsBack(()=>{if(photoViewer.open){closePhoto();return true;}if(
 window.addEventListener('focus',()=>{nativeForeground=true;if(state){updateGoogleAccountEmail();if(desktopSyncOnFocus){desktopSyncOnFocus=false;sync();}else scheduleSync();maybeOfferUpdate();startAutomaticUpdateCheck();}});
 window.addEventListener('blur',()=>{nativeForeground=false;cancelSyncTimers();});
 window.notepadNativeFocusChanged=active=>{
- if(!active&&state&&!pickingAttachment&&!desktopFolderAuthPending)relockFolder();
+ if(!active&&state&&!pickingAttachment&&!desktopFolderAuthPending){
+  if(relockFolder())return;
+  if(unlocked&&!navigating){
+   $('editing').hidden=true;closePhoto();
+   leaveEditor('list').then(ok=>{if(selected&&unlocked&&foreground())$('editing').hidden=false;});
+  }
+ }
 };
 document.addEventListener('click',e=>{
  const link=e.target.closest?.('a[href]');

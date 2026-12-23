@@ -4,6 +4,7 @@ mod oauth;
 mod storage;
 mod updater;
 mod folder_auth;
+mod note_vault;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use oauth::{Auth, Token};
 use serde::Serialize;
@@ -18,6 +19,7 @@ struct Desktop {
     portable: bool,
     closing: AtomicBool,
     updater: Arc<updater::Updater>,
+    note_vault: Arc<note_vault::Vault>,
 }
 
 #[derive(Serialize)]
@@ -97,6 +99,32 @@ async fn desktop_authenticate_folder(window:WebviewWindow,purpose:String)->Resul
     {let _=(window,purpose);Ok("unavailable")}
 }
 #[tauri::command]
+async fn desktop_note_has(state:State<'_,Desktop>,id:String,salt:String)->Result<bool,String>{
+    let vault=state.note_vault.clone();
+    tauri::async_runtime::spawn_blocking(move||vault.has(&id,&salt)).await.map_err(|_|"Could not check local note key.".to_string())?
+}
+#[tauri::command]
+async fn desktop_note_auth(window:WebviewWindow,state:State<'_,Desktop>,method:String,id:String,salt:String,secret:Option<String>)->Result<note_vault::VaultResult,String>{
+    #[cfg(windows)]
+    {
+        let vault=state.note_vault.clone();
+        let handle=window.hwnd().map_err(|_|"Notepad window is unavailable.")?.0 as isize;
+        tauri::async_runtime::spawn_blocking(move||vault.authenticate(handle,&method,&id,&salt,secret)).await.map_err(|_|"Windows authentication failed.".to_string())?
+    }
+    #[cfg(not(windows))]
+    {let _=(window,state,method,id,salt,secret);Err("Windows Hello is unavailable.".into())}
+}
+#[tauri::command]
+async fn desktop_note_forget(state:State<'_,Desktop>,id:String,salt:String)->Result<(),String>{
+    let vault=state.note_vault.clone();
+    tauri::async_runtime::spawn_blocking(move||vault.forget(&id,&salt)).await.map_err(|_|"Could not remove local note key.".to_string())?
+}
+#[tauri::command]
+async fn desktop_note_sync_recovery(state:State<'_,Desktop>,id:String,salt:String,provider:String,access_token:String)->Result<bool,String>{
+    let vault=state.note_vault.clone();
+    tauri::async_runtime::spawn_blocking(move||vault.sync_recovery(&id,&salt,&provider,&access_token)).await.map_err(|_|"Could not sync protected note recovery.".to_string())?
+}
+#[tauri::command]
 async fn desktop_check_updates(state:State<'_,Desktop>)->Result<Option<updater::Update>,String>{
     let service=state.updater.clone();let portable=state.portable;
     tauri::async_runtime::spawn_blocking(move||service.check(portable)).await.map_err(|_|"Update check failed".to_string())?
@@ -139,7 +167,7 @@ fn main() {
             })?;
             let profile=dir.join("webview");
             std::fs::create_dir_all(&profile)?;
-            app.manage(Desktop{storage:Arc::new(store),auth:Arc::new(Auth::new(portable,&dir)),portable,closing:AtomicBool::new(false),updater:Arc::new(updater::Updater::new())});
+            app.manage(Desktop{storage:Arc::new(store),auth:Arc::new(Auth::new(portable,&dir)),portable,closing:AtomicBool::new(false),updater:Arc::new(updater::Updater::new()),note_vault:Arc::new(note_vault::Vault::new(&dir))});
             WebviewWindowBuilder::new(app,"main",WebviewUrl::App("index.html".into()))
                 .title(if portable {"Notepad (Portable)"} else {"Notepad"})
                 .decorations(false)
@@ -147,6 +175,7 @@ fn main() {
                 .inner_size(1200.0,780.0)
                 .min_inner_size(870.0,520.0)
                 .data_directory(profile)
+                .disable_drag_drop_handler()
                 .on_navigation(|url| url.port().is_none() && ((url.scheme()=="tauri" && url.host_str()==Some("localhost")) || (matches!(url.scheme(),"http"|"https") && url.host_str()==Some("tauri.localhost"))))
                 .on_new_window(|_,_|tauri::webview::NewWindowResponse::Deny)
                 .build()?;
@@ -167,7 +196,7 @@ fn main() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![desktop_info,desktop_read,desktop_write,desktop_save_file,desktop_open_url,desktop_auth_present,desktop_clear_auth,desktop_google_auth,desktop_dropbox_auth,desktop_refresh_auth,desktop_authenticate_folder,desktop_check_updates,desktop_download_update,desktop_install_update,desktop_finish_close])
+        .invoke_handler(tauri::generate_handler![desktop_info,desktop_read,desktop_write,desktop_save_file,desktop_open_url,desktop_auth_present,desktop_clear_auth,desktop_google_auth,desktop_dropbox_auth,desktop_refresh_auth,desktop_authenticate_folder,desktop_note_has,desktop_note_auth,desktop_note_forget,desktop_note_sync_recovery,desktop_check_updates,desktop_download_update,desktop_install_update,desktop_finish_close])
         .run(tauri::generate_context!())
         .expect("Notepad could not start");
 }

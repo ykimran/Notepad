@@ -292,9 +292,10 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
                     }
                     items(rows,key={if(counts[it.id]==1)it.id else it.id+":"+it.rev}){row->
                         val bounds=remember { arrayOfNulls<Rect>(1) }
-                        Row(Modifier.fillMaxWidth().heightIn(min=if(model.compact)48.dp else 60.dp).onGloballyPositioned{bounds[0]=it.boundsInRoot()}.clip(RoundedCornerShape(12.dp)).background(if(focused?.id==row.id&&focused.rev==row.rev)model.tint else Color.Transparent).padding(end=6.dp,bottom=2.dp),
+                        val rowHeight=if(row.summary.isEmpty()) {if(model.compact)44.dp else 48.dp} else {if(model.compact)48.dp else 60.dp}
+                        Row(Modifier.fillMaxWidth().heightIn(min=rowHeight).onGloballyPositioned{bounds[0]=it.boundsInRoot()}.clip(RoundedCornerShape(12.dp)).background(if(focused?.id==row.id&&focused.rev==row.rev)model.tint else Color.Transparent).padding(end=6.dp,bottom=2.dp),
                             verticalAlignment=Alignment.CenterVertically){
-                            Row(Modifier.weight(1f).heightIn(min=if(model.compact)48.dp else 60.dp).clip(RoundedCornerShape(12.dp)).background(if(row.chosen&&model.selecting)model.tint else Color.Transparent)
+                            Row(Modifier.weight(1f).heightIn(min=rowHeight).clip(RoundedCornerShape(12.dp)).background(if(row.chosen&&model.selecting)model.tint else Color.Transparent)
                                 .combinedClickable(onClick={action("open",row.id,row.rev,null)},onLongClick={action("actions",row.id,row.rev,bounds[0]?.top)})
                                 .padding(horizontal=12.dp,vertical=if(model.compact)5.dp else 7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
                                 if(model.selecting)NotebookIcon(if(row.chosen)"check" else "square",model.accent,Modifier.size(22.dp))
@@ -302,7 +303,7 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
                                 if(row.locked)NotebookIcon("lock",model.accent,Modifier.size(17.dp))
                                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                                     Label(row.title,model.ink,16,weight=FontWeight.SemiBold)
-                                    Label(row.summary,model.muted,13)
+                                    if(row.summary.isNotEmpty())Label(row.summary,model.muted,13)
                                 }
                                 if(row.hasImage&&!row.locked)NotebookIcon("image",model.muted,Modifier.size(18.dp).semantics { contentDescription="Contains image" })
                             }

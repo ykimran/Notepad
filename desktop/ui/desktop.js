@@ -248,6 +248,10 @@ export const desktop = {
  bindSettingsBack(callback){bindSettingsMouseBack(document,callback);},
  bindShortcuts(actions,canRun){bindDesktopShortcuts(document,actions,canRun);},
  authenticateFolder(purpose){return call('desktop_authenticate_folder',{purpose});},
+ hasNoteUnlock(id,salt){return call('desktop_note_has',{id,salt});},
+ authenticateNote(method,id,salt,secret=null){return call('desktop_note_auth',{method,id,salt,secret});},
+ forgetNoteUnlock(id,salt){return call('desktop_note_forget',{id,salt});},
+ syncNoteRecovery(provider,id,salt,accessToken){return call('desktop_note_sync_recovery',{provider,id,salt,accessToken});},
  finishClose(){return call('desktop_finish_close');},
  checkUpdates(){return call('desktop_check_updates');},
  downloadUpdate(version,onProgress){

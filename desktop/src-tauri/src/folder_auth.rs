@@ -19,6 +19,8 @@ mod hello {
     fn message(purpose:&str)->Result<&'static str,String>{
         match purpose{
             "open"=>Ok("Verify your identity to access a protected Notepad folder."),
+            "note-open"=>Ok("Verify your identity to access an encrypted Notepad note."),
+            "note-lock"=>Ok("Verify your identity to protect this Notepad note."),
             "lock"=>Ok("Verify your identity to protect this Notepad folder."),
             "remove"=>Ok("Verify your identity to remove folder protection."),
             "export"=>Ok("Verify your identity to export protected folders."),
