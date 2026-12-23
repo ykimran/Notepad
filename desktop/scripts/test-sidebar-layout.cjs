@@ -22,11 +22,11 @@ const server=http.createServer((req,res)=>{
   const page=await browser.newPage({viewport:{width:1100,height:760},reducedMotion:'no-preference'});
   const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Browser error:',e.message);});
   await page.addInitScript(version=>{
-   let store=JSON.stringify({schema:1,device:'test-device',seq:0,records:{},prefs:{accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
+   let store=localStorage.getItem('test-notebook')||JSON.stringify({schema:1,device:'test-device',seq:0,records:{},prefs:{accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
    window.__TAURI__={core:{invoke:async(name,args)=>{
     if(name==='desktop_info')return {version,portable:false,googleClientId:null};
     if(name==='desktop_read')return store;
-    if(name==='desktop_write'){store=args.notebook;return null;}
+    if(name==='desktop_write'){store=args.notebook;localStorage.setItem('test-notebook',store);return null;}
     if(name==='desktop_check_updates')return null;
     if(name==='desktop_auth_present')return false;
     throw Error('Unexpected test native command: '+name);
@@ -43,6 +43,8 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>{window.originalFolderRow=document.querySelector('#folderRows .folder-row');});
   await page.locator('#body').evaluate((node,html)=>{node.innerHTML=html;node.dispatchEvent(new InputEvent('input',{bubbles:true}));},tableHTML(2)+tableHTML(9)+'<img src="'+image+'">');
   await page.waitForSelector('#notes .note-image-indicator');
+  await page.waitForFunction(()=>localStorage.getItem('test-notebook')?.includes('Controller 8'));
+  assert.ok(!(await page.evaluate(()=>localStorage.getItem('test-notebook'))).includes('data-note-table-scroll'),'scroll frame never persisted');
   assert.equal(await page.locator('#notes img').count(),0,'list has image indicator, not thumbnails');
   assert.ok(await page.evaluate(()=>window.originalFolderRow.isConnected),'autosave does not detach unchanged folder buttons');
   async function verifyTables(){
@@ -120,6 +122,9 @@ const server=http.createServer((req,res)=>{
   await page.locator('#back').click();
   await page.locator('#notes .note-row').first().click();
   await verifyTables();
+  await page.setViewportSize({width:390,height:780});
+  await verifyTables();
+  await page.setViewportSize({width:720,height:760});
   await page.locator('#back').click();
   await page.locator('#foldersBack').click();
   await page.waitForFunction(()=>document.querySelector('#main').dataset.view==='folders');
@@ -140,5 +145,42 @@ const server=http.createServer((req,res)=>{
   await verifyTables();
   assert.deepEqual(errors,[]);
   console.log('PASS actual Windows frontend: collapse, notes-pane reflow, reopening, active note, reduced motion, narrow drawer, persisted state');
+  // A separate local-only mock exercises the actual connected-account UI.
+  const account=await browser.newPage({viewport:{width:1100,height:760}}),accountErrors=[];
+  account.on('pageerror',e=>accountErrors.push(e.message));
+  await account.addInitScript(version=>{
+   let store=JSON.stringify({schema:1,device:'account-test',seq:0,records:{},prefs:{provider:'google',google:'test-client',accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
+   window.__TAURI__={core:{invoke:async(name,args)=>{
+    if(name==='desktop_info')return {version,portable:false,googleClientId:'test-client'};
+    if(name==='desktop_read')return store;
+    if(name==='desktop_write'){store=args.notebook;return null;}
+    if(name==='desktop_check_updates')return null;
+    if(name==='desktop_auth_present')return true;
+    if(name==='desktop_refresh_auth')return {token:'mock-drive-token',expiresIn:3600,stored:true};
+    if(name==='desktop_clear_auth')return null;
+    throw Error('Unexpected account-test command: '+name);
+   }}};
+  },version);
+  let emailRequests=0;
+  await account.route('https://www.googleapis.com/drive/v3/about?*',async route=>{
+   const headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization','access-control-allow-methods':'GET, OPTIONS'};
+   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+   assert.equal(route.request().headers().authorization,'Bearer mock-drive-token');
+   emailRequests++;
+   await route.fulfill({status:emailRequests===1?503:200,headers,contentType:'application/json',body:JSON.stringify(emailRequests===1?{}:{user:{emailAddress:'connected@example.com'}})});
+  });
+  await account.goto('http://127.0.0.1:'+server.address().port);
+  await account.waitForLoadState('networkidle');
+  await account.locator('#settingsBtn').click();
+  await account.locator('#settingsMenu [data-page="account"]').click();
+  await account.locator('#accountEmailRetry').waitFor({state:'visible'});
+  await account.locator('#accountEmailRetry').click();
+  await account.waitForFunction(()=>document.querySelector('#accountEmail').textContent==='connected@example.com');
+  assert.ok(await account.locator('#accountEmail').isVisible());
+  await account.locator('#disconnect').click();
+  await account.waitForFunction(()=>document.querySelector('#accountEmail').hidden&&document.querySelector('#accountEmail').textContent==='');
+  assert.deepEqual(accountErrors,[]);
+  console.log('PASS actual Account & sync UI: restored Google authorization, visible address, retry, disconnect');
+
  }finally{await browser?.close();server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

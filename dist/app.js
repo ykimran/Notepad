@@ -1299,7 +1299,7 @@ function openSettingsPage(page){
  for(const row of $('settingsMenu').children){const section=settings.querySelector('[data-settings="'+row.dataset.page+'"]');row.hidden=!!section?.hidden;}
  settings.querySelector('.settings-content').scrollTop=0;
  if(page==='about')renderChangelog();
- if(page==='account')updateGoogleAccountEmail();
+ if(page==='account')updateGoogleAccountEmail(true);
 }
 $('settingsMenu').onclick=e=>{const b=e.target.closest('[data-page]');if(b)openSettingsPage(b.dataset.page);};
 settings.addEventListener('cancel',e=>{if(settingsPage){e.preventDefault();openSettingsPage('');}});
@@ -1321,32 +1321,39 @@ function updateCloudPanel(){const p=state.prefs.provider;const cfg=nativeConfig(
 function resetCloudReceipts(){
  if(!state)return;cloudSessionEpoch++;state.prefs.cloudReceipts={};state.lastSync={};syncFailed=false;
 }
-// Session-only cache; never write an account address into local notes or cloud snapshots.
+// Session-only cache; do not put an email address into note backups or cloud snapshots.
 let googleEmailLookup=null;
-function updateGoogleAccountEmail(){
- const label=$('accountEmail');
+function updateGoogleAccountEmail(force=false){
+ const label=$('accountEmail'),retry=$('accountEmailRetry');
  if(!state||state.prefs.provider!=='google'||reauthorizationRequired()||!(connected('google')||hasStoredAuth('google'))){
-  googleEmailLookup=null;label.textContent='';label.hidden=true;return;
+  googleEmailLookup=null;label.textContent='';label.hidden=true;retry.hidden=true;return;
  }
  const key=state.prefs.google,epoch=cloudSessionEpoch;
- if(!googleEmailLookup||googleEmailLookup.key!==key||googleEmailLookup.epoch!==epoch)googleEmailLookup={key,epoch,email:'',pending:false,lastAttempt:0};
- const lookup=googleEmailLookup;
- label.textContent=lookup.email;label.hidden=!lookup.email;
- if(lookup.email||lookup.pending||busy||!settings.open||settingsPage!=='account'||!foreground()||!navigator.onLine||Date.now()-lookup.lastAttempt<30000)return;
- lookup.pending=true;lookup.lastAttempt=Date.now();
+ if(!googleEmailLookup||googleEmailLookup.key!==key||googleEmailLookup.epoch!==epoch)googleEmailLookup={key,epoch,email:'',pending:false,lastAttempt:0,failed:false};
+ const lookup=googleEmailLookup,visible=settings.open&&settingsPage==='account';
+ const render=()=>{
+  label.hidden=false;
+  label.textContent=lookup.email||(lookup.pending?'Finding connected account…':!navigator.onLine?'Account email unavailable offline':lookup.failed?'Could not retrieve account email.':'Finding connected account…');
+  retry.hidden=!!lookup.email||lookup.pending||!lookup.failed||!navigator.onLine;
+ };
+ render();
+ if(lookup.email||lookup.pending||!foreground()||!navigator.onLine||(!connected('google')&&(!visible||busy))||(!force&&Date.now()-lookup.lastAttempt<15000))return;
+ lookup.pending=true;lookup.failed=false;lookup.lastAttempt=Date.now();render();
  const current=()=>lookup===googleEmailLookup&&epoch===cloudSessionEpoch&&state.prefs.provider==='google'&&state.prefs.google===key&&!reauthorizationRequired();
  void (async()=>{
   try{
    if(!connected('google'))await refreshNativeAuth('google',key);
    if(!current())return;
-   const email=await cloudAccountEmail();
-   if(current()){lookup.email=email;label.textContent=email;label.hidden=!email;}
-  }catch{}finally{
+   lookup.email=await cloudAccountEmail();
+   lookup.failed=!lookup.email;
+  }catch{lookup.failed=true;}finally{
    lookup.pending=false;
-   if(lookup===googleEmailLookup&&reauthorizationRequired()){label.textContent='';label.hidden=true;}
+   if(current())render();
+   else if(lookup===googleEmailLookup){label.textContent='';label.hidden=true;retry.hidden=true;}
   }
  })();
 }
+$('accountEmailRetry').onclick=()=>updateGoogleAccountEmail(true);
 function renderCloudBadge(badge,text,value,success=false){
  const b=$(badge),t=$(text);if(t.textContent!==value)t.textContent=value;
  b.hidden=!value;b.querySelector('.sync-ok').toggleAttribute('hidden',!success);

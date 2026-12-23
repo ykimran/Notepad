@@ -365,7 +365,7 @@ body:has(#main[data-view=editor]) #updateBanner{bottom:calc(66px + env(safe-area
 body[data-desktop=true]:has(#main[data-view=editor]) #updateBanner{bottom:16px}
 
 /* Account identity and bundled version history. */
-#accountEmail{margin:-8px 0 0;overflow-wrap:anywhere;max-width:100%}
+#accountEmail{margin:-4px 0 6px;overflow-wrap:anywhere;max-width:100%}.account-email-retry{color:var(--accent);font-size:13px;padding:4px 0;text-align:left;border-radius:6px;margin-bottom:7px}
 .settings-changelog{width:100%;border-top:1px solid var(--settings-outline);padding-top:19px;margin-top:5px}
 .settings-changelog h4{font-size:17px;margin:0 0 15px}
 .changelog-release{padding:13px 0;border-bottom:1px solid var(--settings-outline)}

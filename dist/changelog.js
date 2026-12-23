@@ -254,7 +254,7 @@ export const whatsNewHighlights={
   {icon:'folder',title:'More fluid navigation',description:'Swipe right to open Folders and left to close it on Android, with a steady notes list and a smaller sidebar icon.'},
   {icon:'image',title:'Cleaner note lists',description:'Less space between Android notes and a small image indicator on both Android and Windows.'},
   {icon:'table',title:'Wide tables, readable columns',description:'Scroll wide tables sideways without squashing their columns or shifting the rest of the note.'},
-  {icon:'edit',title:'Useful note details',description:'See live word and character counts, or turn them off in Appearance. Pull down for dates on Android; Windows shows Modified in the header.'},
+  {icon:'edit',title:'Useful note details',description:'See live word and character counts, or turn them off in Appearance. Pull down for dates on Android; Windows shows Modified in the header. Your connected Google email is visible in Account & sync.'},
   {icon:'sidebar-show',title:'Your workspace, your way',description:'Fold the Windows folder pane away and reopen it from the notes list.'}
  ],
  '0.20.3':[
