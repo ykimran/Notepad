@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
-globalThis.document={body:{dataset:{}}};
+globalThis.document={body:{dataset:{}},addEventListener(){},getElementById(){return null}};
 let db=null;
 let saved=false;
 let commands=[];
 globalThis.window={__TAURI__:{core:{invoke:async(name,args={})=>{
  commands.push([name,args]);
- if(name==='desktop_info')return {version:'0.1.3',portable:true,googleClientId:'test-bundled.apps.googleusercontent.com'};
+ if(name==='desktop_info')return {version:'0.1.4',portable:true,googleClientId:'test-bundled.apps.googleusercontent.com'};
  if(name==='desktop_read')return db;
  if(name==='desktop_write'){db=args.notebook;return;}
  if(name==='desktop_save_file'){saved=true;return true}
@@ -17,7 +17,7 @@ globalThis.window={__TAURI__:{core:{invoke:async(name,args={})=>{
  if(name==='desktop_clear_auth')return;
  throw Error('Unexpected command '+name);
 }}},dispatchEvent(){}};
-const {desktop}=await import('../frontend/desktop.js');
+const {desktop,bindScrollIndicators,fitPaneWidths,resizePaneWidth,bindPaneResize}=await import('../frontend/desktop.js');
 await desktop.init();assert.equal(document.body.dataset.portable,'true');assert.equal(await desktop.read(),null);
 await desktop.write({schema:1,device:'test',prefs:{},records:{id:{kind:'note'}}});
 assert.equal((await desktop.read()).records.id.kind,'note');
@@ -90,3 +90,46 @@ const css=readFileSync(new URL('../frontend/desktop.css',import.meta.url),'utf8'
 assert.match(html,/id="desktopTitlebar"/);assert.match(html,/data-tauri-drag-region/);assert.match(css,/height:calc\(100dvh - var\(--desktop-titlebar-height\)\)/);
 console.log('PASS themed titlebar markup, window controls, maximize and restore labels');
 
+
+const scheduled=new Map();let serial=0,scrollHandler;
+const fakeTimers={setTimeout(fn,delay){assert.equal(delay,750);scheduled.set(++serial,fn);return serial;},clearTimeout(id){scheduled.delete(id);}};
+const scrollDoc={addEventListener(name,handler,options){assert.equal(name,'scroll');assert.deepEqual(options,{capture:true,passive:true});scrollHandler=handler;}};
+const region=()=>{const classes=new Set();return {classes,classList:{add:c=>classes.add(c),remove:c=>classes.delete(c)}};};
+const a=region(),b=region();bindScrollIndicators(scrollDoc,fakeTimers);
+scrollHandler({target:a});assert.equal(a.classes.has('scroll-active'),true);
+scrollHandler({target:a});assert.equal(scheduled.size,1);
+scrollHandler({target:b});assert.equal(scheduled.size,2);
+for(const [id,fn] of [...scheduled]){scheduled.delete(id);fn();}
+assert.equal(a.classes.size+b.classes.size,0);
+scrollHandler({target:{...region(),id:'toolScroll'}});assert.equal(scheduled.size,0);
+assert.deepEqual(fitPaneWidths(1000,[225,300]),[225,300]);
+const constrained=fitPaneWidths(851,[450,400]);
+assert.equal(constrained[0]+constrained[1],531);
+assert.ok(constrained[0]>=165&&constrained[1]>=220);
+assert.deepEqual(resizePaneWidth(1000,[225,300],0,999),[380,300]);
+assert.deepEqual(resizePaneWidth(1000,[225,300],1,100),[225,220]);
+assert.deepEqual(fitPaneWidths(1600,[450,400]),[450,400]);
+assert.match(html,/id="foldersDivider" class="pane-divider" role="separator"/);
+assert.match(html,/id="notesDivider" class="pane-divider" role="separator"/);
+console.log('PASS independent transient scrollbars and constrained desktop pane resizing');
+
+const stored=new Map();
+globalThis.localStorage={getItem:key=>stored.get(key)||null,setItem:(key,value)=>stored.set(key,value)};
+let resize;
+globalThis.ResizeObserver=class{constructor(callback){resize=callback;}observe(){}};
+const handle=()=>({...mockControl(),...region(),focus(){},setPointerCapture(id){this.captured=id;}});
+const handles=[handle(),handle()],cssVars=new Map();
+const grid={clientWidth:1200,style:{setProperty:(k,v)=>cssVars.set(k,v)}};
+const doc={body:region(),getElementById:id=>({main:grid,foldersDivider:handles[0],notesDivider:handles[1]})[id]};
+bindPaneResize(doc);
+const gesture=(x)=>({button:0,isPrimary:true,pointerId:1,clientX:x,preventDefault(){}});
+handles[0].listeners.pointerdown(gesture(225));handles[0].listeners.pointermove(gesture(325));
+assert.equal(cssVars.get('--folders-width'),'325px');assert.equal(cssVars.get('--notes-width'),'300px');
+handles[0].listeners.pointerup(gesture(325));assert.equal(doc.body.classes.size,0);
+assert.deepEqual(JSON.parse(stored.get('notepad.desktop.paneWidths')),[325,300]);
+handles[1].listeners.keydown({key:'ArrowRight',preventDefault(){}});
+assert.equal(cssVars.get('--notes-width'),'308px');
+grid.clientWidth=851;resize();assert.equal(parseInt(cssVars.get('--folders-width'))+parseInt(cssVars.get('--notes-width')),531);
+grid.clientWidth=1200;resize();assert.equal(cssVars.get('--folders-width'),'325px');assert.equal(cssVars.get('--notes-width'),'308px');
+handles[1].listeners.dblclick();assert.equal(cssVars.get('--notes-width'),'300px');
+console.log('PASS pointer drag, persisted widths, keyboard resize, viewport clamping and reset');

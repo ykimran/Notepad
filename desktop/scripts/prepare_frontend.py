@@ -36,6 +36,10 @@ s = replacement(s, '<main id="main" data-view="list">', """<header id="desktopTi
   </div>
 </header>
 <main id="main" data-view="list">""")
+# Both splitters live in the existing grid; they disappear in the narrow layout.
+s = replacement(s, '</main>', """  <div id="foldersDivider" class="pane-divider" role="separator" aria-label="Resize folders pane" aria-orientation="vertical" aria-controls="folders" tabindex="0"></div>
+  <div id="notesDivider" class="pane-divider" role="separator" aria-label="Resize notes pane" aria-orientation="vertical" aria-controls="list" tabindex="0"></div>
+</main>""")
 s = replacement(s, '<script type="module" src="./app.js"></script>', '<script type="module" src="./window-chrome.js"></script><script type="module" src="./app.js"></script>')
 s = replacement(s, '<div id="cloudSetup" class="muted"></div>', '<label id="desktopSecretLabel" hidden>Desktop client secret<input id="desktopGoogleSecret" type="password" autocomplete="off" spellcheck="false"></label><div id="cloudSetup" class="muted"></div>')
 s = replacement(s, 'Kotlin &amp; Jetpack Compose for native lists. Java for Android integration. HTML, CSS &amp; JavaScript for the editor and settings.', 'Rust &amp; Tauri 2 for Windows. SQLite for local notes. Shared HTML, CSS &amp; JavaScript editor.')
@@ -43,7 +47,8 @@ import json, re
 version = json.loads((desktop/'src-tauri/tauri.conf.json').read_text())['version']
 s = re.sub(r'(id="(?:aboutVersion|whatsNewVersion)"[^>]*>Version )[^<]+', lambda m: m[1]+version, s)
 s = segment(s, '<ul class="release-notes">', '</ul></dialog>', '''<ul class="release-notes">
-<li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>Integrated window title bar</strong><small>Window controls and title follow Notepad’s light, dark, and AMOLED themes.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>Roomier workspace, smaller controls</strong><small>More notes and folders fit on screen. Drag either pane divider to resize; widths are remembered.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>Less visual clutter</strong><small>Click outside popups to dismiss. Slim scroll indicators appear only while scrolling.</small></span></li>
 <li><svg aria-hidden="true"><use href="#i-cloud"/></svg><span><strong>Continue with Google</strong><small>Official Windows builds include Google sign-in configuration. No per-PC OAuth setup is needed.</small></span></li>
 <li><svg aria-hidden="true"><use href="#i-shield"/></svg><span><strong>Desktop preview</strong><small>Folder access protection syncs. Fingerprint-protected notes and folders require unlocking on Android.</small></span></li>
 ''')

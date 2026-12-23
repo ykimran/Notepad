@@ -29,6 +29,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --check desktop/frontend/cloud.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/dialog-backdrop-test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node desktop/scripts/test-desktop.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $request=Get-Content .github/desktop-release.json -Raw | ConvertFrom-Json

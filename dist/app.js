@@ -1038,6 +1038,34 @@ function pickAttachments(imagesOnly=false){pickingAttachment=true;$('attachment'
 $('attachment').onchange=async()=>{pickingAttachment=false;const files=[...$('attachment').files];$('attachment').value='';const target=selected?.id;if(!target)return;for(const f of files){if(f.size>8_000_000){toast('Choose a file under 8 MB.');continue;}const type=['image/png','image/jpeg','image/gif','image/webp','application/pdf'].includes(f.type)?f.type:'application/octet-stream';const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(type===f.type?f:new Blob([f],{type}));}).catch(()=>null);if(data&&selected?.id===target&&draft&&!draft.trashed){rememberEdit();draft.attachments.push({id:uid(),name:f.name,type,data});dirty=true;commitDraft();renderAttachments();}}};
 $('drawerScrim').onclick=()=>view('list');$('folderAdd').onclick=makeFolder;$('settingsBtn').onclick=async()=>{if(await flushDraft())showSettings();};$('foldersBack').onclick=()=>{if(selectionMode){clearSelection();renderList();}else leaveEditor('folders');};$('back').onclick=()=>leaveEditor('list');$('done').onclick=()=>leaveEditor('list','Note saved');$('newNote').onclick=createNote;$('editorMenu').onclick=()=>showNoteMenu(findHead(),$('editorMenu'));$('listMenu').onclick=showListMenu;$('search').oninput=queueListRender;
 $('entryForm').onsubmit=e=>{e.preventDefault();const s=$('entryInput').value.trim();if(!s)return;try{entryCallback(s);entry.close();}catch(err){$('entryError').textContent=err.message;}};
+// Keep the modal open until a complete outside click; dragging from inside is not dismissal.
+function bindDialogBackdrop(dialog,dismiss){
+ let pointer=null;
+ const outside=e=>{
+  const r=dialog.getBoundingClientRect();
+  return e.target===dialog&&(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom);
+ };
+ dialog.addEventListener('pointerdown',e=>{if(e.isPrimary)pointer=e.button===0&&outside(e)?e.pointerId:null;});
+ dialog.addEventListener('pointerup',e=>{if(e.pointerId===pointer&&!outside(e))pointer=null;});
+ dialog.addEventListener('pointercancel',e=>{if(e.pointerId===pointer)pointer=null;});
+ dialog.addEventListener('close',()=>{pointer=null;});
+ dialog.addEventListener('click',e=>{
+  const dismissBackdrop=dialog.open&&pointer!==null&&outside(e)&&e.button===0;
+  pointer=null;
+  if(dismissBackdrop){e.preventDefault();e.stopPropagation();dismiss();}
+ });
+}
+function dismissDialogBackdrop(dialog){
+ if(dialog===photoViewer){closePhoto();return;}
+ // Honor a password operation's existing cancellation guard and cleanup.
+ if(!dialog.dispatchEvent(new Event('cancel',{cancelable:true})))return;
+ // Settings' Escape handler navigates back; an outside click closes the whole popup.
+ dialog.close();
+}
+document.querySelectorAll('dialog:not(#menu)').forEach(dialog=>bindDialogBackdrop(dialog,()=>{
+ if(dialog===settings){dialog.close();return;}
+ dismissDialogBackdrop(dialog);
+}));
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{const d=b.closest('dialog');if(d===menu)closeMenu();else if(d===photoViewer)closePhoto();else if(d===settings&&settingsPage!=='')openSettingsPage('');else d.close();});
 let lastAppearance='';
 function syncNativeAppearance(){
