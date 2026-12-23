@@ -1,5 +1,5 @@
 {
-  "version": "0.1.2",
-  "notes": "## What's new\n- New Notepad icon, cleaner note lists, categorized settings, and compact/comfortable list density.\n- Formatting toolbar at the top of the editor. Folder actions and collapsible folder section.\n- Google Drive/Dropbox synchronization: first sync resumes on return from authorization, expired credentials can be reconnected, and portable credentials persist securely in Windows Credential Manager for that notebook directory and Windows user.\n- Synchronized folder lock status is respected. Protected folders and fingerprint-protected notes require Android to unlock; no additional folder encryption.\n\nUnsigned Windows preview. Live cloud sign-in and physical-device UI tests are pending. Keep the existing Notepad-data directory when replacing the portable EXE. Older clients do not honor synchronized folder locks; update all devices.",
+  "version": "0.1.3",
+  "notes": "## What's new\n- One-click Google Drive authorization using the built-in Notepad Desktop OAuth client. No per-computer client ID or client secret setup is needed.\n- Existing Google connections and Windows Credential Manager storage are preserved. Custom OAuth clients remain available in Advanced settings.\n- Google authorization still requires the user's own account and consent. The Drive app-data-only scope is unchanged.\n\nUnsigned Windows preview. Live Google sign-in on a physical device remains to be verified. Keep the existing Notepad-data directory when replacing the portable EXE.",
   "attempt": 1
 }
