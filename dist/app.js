@@ -1246,17 +1246,34 @@ document.querySelectorAll('dialog:not(#menu)').forEach(dialog=>bindDialogBackdro
  dismissDialogBackdrop(dialog);
 }));
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{const d=b.closest('dialog');if(d===menu)closeMenu();else if(d===photoViewer)closePhoto();else if(d===settings&&settingsPage!=='')openSettingsPage('');else d.close();});
-let lastAppearance='',lastBarScrim=0;
+let lastAppearance='',lastBarScrim=0,barScrimFrame=0,barScrimUntil=0;
+function scrimOpacity(element,pseudo){
+ const opacity=parseFloat(getComputedStyle(element,pseudo).opacity);
+ return Number.isFinite(opacity)?Math.max(0,Math.min(1,opacity)):1;
+}
 function nativeBarScrim(fullSettings,fullToolbar){
- // Same scrim color and opacity as the WebView's CSS. Native Compose menus
- // supply their own per-frame scrim progress directly to the host.
- let amount=!fullSettings&&!fullToolbar&&smallScreen.matches&&$('main').dataset.view==='folders'?0x88/255:0;
+ // Read the actual CSS animation opacity, including its closing frames.
+ // A second independent animation on Android cannot stay in step with it.
+ const main=$('main'),drawer=smallScreen.matches&&(main.dataset.view==='folders'||main.classList.contains('drawer-closing'));
+ let amount=!fullSettings&&!fullToolbar&&drawer?0x88/255*scrimOpacity($('drawerScrim')):0;
  for(const dialog of document.querySelectorAll('dialog[open]')){
-  if((fullSettings&&dialog===settings)||(fullToolbar&&dialog===$('toolbarConfig'))||(dialog===menu&&menu.classList.contains('closing')))continue;
-  const opacity=dialog===menu&&menu.classList.contains('context-menu')?0x55/255:0x70/255;
+  if((fullSettings&&dialog===settings)||(fullToolbar&&dialog===$('toolbarConfig')))continue;
+  const opacity=(dialog===menu&&menu.classList.contains('context-menu')?0x55/255:0x70/255)*scrimOpacity(dialog,'::backdrop');
   amount=1-(1-amount)*(1-opacity);
  }
  return amount;
+}
+function sampleNativeBarScrim(now){
+ barScrimFrame=0;
+ const amount=nativeBarScrim(smallScreen.matches&&settings.open,smallScreen.matches&&$('toolbarConfig').open);
+ if(amount!==lastBarScrim){lastBarScrim=amount;window.MementoNative.setSystemBarScrim(amount);}
+ // Only sample during UI transitions (longest backdrop animation: 250 ms).
+ // Reset the deadline when a transition is interrupted or a new one starts.
+ if(now<barScrimUntil)barScrimFrame=requestAnimationFrame(sampleNativeBarScrim);
+}
+function scheduleNativeBarScrim(){
+ barScrimUntil=performance.now()+320;
+ if(!barScrimFrame)barScrimFrame=requestAnimationFrame(sampleNativeBarScrim);
 }
 function syncNativeAppearance(){
  const page=$('main').dataset.view,styles=getComputedStyle(document.body),dark=document.body.classList.contains('dark');
@@ -1266,13 +1283,7 @@ function syncNativeAppearance(){
  if(next!==lastAppearance){lastAppearance=next;document.querySelector('meta[name=theme-color]').content=bg;
   if(nativeAvailable()&&window.MementoNative.setAppearance)window.MementoNative.setAppearance(bg,dark);
  }
- if(androidHost&&window.MementoNative.setSystemBarScrim){
-  const amount=nativeBarScrim(fullSettings,fullToolbar);
-  if(amount!==lastBarScrim){
-   const entering=amount>lastBarScrim,duration=reducedMotion.matches?0:entering?250:$('main').classList.contains('drawer-closing')?180:menu.open?130:0;
-   lastBarScrim=amount;window.MementoNative.setSystemBarScrim(amount,duration,entering);
-  }
- }
+ if(androidHost&&window.MementoNative.setSystemBarScrim)scheduleNativeBarScrim();
 }
 let nativeSystemDark;
 function applyTheme(){

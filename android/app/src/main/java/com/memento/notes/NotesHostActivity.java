@@ -2,9 +2,6 @@ package com.memento.notes;
 
 import androidx.activity.ComponentActivity;
 import android.app.PendingIntent;
-import android.animation.ValueAnimator;
-import android.view.animation.DecelerateInterpolator;
-import android.view.animation.AccelerateInterpolator;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -71,7 +68,6 @@ public class NotesHostActivity extends ComponentActivity {
     private int systemBarBase=Color.rgb(245,246,243),lastSystemBarColor=0;
     private boolean systemBarDark=false,lastSystemBarDark=false;
     private float webBarScrim=0f,nativeMenuBarScrim=0f;
-    private ValueAnimator systemBarAnimation;
     private int drawerSwipeMode=DrawerSwipe.OFF,drawerDownMode=DrawerSwipe.OFF;
     private float drawerDownX,drawerDownY;
     private boolean drawerCandidate,drawerConsumed;
@@ -127,6 +123,12 @@ public class NotesHostActivity extends ComponentActivity {
         FrameLayout shell=new FrameLayout(this);shell.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(shell);
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
+            // Let the same view hierarchy paint both inset backgrounds and content.
+            // Avoid separate window-manager color updates on each scrim frame.
+            getWindow().setStatusBarColor(Color.TRANSPARENT);
+            getWindow().setNavigationBarColor(Color.TRANSPARENT);
+            getWindow().setStatusBarContrastEnforced(false);
+            getWindow().setNavigationBarContrastEnforced(false);
             root.setOnApplyWindowInsetsListener((v,i)->{
                 applyEditorInsets(i);
                 return WindowInsets.CONSUMED;
@@ -137,7 +139,7 @@ public class NotesHostActivity extends ComponentActivity {
                 }
             });
         }
-        getWindow().setNavigationBarColor(Color.rgb(245,246,243));
+        if(Build.VERSION.SDK_INT<30)getWindow().setNavigationBarColor(Color.rgb(245,246,243));
         web=new WebView(this);if(BuildConfig.NATIVE_LIST_PREVIEW)web.setBackgroundColor(Color.TRANSPARENT);root.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(true);
@@ -196,17 +198,6 @@ public class NotesHostActivity extends ComponentActivity {
         boolean visible=keyboard.bottom>bars.bottom;
         if(visible!=imeVisible){imeVisible=visible;sendKeyboardVisibility();}
     }
-    private void animateSystemBarScrim(float target,int duration,boolean entering){
-        if(systemBarAnimation!=null){systemBarAnimation.cancel();systemBarAnimation=null;}
-        if(duration==0||webBarScrim==target||(Build.VERSION.SDK_INT>=26&&!ValueAnimator.areAnimatorsEnabled())){
-            webBarScrim=target;refreshSystemBars();return;
-        }
-        systemBarAnimation=ValueAnimator.ofFloat(webBarScrim,target);
-        systemBarAnimation.setDuration(duration);
-        systemBarAnimation.setInterpolator(entering?new DecelerateInterpolator(1.5f):new AccelerateInterpolator(1.5f));
-        systemBarAnimation.addUpdateListener(animation->{webBarScrim=(float)animation.getAnimatedValue();refreshSystemBars();});
-        systemBarAnimation.start();
-    }
     protected void setNativeMenuBarScrim(float opacity){
         if(nativeMenuBarScrim==opacity)return;
         nativeMenuBarScrim=opacity;refreshSystemBars();
@@ -222,12 +213,16 @@ public class NotesHostActivity extends ComponentActivity {
         // Contrast-aware system glyphs; keep dark theme glyphs light.
         boolean dark=systemBarDark||Color.luminance(color)<0.18f;
         if(color==lastSystemBarColor&&dark==lastSystemBarDark)return;
+        boolean appearanceChanged=lastSystemBarColor==0||dark!=lastSystemBarDark;
         lastSystemBarColor=color;lastSystemBarDark=dark;
-        // Android 15+ forces transparent system bars: the root's inset padding
-        // actually paints their background. Explicit colors cover older Android.
+        // On edge-to-edge Android the root's inset padding paints the bars.
+        // Only legacy (non-edge-to-edge) windows need explicit system-bar colors.
         root.setBackgroundColor(color);
-        getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
-        if(Build.VERSION.SDK_INT>=29)getWindow().setNavigationBarContrastEnforced(false);
+        if(Build.VERSION.SDK_INT<30){
+            getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
+            if(Build.VERSION.SDK_INT>=29)getWindow().setNavigationBarContrastEnforced(false);
+        }
+        if(!appearanceChanged)return;
         if(Build.VERSION.SDK_INT>=30){
             WindowInsetsController controller=getWindow().getInsetsController();
             int flags=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -457,10 +452,10 @@ public class NotesHostActivity extends ComponentActivity {
                 refreshSystemBars();
             });
         }
-        @JavascriptInterface public void setSystemBarScrim(float opacity,int duration,boolean entering){
+        @JavascriptInterface public void setSystemBarScrim(float opacity){
             if(!Float.isFinite(opacity)||opacity<0||opacity>1)return;
             runOnUiThread(()->{
-                if(!isDestroyed())animateSystemBarScrim(opacity,Math.max(0,Math.min(duration,250)),entering);
+                if(!isDestroyed()&&webBarScrim!=opacity){webBarScrim=opacity;refreshSystemBars();}
             });
         }
         @JavascriptInterface public String configuration(){JSONObject result=new JSONObject();try{result.put("google",true);result.put("systemDark",systemDark());result.put("imeInsets",Build.VERSION.SDK_INT>=30);result.put("nativeListPreview",BuildConfig.NATIVE_LIST_PREVIEW);result.put("dropboxKey",DROPBOX_KEY);result.put("packageName",getPackageName());result.put("version",BuildConfig.VERSION_NAME);result.put("sha1",certificateSha1());if(Build.VERSION.SDK_INT>=31){result.put("lightPalette",palette(false));result.put("darkPalette",palette(true));}}catch(Exception ignored){}return result.toString();}
@@ -495,6 +490,6 @@ public class NotesHostActivity extends ComponentActivity {
         if(request==SAVE_FILE){Export export=pendingExport;pendingExport=null;if(export==null)return;if(result!=RESULT_OK||data==null||data.getData()==null){export.file.delete();return;}Uri destination=data.getData();executor.execute(()->{boolean ok=false;try(InputStream in=new FileInputStream(export.file);OutputStream out=getContentResolver().openOutputStream(destination,"w")){if(out==null)throw new IOException();byte[] buffer=new byte[64*1024];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);ok=true;}catch(Exception e){}finally{export.file.delete();}boolean success=ok;runOnUiThread(()->Toast.makeText(this,success?"File saved":"Could not save file",Toast.LENGTH_SHORT).show());});}
     }
     @Override public void onBackPressed(){if(appLock!=null&&appLock.locked()){moveTaskToBack(true);return;}if(web!=null)web.evaluateJavascript("window.mementoBack&&window.mementoBack()",result->{if(!"true".equals(result))super.onBackPressed();});else super.onBackPressed();}
-    @Override public void onDestroy(){if(systemBarAnimation!=null)systemBarAnimation.cancel();if(appLock!=null)appLock.destroy();if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
+    @Override public void onDestroy(){if(appLock!=null)appLock.destroy();if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
 }
 

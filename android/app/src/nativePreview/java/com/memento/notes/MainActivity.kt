@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Incremental native Android migration. The existing WebView remains the canonical
@@ -367,25 +369,28 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
     val scrimProgress=remember(menu.token){Animatable(if(ValueAnimator.areAnimatorsEnabled())0f else 1f)}
     var dismissIndex by remember(menu.token){mutableStateOf<Int?>(null)}
     LaunchedEffect(menu.token,dismissRequested){if(dismissRequested&&dismissIndex==null)dismissIndex=-1}
-    // One animated scrim drives both the content and system-bar background.
-    SideEffect{onScrim(.32f*scrimProgress.value)}
-    LaunchedEffect(menu.token,dismissIndex){
-        val target=if(dismissIndex==null)1f else 0f
-        if(!ValueAnimator.areAnimatorsEnabled())scrimProgress.snapTo(target)
-        else if(scrimProgress.value!=target)scrimProgress.animateTo(target,tween(if(target==1f)250 else 130,easing=FastOutSlowInEasing))
-    }
+    // Read the animation state in composition (not inside SideEffect), so each
+    // drawn scrim frame also updates the system-bar tint before it is displayed.
+    val scrimOpacity=.32f*scrimProgress.value
+    SideEffect{onScrim(scrimOpacity)}
     LaunchedEffect(menu.token,dismissIndex){
         val index=dismissIndex
-        if(index!=null){
-            if(ValueAnimator.areAnimatorsEnabled())progress.animateTo(0f,tween(130,easing=FastOutSlowInEasing))
-            finish(index)
-        }else if(progress.value<1f)progress.animateTo(1f,tween(160,easing=FastOutSlowInEasing))
+        val target=if(index==null)1f else 0f
+        if(!ValueAnimator.areAnimatorsEnabled()){
+            progress.snapTo(target)
+            scrimProgress.snapTo(target)
+        }else coroutineScope{
+            launch{progress.animateTo(target,tween(if(index==null)160 else 130,easing=FastOutSlowInEasing))}
+            launch{scrimProgress.animateTo(target,tween(if(index==null)250 else 130,easing=FastOutSlowInEasing))}
+        }
+        // Keep the overlay mounted until both exit animations are complete.
+        if(index!=null)finish(index)
     }
     val dismiss:(Int)->Unit={index->if(dismissIndex==null)dismissIndex=index}
     val context=LocalContext.current
     val density=LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize()){
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.32f*scrimProgress.value))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=scrimOpacity))
             .clickable(interactionSource=remember{MutableInteractionSource()},indication=null){dismiss(-1)})
         val w=maxWidth
         val h=maxHeight

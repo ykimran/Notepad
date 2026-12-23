@@ -82,9 +82,9 @@ console.log('PASS Android Back exits notes, dismisses drawer, cancels selection 
 assert.match(css,/main\[data-view=folders\] #drawerScrim\{animation:backdrop-in 250ms ease-out both\}/);
 assert.match(css,/body:not\(\[data-desktop=true\]\) dialog\[open\]::backdrop\{animation:backdrop-in 250ms ease-out both\}/);
 const nativeSource=readFileSync(new URL('../android/app/src/nativePreview/java/com/memento/notes/MainActivity.kt',import.meta.url),'utf8');
-assert.match(nativeSource,/Color\.Black\.copy\(alpha=\.32f\*scrimProgress\.value\)/);
-assert.match(nativeSource,/progress\.animateTo\(0f,tween\(130/);
-assert.match(nativeSource,/scrimProgress\.animateTo\(target,tween\(if\(target==1f\)250 else 130/);
+assert.match(nativeSource,/Color\.Black\.copy\(alpha=scrimOpacity\)/);
+assert.match(nativeSource,/progress\.animateTo\(target,tween\(if\(index==null\)160 else 130/);
+assert.match(nativeSource,/scrimProgress\.animateTo\(target,tween\(if\(index==null\)250 else 130/);
 assert.match(s,/id==='trash'\?'Trash'/);
 assert.match(s,/Moved to Trash/);
 assert.match(nativeSource,/"Trash" to model.rows/);
