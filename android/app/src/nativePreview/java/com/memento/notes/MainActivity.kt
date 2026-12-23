@@ -190,7 +190,7 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
     val resource=when(name) {
         "search"->R.drawable.lucide_search
         "chevron"->R.drawable.lucide_chevron
-        "sidebar"->R.drawable.lucide_sidebar
+        "sidebar"->R.drawable.sidebar_show
         "more"->R.drawable.lucide_more
         "lock"->R.drawable.lucide_lock
         "pin"->R.drawable.lucide_pin

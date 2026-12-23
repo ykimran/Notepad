@@ -5,7 +5,7 @@ import {createAccountNoteKey,createNoteKey,sealNote,openSealedNote,openWithRecov
 import {createMarkdownArchive,readZip} from './backup.js';
 import {uid,emptyState,normalizeFont,edit,mergeRecords,snapshot,validateSnapshot,listVersions,imageWidth,cloudReceipt,receiptContains,receiptMatches,folderIsLocked,editFolder,migrateFolderLocks} from './model.js';
 import {authorize,connected,clearAuth,restoreAuth,handleRedirect,loadGoogle,cloudAccountEmail,cloudList,cloudRead,cloudWrite,cloudWriteRecovery,isNoteSnapshot,recoveryName,redirectUri,nativeAvailable,nativeConfig,refreshNativeAuth,reauthorizationRequired,pendingDropboxCode,completeDropboxCode} from './cloud.js';
-const $=id=>document.getElementById(id), icon=id=>'<svg aria-hidden="true"><use href="#i-'+id+'"/></svg>';
+const $=id=>document.getElementById(id), icon=id=>id==='sidebar-show'?'<svg class="sidebar-glyph sidebar-show" aria-hidden="true"></svg>':'<svg aria-hidden="true"><use href="#i-'+id+'"/></svg>';
 let db,state,folder='all',selected=null,draft=null,saveTimer,dirty=false,sort='updated',busy=false,syncTimer,installPrompt,toastTimer,entryCallback;
 let queue=Promise.resolve(), storageError=false, unlocked=null, secureTail=Promise.resolve(true), navigating=false, pickingAttachment=false, pendingSecureEdits=0, cloudSessionEpoch=0, syncFailed=false;
 const settings=$('settings'),menu=$('menu'),entry=$('entry'),editor=$('body'),history=createHistory();
@@ -193,7 +193,7 @@ function updateListControls(){
  const has=selectionKeys.size>0,trash=folder==='trash',count=selectionKeys.size;
  $('list').classList.toggle('trash-view',trash);$('list').classList.toggle('selecting-view',selectionMode);$('noteCount').hidden=selectionMode;
  $('selectionCount').hidden=!selectionMode;$('selectionCount').textContent=count+' selected';
- $('foldersBack').setAttribute('aria-label',selectionMode?'Cancel selection':'Show folders');$('foldersBack').innerHTML=icon(selectionMode?'close':'sidebar');
+ $('foldersBack').setAttribute('aria-label',selectionMode?'Cancel selection':'Show folders');$('foldersBack').innerHTML=icon(selectionMode?'close':'sidebar-show');
  $('selectNotes').hidden=selectionMode;$('selectNotes').disabled=!lastRenderedList.length;
  $('selectAllNotes').hidden=!selectionMode;$('selectAllNotes').disabled=!lastRenderedList.length;
  $('selectAllNotes').setAttribute('aria-label',lastRenderedList.length&&selectionKeys.size===lastRenderedList.length?'Deselect all notes':'Select all notes');
@@ -1164,7 +1164,7 @@ function renderChangelog(){
  renderedChangelogVersion=version;
 }
 let startupReady=false;
-function installedVersion(){return nativeConfig().version||'0.20.2';}
+function installedVersion(){return nativeConfig().version||'0.20.3';}
 function showWhatsNew(){
  if(!state||$('whatsNewDialog').open)return;
  $('whatsNewVersion').textContent='Version '+installedVersion();renderWhatsNew(installedVersion());$('whatsNewDialog').showModal();
@@ -1238,7 +1238,7 @@ $('notePreview').onchange=()=>{state.prefs.preview=$('notePreview').value==='exc
 $('font').onchange=()=>{state.prefs.font=normalizeFont($('font').value);applyTheme();save();};
 $('density').onchange=()=>{state.prefs.density=$('density').value;document.body.dataset.density=state.prefs.density;save();renderList();};
 $('privacyWebsite').onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink(e.currentTarget.href);}};
-function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.20.2');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('notePreview').value=p.preview==='excerpt'?'excerpt':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();openSettingsPage('');}}
+function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.20.3');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('notePreview').value=p.preview==='excerpt'?'excerpt':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();openSettingsPage('');}}
 window.mementoAppLockStatus=(enabled,message)=>{$('appLockToggle').checked=!!enabled;$('appLockToggle').disabled=false;$('appLockTiming').hidden=!enabled;$('appLockDelay').disabled=false;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';$('appLockStatus').textContent=message||'Require device authentication when opening Notepad.';renderSettingsChoices();};
 $('appLockToggle').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLock)return;$('appLockToggle').disabled=true;window.MementoNative.setAppLock($('appLockToggle').checked);};
 $('appLockDelay').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLockDelay)return;$('appLockDelay').disabled=true;window.MementoNative.setAppLockDelay($('appLockDelay').value);};

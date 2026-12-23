@@ -9,7 +9,7 @@
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none"><defs>
 <!-- Lucide Icons v1.8.0 (ISC); see LUCIDE-LICENSE.txt -->
-<symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M10 4v16"/><path d="M6.5 8v8" stroke-width="2.4"/></symbol><symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
 <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
@@ -66,14 +66,14 @@
 </defs></svg>
 <main id="main" data-view="list">
 <aside id="folders" class="pane">
-<header class="topbar"><button id="hideFolders" class="icon-btn sidebar-toggle" aria-label="Hide folders" title="Hide folders" aria-controls="folders" aria-expanded="true"><svg aria-hidden="true"><use href="#i-sidebar"/></svg></button><div id="folderSyncBadge" class="folder-sync cloud-status" role="status" hidden><svg class="sync-ok" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="11"/><path d="m7 12 3.5 3.5 6.5-7"/></svg><span id="syncMini"></span></div><button id="settingsBtn" class="icon-btn" aria-label="Settings"><svg aria-hidden="true"><use href="#i-settings"/></svg></button></header>
+<header class="topbar"><button id="hideFolders" class="icon-btn sidebar-toggle" aria-label="Hide folders" title="Hide folders" aria-controls="folders" aria-expanded="true"><svg class="sidebar-glyph sidebar-hide" aria-hidden="true"></svg></button><div id="folderSyncBadge" class="folder-sync cloud-status" role="status" hidden><svg class="sync-ok" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="11"/><path d="m7 12 3.5 3.5 6.5-7"/></svg><span id="syncMini"></span></div><button id="settingsBtn" class="icon-btn" aria-label="Settings"><svg aria-hidden="true"><use href="#i-settings"/></svg></button></header>
 <div class="pane-heading"><h1>Folders</h1><button id="folderAdd" class="icon-btn" aria-label="New folder" title="New folder"><svg aria-hidden="true"><use href="#i-plus"/></svg></button></div>
 <nav id="folderRows" aria-label="Folders"></nav>
 
 </aside>
 <button id="drawerScrim" aria-label="Close folders"></button>
 <section id="list" class="pane">
-<header class="topbar"><button id="foldersBack" class="back action" aria-label="Show folders"><svg><use href="#i-sidebar"/></svg></button><span id="noteCount" aria-live="polite">0 notes</span><span id="selectionCount" aria-live="polite" hidden></span><div class="spacer"></div><button id="selectNotes" class="icon-btn" aria-label="Select notes"><svg><use href="#i-select"/></svg></button><button id="selectAllNotes" class="icon-btn" aria-label="Select all notes" hidden><svg><use href="#i-check"/></svg></button><button id="bulkMove" class="icon-btn" aria-label="Move selected notes" hidden><svg><use href="#i-move"/></svg></button><button id="bulkRestore" class="icon-btn" aria-label="Restore selected notes" hidden><svg><use href="#i-restore"/></svg></button><button id="bulkDelete" class="icon-btn danger" aria-label="Delete selected notes" hidden><svg><use href="#i-trash"/></svg></button><button id="emptyTrash" class="icon-btn danger" aria-label="Empty trash" hidden><svg><use href="#i-trash"/></svg></button><button id="listMenu" class="icon-btn" aria-label="Folder options"><svg><use href="#i-more"/></svg></button></header>
+<header class="topbar"><button id="foldersBack" class="back action" aria-label="Show folders"><svg class="sidebar-glyph sidebar-show" aria-hidden="true"></svg></button><span id="noteCount" aria-live="polite">0 notes</span><span id="selectionCount" aria-live="polite" hidden></span><div class="spacer"></div><button id="selectNotes" class="icon-btn" aria-label="Select notes"><svg><use href="#i-select"/></svg></button><button id="selectAllNotes" class="icon-btn" aria-label="Select all notes" hidden><svg><use href="#i-check"/></svg></button><button id="bulkMove" class="icon-btn" aria-label="Move selected notes" hidden><svg><use href="#i-move"/></svg></button><button id="bulkRestore" class="icon-btn" aria-label="Restore selected notes" hidden><svg><use href="#i-restore"/></svg></button><button id="bulkDelete" class="icon-btn danger" aria-label="Delete selected notes" hidden><svg><use href="#i-trash"/></svg></button><button id="emptyTrash" class="icon-btn danger" aria-label="Empty trash" hidden><svg><use href="#i-trash"/></svg></button><button id="listMenu" class="icon-btn" aria-label="Folder options"><svg><use href="#i-more"/></svg></button></header>
 <h1 id="heading">All Notes</h1>
 <div class="search"><svg><use href="#i-search"/></svg><input type="search" id="search" placeholder="Search notes" aria-label="Search notes"></div>
 <div id="notes" class="notes-list"></div>
@@ -170,7 +170,7 @@
 </section>
 <section class="settings-section" id="aboutSettings" data-settings="about">
 <h3><svg aria-hidden="true"><use href="#i-info"/></svg>About</h3>
-<div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.20.2</p></div></div>
+<div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.20.3</p></div></div>
 <p class="settings-description">Developed by Imran Yakub</p>
 <a id="developerWebsite" class="settings-website" href="https://ykimran.github.io" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-link"/></svg>ykimran.github.io</a>
 <a id="privacyWebsite" class="settings-website" href="https://ykimran.github.io/notepad/privacy.html" rel="noopener noreferrer">Privacy policy</a>
@@ -182,7 +182,7 @@
 <div class="account-options"><button id="localAccount"><span class="account-icon" style="background:var(--tint);color:var(--on-tint)"><svg><use href="#i-notes"/></svg></span><span><strong>Local account</strong><small>No account or internet needed</small></span></button><button id="googleAccount"><span class="account-icon google">G</span><span><strong>Continue with Google</strong><small>Sync with Google Drive</small></span></button><button id="dropboxAccount"><span class="account-icon dropbox">◆</span><span><strong>Continue with Dropbox</strong><small>Sync with Dropbox</small></span></button></div><p class="muted">Cloud authorization requires a registered developer app and your consent.</p></dialog>
 <dialog id="menu" aria-labelledby="menuTitle"><div id="menuSurface"><div class="dialog-head"><h2 id="menuTitle"></h2><button data-close class="action">Close</button></div><div id="menuItems" class="menu-items"></div><div id="menuTip" role="status" aria-live="polite" hidden></div></div></dialog>
 <dialog id="whatsNewDialog" aria-labelledby="whatsNewTitle"><div class="dialog-head"><h2 id="whatsNewTitle">What’s new</h2><button type="button" data-close class="action" autofocus>Done</button></div>
-<p id="whatsNewVersion" class="muted">Version 0.20.2</p>
+<p id="whatsNewVersion" class="muted">Version 0.20.3</p>
 <ul id="whatsNewList" class="release-notes"></ul></dialog>
 <dialog id="permanentDeleteDialog" aria-labelledby="permanentDeleteTitle"><h2 id="permanentDeleteTitle">Delete permanently?</h2><p id="permanentDeleteText"></p><div class="confirm-actions"><button type="button" data-close class="action" autofocus>Cancel</button><button type="button" id="confirmPermanentDelete" class="danger-confirm">Delete permanently</button></div></dialog>
 <dialog id="photoViewer" aria-label="Photo preview"><img id="previewPhoto" alt=""></dialog>

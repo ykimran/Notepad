@@ -189,7 +189,7 @@ async function guardedAuth(provider,clientId,command,args){
 }
 
 export const desktop = {
- info:{version:'0.20.2',portable:false,googleClientId:null},
+ info:{version:'0.20.3',portable:false,googleClientId:null},
  googleClientKey(configured=''){return String(configured||'').trim()||this.info.googleClientId||'';},
  isBundledGoogle(clientId){return !!this.info.googleClientId&&clientId===this.info.googleClientId;},
  async init(){this.info=await call('desktop_info');document.body.dataset.desktop='true';document.body.dataset.portable=String(this.info.portable);bindScrollIndicators(document);bindToolbarWheel(document);bindFolderToggle(document);bindPaneResize(document);const name=document.getElementById?.('desktopWindowName');if(name)name.textContent=this.info.portable?'Notepad (Portable)':'Notepad';},

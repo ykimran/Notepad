@@ -37,7 +37,7 @@ s = replacement(s, '<main id="main" data-view="list">', """<header id="desktopTi
 </header>
 <main id="main" data-view="list">""")
 # Put desktop creation controls in the headings and offer a reversible sidebar toggle.
-sidebar_icon='<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M10 4v16"/><path d="M6.5 8v8" stroke-width="2.4"/></svg>'
+sidebar_icon='<svg class="sidebar-glyph sidebar-show" aria-hidden="true"></svg>'
 sidebar_button=lambda id,label,expanded:f'<button id="{id}" class="icon-btn sidebar-toggle" aria-label="{label}" title="{label}" aria-controls="folders" aria-expanded="{expanded}">{sidebar_icon}</button>'
 s=replacement(s,'<header class="topbar"><button id="foldersBack"', '<header class="topbar">'+sidebar_button("showFolders","Show folders","false")+'<button id="foldersBack"')
 s=replacement(s,'<h1 id="heading">All Notes</h1>','<div class="pane-heading"><h1 id="heading">All Notes</h1><button id="newNote" class="icon-btn" aria-label="Create note" title="New note"><svg aria-hidden="true"><use href="#i-plus"/></svg></button></div>')

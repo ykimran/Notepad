@@ -388,3 +388,8 @@ body[data-android=true] .note-image-indicator svg{width:18px;height:18px}
 @media(width > 850px){body:not([data-desktop=true]) #hideFolders{display:none}}
 /* Keep Android folders comfortably touchable, with slightly less unused space. */
 body[data-android=true] .folder-row{min-height:44px;padding-block:10px}
+
+/* User-supplied sidebar state icons: use their original alpha silhouette, tinted to the theme. */
+svg.sidebar-glyph{background-color:currentColor;-webkit-mask:var(--sidebar-icon) center / contain no-repeat;mask:var(--sidebar-icon) center / contain no-repeat}
+svg.sidebar-hide{--sidebar-icon:url("./sidebar-hide.png")}
+svg.sidebar-show{--sidebar-icon:url("./sidebar-show.png")}

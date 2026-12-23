@@ -74,7 +74,7 @@ assert.equal(back.window.mementoBack(),false);assert.deepEqual(exits,[]);
 selection=true;assert.equal(back.window.mementoBack(),true);assert.equal(selection,false);
 backNodes.main.dataset.view='folders';assert.equal(back.window.mementoBack(),true);assert.deepEqual(exits,['list']);
 backNodes.main.dataset.view='editor';assert.equal(back.window.mementoBack(),true);assert.deepEqual(exits,['list','list']);
-assert.match(html,/id="foldersBack"[^>]+aria-label="Show folders"><svg><use href="#i-sidebar"/);
+assert.match(html,/id="foldersBack"[^>]+aria-label="Show folders"><svg class="sidebar-glyph sidebar-show"/);
 console.log('PASS Android Back exits notes, dismisses drawer, cancels selection and leaves editor');
 
 assert.match(css,/main\[data-view=folders\] #drawerScrim\{animation:backdrop-in 250ms ease-out both\}/);
@@ -92,3 +92,12 @@ assert.match(nativeSource,/if\(row.hasImage&&!row.locked\)NotebookIcon\("image"/
 assert.match(nativeSource,/if\(model.compact\)50\.dp else 70\.dp/);
 assert.match(css,/body\[data-android=true\] \.note-row\{min-height:70px\}/);
 console.log('PASS lightweight Android image indicator, native search stability and tighter row spacing');
+
+assert.match(html,/id="hideFolders"[^>]*><svg class="sidebar-glyph sidebar-hide"/);
+assert.match(css,/svg\.sidebar-hide\{--sidebar-icon:url\("\.\/sidebar-hide\.png"\)\}/);
+assert.match(css,/svg\.sidebar-show\{--sidebar-icon:url\("\.\/sidebar-show\.png"\)\}/);
+assert.match(nativeSource,/"sidebar"->R\.drawable\.sidebar_show/);
+const showIcon=readFileSync(new URL('../dist/sidebar-show.png',import.meta.url));
+assert.deepEqual(showIcon,readFileSync(new URL('../android/app/src/main/res/drawable-nodpi/sidebar_show.png',import.meta.url)));
+assert.notDeepEqual(showIcon,readFileSync(new URL('../dist/sidebar-hide.png',import.meta.url)));
+console.log('PASS distinct user-supplied state icons and matching native Android asset');
