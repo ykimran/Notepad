@@ -15,6 +15,12 @@ assert.equal(prefs.preview,'first-line');
 assert.equal(preview.noteSummary(v),'Promotional SMS : *7#');
 prefs.preview='excerpt';assert.equal(preview.noteSummary(v),'Promotional SMS : *7# Grameenphone ×121×1101# Banglalink');
 assert.equal(preview.noteSummary({...v,lock:{}}),'Locked');
+const image={name:'photo.png',type:'image/png',data:'data:image/png;base64,AAA'};
+assert.equal(preview.notePresentation({...v,attachments:[image]}).hasImage,true);
+assert.equal(preview.notePresentation({...v,body:'<p>Picture</p><img src="data:image/png;base64,AAA">'}).hasImage,true);
+assert.equal(preview.notePresentation({...v,attachments:[image],lock:{}}).hasImage,false);
+assert.equal(preview.notePresentation(v).hasImage,false);
+
 assert.match(css,/\.cloud-status\{user-select:none/);
 assert.match(css,/#photoViewer\{width:max-content/);
 assert.match(html,/<dialog id="photoViewer"[^>]*><img id="previewPhoto"/);

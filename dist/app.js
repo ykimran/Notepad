@@ -61,10 +61,11 @@ function noteSummary(v){
 function notePresentation(v){
  let p=presentationCache.get(v);if(p)return p;
  const body=v.lock?'':noteBodyText(v.body),attachments=v.attachments||[];
+ const thumbnail=v.lock?null:attachments.find(a=>a.type.startsWith('image/'))||null;
  const title=v.title.trim()||(v.lock?'Locked note':body.slice(0,60)||'New note');
  p={title,firstLine:v.lock?'Locked':body.split(/\r?\n/).find(line=>line.trim())?.trim().replace(/\s+/g,' ').slice(0,100)||attachments[0]?.name||'No additional text',summary:v.lock?'Locked':body.replace(/\s+/g,' ').slice(0,100)||attachments[0]?.name||'No additional text',
     search:body.length<=2048?[title,body,...(v.lock?[]:attachments.map(a=>a.name))].join(' ').toLowerCase():null,
-    thumbnail:v.lock?null:attachments.find(a=>a.type.startsWith('image/'))||null};
+    thumbnail,hasImage:!v.lock&&(!!thumbnail||/<img\b/i.test(v.body||''))};
  presentationCache.set(v,p);return p;
 }
 function noteTitle(v){return notePresentation(v).title;}
@@ -141,7 +142,7 @@ function bindRowHold(button,open,show){
  button.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();show();}});
  button.onclick=e=>{if(held&&e.detail!==0){held=false;e.preventDefault();return;}held=false;open();};
 }
-let lastRenderedList=[],folderHasThumbnails=false,renderFrame=0,selectionMode=false,lastListKey='';
+let lastRenderedList=[],renderFrame=0,selectionMode=false,lastListKey='';
 const selectionKeys=new Set(),selectionKey=n=>n.id+':'+n.rev;
 let pendingPermanent=null;
 function clearSelection(){selectionMode=false;selectionKeys.clear();}
@@ -205,10 +206,11 @@ function updateListControls(){
 $('selectNotes').onclick=beginSelection;$('selectAllNotes').onclick=toggleSelectAll;$('bulkMove').onclick=bulkMove;$('bulkRestore').onclick=bulkRestore;$('bulkDelete').onclick=bulkDelete;$('emptyTrash').onclick=emptyTrash;
 
 const nativeListPreview=nativeAvailable()&&!!nativeConfig().nativeListPreview;
+const androidHost=nativeAvailable();document.body.dataset.android=String(androidHost);
 const smallScreen=matchMedia('(max-width:850px)');
 let nativeListShown=false,nativeListFrame=0,nativeListPayload='',nativeMenuActions=null,nativeMenuSerial=0,nativeMenuAnchor=null;
 function nativeListEligible(){
- return nativeListPreview&&state&&smallScreen.matches&&$('main').dataset.view==='list'&&!$('main').classList.contains('drawer-closing')&&!document.querySelector('dialog[open]')&&!folderHasThumbnails;
+ return nativeListPreview&&state&&smallScreen.matches&&$('main').dataset.view==='list'&&!$('main').classList.contains('drawer-closing')&&!document.querySelector('dialog[open]');
 }
 function hideNativeList(){
  nativePageTransition='';
@@ -225,7 +227,7 @@ function publishNativeList(){
   try{
    const styles=getComputedStyle(document.body),palette={};
    for(const k of ['bg','panel','paper','ink','muted','line','accent','tint','on-tint','danger'])palette[k]=styles.getPropertyValue('--'+k).trim();
-   const rows=lastRenderedList.map(n=>({id:n.id,rev:n.rev,title:noteTitle(n.value)+(n.conflict?' · version '+n.version:''),summary:noteSummary(n.value),pinned:!!n.value.pinned,locked:!!n.value.lock,chosen:selectionKeys.has(selectionKey(n))}));
+   const rows=lastRenderedList.map(n=>({id:n.id,rev:n.rev,title:noteTitle(n.value)+(n.conflict?' · version '+n.version:''),summary:noteSummary(n.value),pinned:!!n.value.pinned,locked:!!n.value.lock,hasImage:notePresentation(n.value).hasImage,chosen:selectionKeys.has(selectionKey(n))}));
    const data={updateVersion:!selectionMode&&!$('updateBanner').hidden?pendingUpdateVersion:'',font:normalizeFont(state.prefs?.font),density:state.prefs?.density||'comfortable',folder,heading:folderName(folder),search:$('search').value,rows,palette,selecting:selectionMode,selectionCount:selectionKeys.size,hasTrash:trashContents().length>0};
    const payload=JSON.stringify(data),transition=nativePageTransition;nativePageTransition='';
    if(payload.length>1_900_000){hideNativeList();return;}
@@ -269,9 +271,8 @@ function renderList(){
  if(renderFrame){cancelAnimationFrame(renderFrame);renderFrame=0;}
  $('heading').textContent=folderName(folder);$('newNote').disabled=folder==='trash';
  const search=$('search').value.trim().toLowerCase();
- // Renderer choice must depend on the whole folder, not each filtered result.
+ // Android list rows need only image-presence metadata; no renderer switch for images.
  const folderNotes=allNotes().filter(n=>noteInFolder(n,folder));
- folderHasThumbnails=nativeListPreview&&folderNotes.some(n=>!!notePresentation(n.value).thumbnail);
  let ns=search?folderNotes.filter(n=>noteMatches(n.value,search)):folderNotes;
  ns.sort((a,b)=>sort==='title'?noteTitle(a.value).localeCompare(noteTitle(b.value)):b.updated-a.updated);lastRenderedList=ns;
  const visibleKeys=new Set(ns.map(selectionKey));for(const key of selectionKeys)if(!visibleKeys.has(key))selectionKeys.delete(key);updateListControls();
@@ -286,7 +287,9 @@ function renderList(){
    if(v.pinned)b.insertAdjacentHTML('beforeend',icon('pin'));if(v.lock)b.insertAdjacentHTML('beforeend',icon('lock'));
    const summary=noteSummary(v);
    w.append(el('strong','',noteTitle(v)+(n.conflict?' · version '+n.version:'')),el('small','',summary));b.append(w);
-   const a=notePresentation(v).thumbnail;if(a){const img=el('img','thumbnail');img.loading='lazy';img.decoding='async';img.src=a.data;img.alt='';b.append(img);}
+   const presentation=notePresentation(v),a=presentation.thumbnail;
+   if(androidHost){if(presentation.hasImage){const marker=el('span','note-image-indicator');marker.setAttribute('role','img');marker.setAttribute('aria-label','Contains image');marker.innerHTML=icon('image');b.append(marker);}}
+   else if(a){const img=el('img','thumbnail');img.loading='lazy';img.decoding='async';img.src=a.data;img.alt='';b.append(img);}
    if(selectionMode)b.onclick=()=>toggleSelection(n);else holdMenu(b,n);
    row.id='note-'+n.id+'-'+n.rev;row.append(b);g.append(row);
   }list.append(g);

@@ -373,3 +373,11 @@ body[data-desktop=true]:has(#main[data-view=editor]) #updateBanner{bottom:16px}
 .changelog-release li+li{margin-top:6px}
 .release-notes li>span{line-height:1.5;min-width:0}
 .release-notes li>svg{flex:none}
+
+/* Android list rows have a slightly tighter rhythm and a lightweight image marker. */
+body[data-android=true] .note-row{min-height:70px}
+body[data-android=true] .note-open{padding-block:11px}
+body[data-android=true][data-density=compact] .note-row{min-height:50px}
+body[data-android=true][data-density=compact] .note-open{padding-block:6px}
+body[data-android=true] .note-image-indicator{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:19px;height:19px;color:var(--muted)}
+body[data-android=true] .note-image-indicator svg{width:18px;height:18px}

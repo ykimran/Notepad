@@ -141,7 +141,7 @@ class MainActivity : NotesHostActivity() {
 }
 
 private data class NoteRow(val id: String, val rev: String, val title: String, val summary: String,
-                           val pinned: Boolean, val locked: Boolean, val chosen: Boolean)
+                           val pinned: Boolean, val locked: Boolean, val chosen: Boolean, val hasImage: Boolean)
 private data class NativeListModel(val folder: String,val heading: String,val search: String,
                                    val rows: List<NoteRow>, val bg: Color,val panel: Color,val paper: Color,val ink: Color,val muted: Color,
                                    val line: Color,val accent: Color,val tint: Color,val onTint: Color,val danger: Color,
@@ -158,7 +158,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
             return NativeListModel(o.getString("folder"),o.getString("heading"),o.getString("search"),
                 (0 until rows.length()).map { i -> rows.getJSONObject(i).let {
                     NoteRow(it.getString("id"),it.getString("rev"),it.getString("title"),it.getString("summary"),
-                        it.getBoolean("pinned"),it.getBoolean("locked"),it.optBoolean("chosen"))
+                        it.getBoolean("pinned"),it.getBoolean("locked"),it.optBoolean("chosen"),it.optBoolean("hasImage"))
                 } },color("bg"),color("panel"),color("paper"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"),color("danger"),o.optBoolean("selecting"),o.optInt("selectionCount"),o.optBoolean("hasTrash"),o.optString("transition"),o.optString("density")=="compact",o.optString("font","system"),o.optString("updateVersion"))
         }
     }
@@ -195,6 +195,7 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
         "lock"->R.drawable.lucide_lock
         "pin"->R.drawable.lucide_pin
         "notes"->R.drawable.lucide_notes
+        "image"->R.drawable.lucide_image
         "select"->R.drawable.lucide_select
         "square"->R.drawable.lucide_square
         "check"->R.drawable.lucide_check
@@ -280,11 +281,11 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
                     }
                     items(rows,key={if(counts[it.id]==1)it.id else it.id+":"+it.rev}){row->
                         val bounds=remember { arrayOfNulls<Rect>(1) }
-                        Row(Modifier.fillMaxWidth().heightIn(min=if(model.compact)54.dp else 78.dp).onGloballyPositioned{bounds[0]=it.boundsInRoot()}.clip(RoundedCornerShape(12.dp)).background(if(focused?.id==row.id&&focused.rev==row.rev)model.tint else Color.Transparent).padding(end=6.dp,bottom=3.dp),
+                        Row(Modifier.fillMaxWidth().heightIn(min=if(model.compact)50.dp else 70.dp).onGloballyPositioned{bounds[0]=it.boundsInRoot()}.clip(RoundedCornerShape(12.dp)).background(if(focused?.id==row.id&&focused.rev==row.rev)model.tint else Color.Transparent).padding(end=6.dp,bottom=3.dp),
                             verticalAlignment=Alignment.CenterVertically){
-                            Row(Modifier.weight(1f).heightIn(min=if(model.compact)54.dp else 78.dp).clip(RoundedCornerShape(12.dp)).background(if(row.chosen&&model.selecting)model.tint else Color.Transparent)
+                            Row(Modifier.weight(1f).heightIn(min=if(model.compact)50.dp else 70.dp).clip(RoundedCornerShape(12.dp)).background(if(row.chosen&&model.selecting)model.tint else Color.Transparent)
                                 .combinedClickable(onClick={action("open",row.id,row.rev,null)},onLongClick={action("actions",row.id,row.rev,bounds[0]?.top)})
-                                .padding(horizontal=12.dp,vertical=if(model.compact)7.dp else 14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                                .padding(horizontal=12.dp,vertical=if(model.compact)6.dp else 11.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
                                 if(model.selecting)NotebookIcon(if(row.chosen)"check" else "square",model.accent,Modifier.size(22.dp))
                                 if(row.pinned)NotebookIcon("pin",model.accent,Modifier.size(17.dp))
                                 if(row.locked)NotebookIcon("lock",model.accent,Modifier.size(17.dp))
@@ -292,6 +293,7 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
                                     Label(row.title,model.ink,16,weight=FontWeight.SemiBold)
                                     Label(row.summary,model.muted,13)
                                 }
+                                if(row.hasImage&&!row.locked)NotebookIcon("image",model.muted,Modifier.size(18.dp).semantics { contentDescription="Contains image" })
                             }
 
                         }
@@ -365,7 +367,7 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
         val top=menu.anchor?.top?.takeIf{it.isFinite()}?.let{with(density){it.toDp()}}
         val surfaceHeight=68.dp
         val anchored=menu.icons&&top!=null
-        val rowHeight=if(model.compact)54.dp else 78.dp
+        val rowHeight=if(model.compact)50.dp else 70.dp
         val y=if(anchored&&top!=null){if(top+rowHeight+8.dp+surfaceHeight+12.dp<=h)top+rowHeight+8.dp else (top-surfaceHeight-8.dp).coerceIn(12.dp,(h-surfaceHeight-12.dp).coerceAtLeast(12.dp))}else 0.dp
         val shape=RoundedCornerShape(if(menu.icons)18.dp else 22.dp)
         val surface=Modifier.align(if(anchored)Alignment.TopEnd else Alignment.Center)

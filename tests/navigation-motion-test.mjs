@@ -12,7 +12,7 @@ let open=false,frame=0,posted=0,hidden=0,dismissed=0,pending=new Map(),calls=[];
 const classes=new Set();
 const nodes={main:{dataset:{view:'list'},classList:{contains:c=>classes.has(c)}},search:{value:''},updateBanner:{hidden:true}};
 const native={nativeList(p){posted++;calls.push(JSON.parse(p));},hideNativeList(){hidden++;},dismissNativeMenu(){dismissed++;}};
-const ctx=vm.createContext({nativeListPreview:true,nativeAvailable:()=>false,smallScreen:{matches:true},state:{},normalizeFont,$:id=>nodes[id],document:{body:{},querySelector:()=>open?{}:null},lastRenderedList:[],folderHasThumbnails:false,nativePageTransition:'forward',window:{MementoNative:native},requestAnimationFrame:f=>{pending.set(++frame,f);return frame;},cancelAnimationFrame:i=>pending.delete(i),getComputedStyle:()=>({getPropertyValue:()=> '#ffffff'}),folder:'all',folderName:()=> 'All Notes',selectionMode:false,selectionKeys:new Set(),trashContents:()=>[]});
+const ctx=vm.createContext({nativeListPreview:true,nativeAvailable:()=>false,smallScreen:{matches:true},state:{},normalizeFont,$:id=>nodes[id],document:{body:{},querySelector:()=>open?{}:null},lastRenderedList:[],noteTitle:v=>v.title,noteSummary:v=>v.summary,notePresentation:v=>({hasImage:!!v.hasImage}),selectionKey:n=>n.id+':'+n.rev,nativePageTransition:'forward',window:{MementoNative:native},requestAnimationFrame:f=>{pending.set(++frame,f);return frame;},cancelAnimationFrame:i=>pending.delete(i),getComputedStyle:()=>({getPropertyValue:()=> '#ffffff'}),folder:'all',folderName:()=> 'All Notes',selectionMode:false,selectionKeys:new Set(),trashContents:()=>[]});
 vm.runInContext(source,ctx);
 const tick=()=>{const work=[...pending.values()];pending.clear();work.forEach(f=>f());};
 ctx.publishNativeList();ctx.publishNativeList();assert.equal(pending.size,1);tick();assert.equal(posted,1);assert.equal(calls[0].transition,'forward');
@@ -22,12 +22,15 @@ open=false;ctx.publishNativeList();tick();assert.equal(posted,2);assert.equal(ca
 nodes.main.dataset.view='folders';ctx.publishNativeList();assert.equal(hidden,2);
 nodes.main.dataset.view='list';classes.add('drawer-closing');ctx.publishNativeList();tick();assert.equal(posted,2);
 classes.delete('drawer-closing');ctx.publishNativeList();tick();assert.equal(posted,3);assert.equal(calls[2].transition,'');
-// In a folder with images the WebView must retain search focus even if the
-// current result set contains no thumbnails (or no matching notes).
-ctx.folderHasThumbnails=true;nodes.search.value='no matching image';ctx.publishNativeList();tick();
-assert.equal(hidden,3);assert.equal(posted,3);assert.equal(ctx.nativeListEligible(),false);
-nodes.search.value='';ctx.publishNativeList();tick();assert.equal(posted,3);
-ctx.folderHasThumbnails=false;ctx.publishNativeList();tick();assert.equal(posted,4);
+// Image-bearing notes now remain in the native renderer, without image bytes.
+const imageNote={id:'image-note',rev:'one',value:{title:'With image',summary:'A note',hasImage:true,attachments:[{data:'not rendered'}]}};
+ctx.lastRenderedList=[imageNote];ctx.publishNativeList();tick();
+assert.equal(posted,4);assert.equal(hidden,2);assert.equal(ctx.nativeListEligible(),true);
+assert.equal(calls[3].rows[0].hasImage,true);assert.doesNotMatch(JSON.stringify(calls[3]),/not rendered|attachments|thumbnail/);
+nodes.search.value='no matching note';ctx.lastRenderedList=[];ctx.publishNativeList();tick();
+assert.equal(posted,5);assert.equal(hidden,2);assert.equal(ctx.nativeListEligible(),true);
+nodes.search.value='';ctx.lastRenderedList=[imageNote];ctx.publishNativeList();tick();
+assert.equal(posted,6);assert.equal(hidden,2);
 
 const appearance=s.slice(s.indexOf("let lastAppearance=''"),s.indexOf('function applyTheme()'));
 const appearanceCalls=[],meta={},theme={bg:'#f5f6f3',panel:'#fcfcfa',paper:'#fff'};
@@ -81,3 +84,8 @@ assert.match(s,/id==='trash'\?'Trash'/);
 assert.match(s,/Moved to Trash/);
 assert.match(nativeSource,/"Trash" to model.rows/);
 console.log('PASS Android drawer scrim, dialog and native-menu fades; Trash label on both renderers');
+
+assert.match(nativeSource,/if\(row.hasImage&&!row.locked\)NotebookIcon\("image"/);
+assert.match(nativeSource,/if\(model.compact\)50\.dp else 70\.dp/);
+assert.match(css,/body\[data-android=true\] \.note-row\{min-height:70px\}/);
+console.log('PASS lightweight Android image indicator, native search stability and tighter row spacing');
