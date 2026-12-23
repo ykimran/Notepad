@@ -72,6 +72,12 @@ const server=http.createServer((req,res)=>{
   }
   await verifyTables();
   await page.locator('#body .note-table-scroll').nth(1).evaluate(el=>el.scrollLeft=0);
+  // Scrollbars sit closer to the pane edges; row content retains its inset.
+  const gutters=await page.evaluate(()=>['folderRows','notes'].map(id=>{
+   const viewport=document.getElementById(id),pane=viewport.closest('.pane'),style=getComputedStyle(viewport);
+   return {gap:pane.getBoundingClientRect().right-viewport.getBoundingClientRect().right,padding:parseFloat(style.paddingRight)};
+  }));
+  for(const gutter of gutters){assert.ok(gutter.gap>=4&&gutter.gap<=7,'scrollbar near edge but clear of divider');assert.equal(gutter.padding,7,'row inset preserved');}
   // The scroll indicator timer used to throw Illegal invocation as well.
   await page.locator('#notes').evaluate(node=>node.dispatchEvent(new Event('scroll')));
   assert.ok(await page.locator('#notes').evaluate(node=>node.classList.contains('scroll-active')));

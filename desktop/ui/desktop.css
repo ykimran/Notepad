@@ -159,3 +159,7 @@ body[data-desktop=true] .folder-row.note-drop-target{background:var(--tint);colo
 body[data-desktop=true] #menu.editor-action-menu #menuSurface{width:min(196px,calc(100% - 24px));padding:5px;border-radius:15px}
 body[data-desktop=true] #menu.editor-action-menu #menuItems button{min-height:36px;padding:8px 10px;font-size:13px;gap:10px;border-radius:8px}
 body[data-desktop=true] #menu.editor-action-menu #menuItems button svg{width:18px;height:18px}
+
+/* Move list scrollbars toward the pane edge without widening the rows.
+   Leave clearance for the adjacent resizable divider's pointer hit area. */
+body[data-desktop=true] #folderRows,body[data-desktop=true] #notes{margin-inline-end:-7px;padding-inline-end:7px}
