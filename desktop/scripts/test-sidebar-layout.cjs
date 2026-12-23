@@ -177,8 +177,17 @@ const server=http.createServer((req,res)=>{
   await account.locator('#accountEmailRetry').click();
   await account.waitForFunction(()=>document.querySelector('#accountEmail').textContent==='connected@example.com');
   assert.ok(await account.locator('#accountEmail').isVisible());
+  assert.equal(emailRequests,2,'one failed request and one successful retry');
+  await account.reload();
+  await account.waitForLoadState('networkidle');
+  await account.locator('#settingsBtn').click();
+  await account.locator('#settingsMenu [data-page="account"]').click();
+  await account.waitForFunction(()=>document.querySelector('#accountEmail').textContent==='connected@example.com');
+  assert.ok(await account.locator('#accountEmail').isVisible());
+  assert.equal(emailRequests,2,'app restart reuses cached account email');
   await account.locator('#disconnect').click();
   await account.waitForFunction(()=>document.querySelector('#accountEmail').hidden&&document.querySelector('#accountEmail').textContent==='');
+  assert.equal(await account.evaluate(()=>localStorage.getItem('notepad.google.email.v1')),null,'disconnect clears saved email');
   assert.deepEqual(accountErrors,[]);
   console.log('PASS actual Account & sync UI: restored Google authorization, visible address, retry, disconnect');
 

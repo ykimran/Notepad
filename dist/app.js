@@ -1233,7 +1233,7 @@ function renderChangelog(){
  renderedChangelogVersion=version;
 }
 let startupReady=false;
-function installedVersion(){return nativeConfig().version||'0.20.3';}
+function installedVersion(){return nativeConfig().version||'0.20.4';}
 function showWhatsNew(){
  if(!state||$('whatsNewDialog').open)return;
  $('whatsNewVersion').textContent='Version '+installedVersion();renderWhatsNew(installedVersion());$('whatsNewDialog').showModal();
@@ -1308,7 +1308,7 @@ $('noteStatsToggle').onchange=()=>{state.prefs.showNoteStats=$('noteStatsToggle'
 $('font').onchange=()=>{state.prefs.font=normalizeFont($('font').value);applyTheme();save();};
 $('density').onchange=()=>{state.prefs.density=$('density').value;document.body.dataset.density=state.prefs.density;save();renderList();};
 $('privacyWebsite').onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink(e.currentTarget.href);}};
-function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.20.3');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('noteStatsToggle').checked=p.showNoteStats!==false;$('notePreview').value=p.preview==='excerpt'?'excerpt':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();openSettingsPage('');}}
+function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.20.4');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('noteStatsToggle').checked=p.showNoteStats!==false;$('notePreview').value=p.preview==='excerpt'?'excerpt':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();openSettingsPage('');}}
 window.mementoAppLockStatus=(enabled,message)=>{$('appLockToggle').checked=!!enabled;$('appLockToggle').disabled=false;$('appLockTiming').hidden=!enabled;$('appLockDelay').disabled=false;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';$('appLockStatus').textContent=message||'Require device authentication when opening Notepad.';renderSettingsChoices();};
 $('appLockToggle').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLock)return;$('appLockToggle').disabled=true;window.MementoNative.setAppLock($('appLockToggle').checked);};
 $('appLockDelay').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLockDelay)return;$('appLockDelay').disabled=true;window.MementoNative.setAppLockDelay($('appLockDelay').value);};
@@ -1319,17 +1319,37 @@ $('clientKey').onchange=()=>{const p=state.prefs.provider;if(p==='none')return;c
 $('autoSync').onchange=()=>{state.prefs.autoSync=$('autoSync').checked;save();};
 function updateCloudPanel(){const p=state.prefs.provider;const cfg=nativeConfig();const nativeReady=nativeAvailable()&&(p==='google'&&cfg.google!==false||p==='dropbox'&&cfg.dropboxKey);$('syncAdvanced').hidden=p==='none'||!!nativeReady;$('keyLabel').hidden=!!nativeReady;$('cloudConfig').hidden=p==='none';$('cloudAdvanced').hidden=p==='none';if(p==='none'){syncUI();return;}$('keyLabel').firstChild.textContent=p==='google'?'Google OAuth client ID':'Dropbox app key';$('clientKey').value=state.prefs[p]||'';const setup=$('cloudSetup');setup.replaceChildren();if(nativeReady){setup.append(el('p','muted',p==='google'?'Use your Android Google account. Drive permission must be granted.':'Use your Dropbox account.'));if(p==='google'){const d=el('details');d.append(el('summary','','One-time developer registration'),el('p','','In Google Cloud, enable Drive API, configure consent and publish the app, or add your email as a test user while testing. Create an Android OAuth client using:'));d.append(el('p','','Package: '+(cfg.packageName||'com.memento.notes')),el('p','','SHA-1: '+(cfg.sha1||'Read the signing certificate fingerprint from the APK.')));const a=el('a','','Google Cloud Console');a.href='https://console.cloud.google.com/apis/credentials';a.target='_blank';a.rel='noopener noreferrer';a.onclick=e=>{e.preventDefault();window.MementoNative.openExternal(a.href);};d.append(a);setup.append(d);}syncUI();return;}if(nativeAvailable()&&p==='google'){setup.append(el('p','muted','Google Drive authorization is not available in this build.'));syncUI();return;}const details=el('details');details.append(el('summary','','One-time account setup'));const p1=el('p','',p==='google'?'Create a Web application OAuth client in Google Cloud Console, enable Drive API, and add your own account as a test user if required. Add this authorized JavaScript origin:':'Create a Scoped access app with App folder access in Dropbox App Console. Enable files.content.read, files.content.write and files.metadata.read. Registration details:');const link=el('a','',p==='google'?'Google Cloud Console':'Dropbox App Console');link.href=p==='google'?'https://console.cloud.google.com/apis/credentials':'https://www.dropbox.com/developers/apps';link.target='_blank';link.rel='noopener noreferrer';if(nativeAvailable())link.onclick=e=>{e.preventDefault();window.MementoNative.openExternal(link.href);};const address=el('p','',p==='google'?location.origin:nativeAvailable()?'Native fallback: no redirect URI is needed.':redirectUri());details.append(p1,address,link,el('p','','Paste the app ID/key above (not a secret), then connect. Use the same app ID and account on your other devices.'));setup.append(details);if(p==='google'&&!nativeAvailable())loadGoogle().catch(()=>{});syncUI();}
 function resetCloudReceipts(){
- if(!state)return;cloudSessionEpoch++;state.prefs.cloudReceipts={};state.lastSync={};syncFailed=false;
+ if(!state)return;cloudSessionEpoch++;clearGoogleEmailCache();state.prefs.cloudReceipts={};state.lastSync={};syncFailed=false;
 }
-// Session-only cache; do not put an email address into note backups or cloud snapshots.
+// Device-local account metadata; stays out of notes, backups and cloud snapshots.
+const GOOGLE_EMAIL_CACHE='notepad.google.email.v1';
 let googleEmailLookup=null;
+function clearGoogleEmailCache(){
+ googleEmailLookup=null;
+ try{localStorage.removeItem(GOOGLE_EMAIL_CACHE);}catch{}
+}
+function readGoogleEmailCache(key){
+ try{
+  const entry=JSON.parse(localStorage.getItem(GOOGLE_EMAIL_CACHE)||'null');
+  if(entry?.key===key&&typeof entry.email==='string'&&entry.email.length<=320&&entry.email.includes('@'))return entry.email;
+  if(entry)localStorage.removeItem(GOOGLE_EMAIL_CACHE);
+ }catch{}
+ return '';
+}
+function saveGoogleEmailCache(key,email){
+ try{localStorage.setItem(GOOGLE_EMAIL_CACHE,JSON.stringify({key,email}));}catch{}
+}
 function updateGoogleAccountEmail(force=false){
  const label=$('accountEmail'),retry=$('accountEmailRetry');
  if(!state||state.prefs.provider!=='google'||reauthorizationRequired()||!(connected('google')||hasStoredAuth('google'))){
-  googleEmailLookup=null;label.textContent='';label.hidden=true;retry.hidden=true;return;
+  // On desktop, credential restoration is asynchronous; don't erase the cache merely
+  // because the stored authorization hasn't been restored yet.
+  if(state&&(state.prefs.provider!=='google'||reauthorizationRequired()))clearGoogleEmailCache();
+  else googleEmailLookup=null;
+  label.textContent='';label.hidden=true;retry.hidden=true;return;
  }
  const key=state.prefs.google,epoch=cloudSessionEpoch;
- if(!googleEmailLookup||googleEmailLookup.key!==key||googleEmailLookup.epoch!==epoch)googleEmailLookup={key,epoch,email:'',pending:false,lastAttempt:0,failed:false};
+ if(!googleEmailLookup||googleEmailLookup.key!==key||googleEmailLookup.epoch!==epoch)googleEmailLookup={key,epoch,email:readGoogleEmailCache(key),pending:false,lastAttempt:0,failed:false};
  const lookup=googleEmailLookup,visible=settings.open&&settingsPage==='account';
  const render=()=>{
   label.hidden=false;
@@ -1344,8 +1364,11 @@ function updateGoogleAccountEmail(force=false){
   try{
    if(!connected('google'))await refreshNativeAuth('google',key);
    if(!current())return;
-   lookup.email=await cloudAccountEmail();
-   lookup.failed=!lookup.email;
+   const email=await cloudAccountEmail();
+   if(!current())return;
+   lookup.email=email;
+   lookup.failed=!email;
+   if(email)saveGoogleEmailCache(key,email);
   }catch{lookup.failed=true;}finally{
    lookup.pending=false;
    if(current())render();

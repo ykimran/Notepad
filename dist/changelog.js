@@ -1,6 +1,22 @@
 // Published GitHub release history, newest first. Add each new release at publication.
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
+{
+    "tag": "v0.20.4",
+    "date": "2026-12-23",
+    "notes": [
+      "Windows: fixed the folder-pane collapse and reopening failure, including responsive layouts and saved pane widths; the reopen button appears in the notes header.",
+      "Windows: recover cleanly from interrupted pane drags and rapid toggles; avoid replacing unchanged folder controls during note autosaves and sync.",
+      "Android: swipe right on the notes list to open Folders, or left on Folders to close it. Vertical scrolling and editor gestures remain separate.",
+      "Android: correct the missing sidebar icon, reduce the icon size and tighten spacing between notes. Keep the native notes list stationary underneath the animated drawer and dimming.",
+      "Windows and Android: use small image indicators rather than note-list thumbnails. Photos in notes are unchanged.",
+      "Windows and Android: wide tables scroll horizontally within the note instead of compressing their columns; compact tables fit normally. Saved table content remains compatible.",
+      "Windows and Android: show word and character counts, with an Appearance option to hide them.",
+      "Android: reveal note creation and modification dates by pulling down from the top of the note. Windows displays Modified in the editor header.",
+      "Windows and Android: restore the concise, illustrated What’s new highlights, separate from the detailed version-by-version changelog.",
+      "Google Drive: retrieve the connected email once, remember it locally across restarts, and clear it on disconnect, account changes or required reauthorization. Failed lookups can be retried; no extra Google permissions are requested."
+    ]
+  },
   {
     "tag": "v0.20.3",
     "date": "2026-12-23",
@@ -254,7 +270,7 @@ export const whatsNewHighlights={
   {icon:'folder',title:'More fluid navigation',description:'Swipe right to open Folders and left to close it on Android, with a steady notes list and a smaller sidebar icon.'},
   {icon:'image',title:'Cleaner note lists',description:'Less space between Android notes and a small image indicator on both Android and Windows.'},
   {icon:'table',title:'Wide tables, readable columns',description:'Scroll wide tables sideways without squashing their columns or shifting the rest of the note.'},
-  {icon:'edit',title:'Useful note details',description:'See live word and character counts, or turn them off in Appearance. Pull down for dates on Android; Windows shows Modified in the header. Your connected Google email is visible in Account & sync.'},
+  {icon:'edit',title:'Useful note details',description:'See live word and character counts, or turn them off in Appearance. Pull down for dates on Android; Windows shows Modified in the header. Your connected Google email is remembered in Account & sync.'},
   {icon:'sidebar-show',title:'Your workspace, your way',description:'Fold the Windows folder pane away and reopen it from the notes list.'}
  ],
  '0.20.3':[
