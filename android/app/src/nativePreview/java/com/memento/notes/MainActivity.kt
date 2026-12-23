@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -298,11 +299,14 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
                     }
                     items(rows,key={if(counts[it.id]==1)it.id else it.id+":"+it.rev}){row->
                         val bounds=remember { arrayOfNulls<Rect>(1) }
+                        val interaction=remember { MutableInteractionSource() }
+                        val pressed by interaction.collectIsPressedAsState()
+                        val highlighted=pressed||(focused?.id==row.id&&focused.rev==row.rev)||(row.chosen&&model.selecting)
                         val rowHeight=if(row.summary.isEmpty()) {if(model.compact)44.dp else 48.dp} else {if(model.compact)48.dp else 60.dp}
-                        Row(Modifier.fillMaxWidth().heightIn(min=rowHeight).onGloballyPositioned{bounds[0]=it.boundsInRoot()}.clip(RoundedCornerShape(12.dp)).background(if(focused?.id==row.id&&focused.rev==row.rev)model.tint else Color.Transparent).padding(end=6.dp,bottom=2.dp),
+                        Row(Modifier.fillMaxWidth().heightIn(min=rowHeight).onGloballyPositioned{bounds[0]=it.boundsInRoot()}.clip(RoundedCornerShape(12.dp)).background(if(highlighted)model.tint else Color.Transparent).padding(end=6.dp,bottom=2.dp),
                             verticalAlignment=Alignment.CenterVertically){
-                            Row(Modifier.weight(1f).heightIn(min=rowHeight).clip(RoundedCornerShape(12.dp)).background(if(row.chosen&&model.selecting)model.tint else Color.Transparent)
-                                .combinedClickable(onClick={action("open",row.id,row.rev,null)},onLongClick={action("actions",row.id,row.rev,bounds[0]?.top)})
+                            Row(Modifier.weight(1f).heightIn(min=rowHeight).clip(RoundedCornerShape(12.dp))
+                                .combinedClickable(interactionSource=interaction,indication=null,onClick={action("open",row.id,row.rev,null)},onLongClick={action("actions",row.id,row.rev,bounds[0]?.top)})
                                 .padding(horizontal=12.dp,vertical=if(model.compact)5.dp else 7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
                                 if(model.selecting)NotebookIcon(if(row.chosen)"check" else "square",model.accent,Modifier.size(22.dp))
                                 if(row.pinned)NotebookIcon("pin",model.accent,Modifier.size(17.dp))

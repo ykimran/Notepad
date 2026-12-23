@@ -116,3 +116,10 @@ assert.match(nativeSource,/Modifier.size\(if\(model.selecting\)28.dp else 22.dp\
 assert.match(css,/body\[data-android=true\]\[data-native-drawer=true\] #list\{visibility:hidden\}/);
 assert.match(s,/if\(folderGrant\)\{hideNativeList\(\);folderGrant=null/);
 console.log('PASS native overlay ordering, transparent WebView, hidden duplicate list, icon allowlist and row sizes');
+
+// A single theme tint, not a dark ripple layered over the highlighted row.
+assert.match(nativeSource,/val pressed by interaction.collectIsPressedAsState\(\)/);
+assert.match(nativeSource,/val highlighted=pressed\|\|/);
+assert.match(nativeSource,/background\(if\(highlighted\)model.tint else Color.Transparent\)/);
+assert.match(nativeSource,/combinedClickable\(interactionSource=interaction,indication=null,onClick=/);
+console.log('PASS note hold uses only the themed highlight, no overlaid ripple');
