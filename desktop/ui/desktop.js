@@ -52,8 +52,10 @@ export function bindFolderToggle(doc,storage=globalThis.localStorage,timers={set
  if(!main||!hide||!show)return;
  const key='notepad.desktop.foldersCollapsed';
  let animationTimer=null,collapsed=false;
+ const clearAnimation=()=>{if(animationTimer!==null)timers.clearTimeout(animationTimer);animationTimer=null;main.classList.remove('folders-transitioning');};
  const gate=()=>{
   const wide=wideSidebar(main);
+  if(!wide)clearAnimation();
   if(frame)frame.inert=wide&&collapsed;
   show.hidden=!wide||!collapsed;
   main.style.setProperty('--folder-track',wide&&collapsed?'0px':'var(--folders-width,225px)');
@@ -77,6 +79,8 @@ export function bindFolderToggle(doc,storage=globalThis.localStorage,timers={set
  hide.addEventListener('click',()=>{if(!wideSidebar(main)){doc.getElementById('drawerScrim')?.click();return;}set(true,true);});
  show.addEventListener('click',()=>set(false,true));
  if(frame)new ResizeObserver(gate).observe(main);
+ doc.defaultView?.addEventListener('blur',()=>{clearAnimation();gate();});
+ doc.addEventListener?.('visibilitychange',()=>{if(doc.hidden){clearAnimation();gate();}});
 }
 // Keep registered actions and the Settings reference in one source of truth.
 export const keyboardShortcuts=[
@@ -152,16 +156,29 @@ export function bindPaneResize(doc){
  };
  const save=()=>{try{localStorage.setItem(paneKey,JSON.stringify(preferred));}catch{}};
  const change=(i,value)=>{preferred=resizePaneWidth(main.clientWidth,current,i,value,collapsed());apply();};
+ // Pointer capture can be interrupted by a modal, focus loss, or collapsing the pane.
+ const endDrag=(release=false)=>{
+  if(!active)return;
+  const {index,id}=active;active=null;const handle=handles[index];
+  handle.classList.remove('dragging');doc.body.classList.remove('resizing-panes');
+  if(release&&handle.hasPointerCapture?.(id)){try{handle.releasePointerCapture(id);}catch{}}
+  save();
+ };
+ doc.defaultView?.addEventListener('blur',()=>endDrag(true));
+ doc.addEventListener?.('visibilitychange',()=>{if(doc.hidden)endDrag(true);});
+
  handles.forEach((handle,i)=>{
   const finish=e=>{
    if(!active||active.id!==e.pointerId||active.index!==i)return;
-   active=null;handle.classList.remove('dragging');doc.body.classList.remove('resizing-panes');save();
+   endDrag();
   };
   handle.addEventListener('pointerdown',e=>{
    if(!e.isPrimary||e.button!==0||!wideSidebar(main))return;
    e.preventDefault();handle.focus({preventScroll:true});
+   endDrag(true);
+   try{handle.setPointerCapture(e.pointerId);}catch{return;}
    active={id:e.pointerId,index:i,x:e.clientX,width:current[i]};
-   handle.setPointerCapture(e.pointerId);handle.classList.add('dragging');doc.body.classList.add('resizing-panes');
+   handle.classList.add('dragging');doc.body.classList.add('resizing-panes');
   });
   handle.addEventListener('pointermove',e=>{if(active?.id===e.pointerId&&active.index===i)change(i,active.width+e.clientX-active.x);});
   for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,finish);
@@ -172,8 +189,8 @@ export function bindPaneResize(doc){
    change(i,e.key==='Home'?paneDefaults[i]:e.key==='End'?main.clientWidth:current[i]+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?32:8));save();
   });
  });
- main.addEventListener?.('notepad-folders-toggle',apply);
- new ResizeObserver(apply).observe(main);
+ main.addEventListener?.('notepad-folders-toggle',()=>{endDrag(true);apply();});
+ new ResizeObserver(()=>{if(!wideSidebar(main))endDrag(true);apply();}).observe(main);
  apply();
 }
 

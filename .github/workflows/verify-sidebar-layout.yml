@@ -27,6 +27,19 @@ jobs:
           Set-Location desktop
           npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.52.0
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify swipe direction logic and source regressions
+        shell: pwsh
+        run: |
+          $classes = Join-Path $env:RUNNER_TEMP 'swipe-classes'
+          New-Item -ItemType Directory -Force -Path $classes | Out-Null
+          javac -d $classes android/app/src/main/java/com/memento/notes/DrawerSwipe.java tests/DrawerSwipeTest.java
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          java -cp $classes com.memento.notes.DrawerSwipeTest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem tests/*.mjs | ForEach-Object {
+            node $_.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - name: Verify real browser layout in Microsoft Edge
         shell: pwsh
         env:

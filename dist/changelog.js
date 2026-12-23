@@ -1,5 +1,5 @@
 // Published GitHub release history, newest first. Add each new release at publication.
-// What's New and the About changelog share this offline data.
+// Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
   {
     "tag": "v0.20.3",
@@ -245,3 +245,34 @@ export function releaseHistoryThrough(version){
  return current?releaseHistory.slice(releaseHistory.indexOf(current)):[];
 }
 export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ');
+
+
+// Curated, reader-friendly highlights. Keep these separate from the full changelog.
+// Prepare the next version's highlights here; only the installed version is shown.
+export const whatsNewHighlights={
+ '0.20.4':[
+  {icon:'folder',title:'More fluid navigation',description:'Swipe right to open Folders and left to close it on Android, with a steady notes list and a smaller sidebar icon.'},
+  {icon:'image',title:'Cleaner note lists',description:'Less space between Android notes and a small image indicator on both Android and Windows.'},
+  {icon:'table',title:'Wide tables, readable columns',description:'Scroll wide tables sideways without squashing their columns or shifting the rest of the note.'},
+  {icon:'edit',title:'Useful note details',description:'See live word and character counts, or turn them off in Appearance. Pull down for dates on Android; Windows shows Modified in the header.'},
+  {icon:'sidebar-show',title:'Your workspace, your way',description:'Fold the Windows folder pane away and reopen it from the notes list.'}
+ ],
+ '0.20.3':[
+  {icon:'image',title:'Cleaner lists',description:'A small image indicator on Android, tighter spacing, and Trash in place of Recently Deleted.'},
+  {icon:'folder',title:'Folder navigation',description:'New directional sidebar icons, a refreshed Android folder header, and smoother background dimming.'},
+  {icon:'check',title:'Refined Windows controls',description:'Smaller menu buttons with hover labels and a single cloud sync indicator.'}
+ ],
+ '0.20.2':[
+  {icon:'folder',title:'Notes come first',description:'Android opens straight to notes, with Folders available as a sidebar.'},
+  {icon:'check',title:'More comfortable on Windows',description:'Larger list text, keyboard shortcuts, and improved Windows Hello verification.'},
+  {icon:'info',title:'More useful settings',description:'See your connected Google account, current update highlights, and the full release history.'}
+ ],
+ '0.20.1':[
+  {icon:'refresh',title:'Update available',description:'Notepad checks for updates on launch, without interrupting your work.'},
+  {icon:'palette',title:'Appearance refinements',description:'Richer colors, first-line previews, a fitted photo viewer and your new icon.'},
+  {icon:'check',title:'Cleaner settings',description:'Choose your preferred note preview in Appearance.'}
+ ]
+};
+export const whatsNewForVersion=version=>whatsNewHighlights[normalized(version)]||[
+ {icon:'refresh',title:'Notepad updated',description:'See the full changelog in About for details about this release.'}
+];

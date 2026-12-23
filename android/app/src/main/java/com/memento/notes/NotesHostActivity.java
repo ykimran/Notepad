@@ -13,6 +13,7 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import android.view.View;
+import android.view.MotionEvent;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowInsetsAnimation;
@@ -64,6 +65,9 @@ public class NotesHostActivity extends ComponentActivity {
     private volatile String activeAuthId="";
     private String googlePendingId="",dropboxPendingId="";
     private boolean imeVisible=false;
+    private int drawerSwipeMode=DrawerSwipe.OFF,drawerDownMode=DrawerSwipe.OFF;
+    private float drawerDownX,drawerDownY;
+    private boolean drawerCandidate,drawerConsumed;
     private final ArrayDeque<JSONObject> pendingShares=new ArrayDeque<>();
     private static final int SHARE_LIMIT=8_000_000;
     // Only content URIs granted by the sending app are opened. Never accept
@@ -272,6 +276,40 @@ public class NotesHostActivity extends ComponentActivity {
     private String color(String name,String fallback){if(Build.VERSION.SDK_INT<31)return fallback;int res=getResources().getIdentifier(name,"color","android");return res==0?fallback:String.format("#%06X",0xffffff&getColor(res));}
     private JSONObject palette(boolean dark)throws Exception{JSONObject p=new JSONObject();p.put("accent",color(dark?"system_accent1_200":"system_accent1_600",dark?"#b7d5a7":"#49653e"));p.put("tint",color(dark?"system_accent1_700":"system_accent1_100",dark?"#354b2d":"#dbe9d0"));p.put("on-tint",color(dark?"system_accent1_100":"system_accent1_900",dark?"#dbe9d0":"#172e12"));return p;}
     private String certificateSha1(){try{android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),Build.VERSION.SDK_INT>=28?android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES:android.content.pm.PackageManager.GET_SIGNATURES);android.content.pm.Signature[] signatures=Build.VERSION.SDK_INT>=28?info.signingInfo.getApkContentsSigners():info.signatures;byte[] digest=java.security.MessageDigest.getInstance("SHA-1").digest(signatures[0].toByteArray());StringBuilder out=new StringBuilder();for(byte b:digest){if(out.length()>0)out.append(':');out.append(String.format("%02X",b&255));}return out.toString();}catch(Exception e){return "";}}
+    // Recognize horizontal gestures before dispatch to either Compose or WebView.
+    // Vertical scrolling, taps, and multi-touch remain with their original view.
+    protected boolean drawerSwipeAllowed(){return true;}
+    private boolean canSwipeDrawer(){
+        return drawerSwipeMode!=DrawerSwipe.OFF&&!imeVisible&&web!=null&&!isDestroyed()
+            &&(appLock==null||!appLock.locked())&&drawerSwipeAllowed();
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent event){
+        final int kind=event.getActionMasked();
+        if(kind==MotionEvent.ACTION_DOWN){
+            drawerConsumed=false;drawerCandidate=canSwipeDrawer();drawerDownMode=drawerSwipeMode;
+            drawerDownX=event.getRawX();drawerDownY=event.getRawY();
+        }else if(drawerConsumed){
+            if(kind==MotionEvent.ACTION_UP||kind==MotionEvent.ACTION_CANCEL)drawerConsumed=false;
+            return true;
+        }else if(kind==MotionEvent.ACTION_MOVE&&drawerCandidate){
+            if(event.getPointerCount()!=1||drawerSwipeMode!=drawerDownMode||!canSwipeDrawer())drawerCandidate=false;
+            else{
+                final float density=getResources().getDisplayMetrics().density;
+                int decision=DrawerSwipe.classify(drawerDownMode,(event.getRawX()-drawerDownX)/density,(event.getRawY()-drawerDownY)/density);
+                if(decision==DrawerSwipe.CANCEL)drawerCandidate=false;
+                else if(decision!=DrawerSwipe.WAIT){
+                    drawerCandidate=false;drawerConsumed=true;
+                    MotionEvent cancel=MotionEvent.obtain(event);cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    try{super.dispatchTouchEvent(cancel);}finally{cancel.recycle();}
+                    web.evaluateJavascript("window.mementoDrawerSwipe?.('" +(decision==DrawerSwipe.OPEN?"open":"close")+ "')",null);
+                    return true;
+                }
+            }
+        }else if(kind==MotionEvent.ACTION_POINTER_DOWN||kind==MotionEvent.ACTION_UP||kind==MotionEvent.ACTION_CANCEL){
+            drawerCandidate=false;
+        }
+        return super.dispatchTouchEvent(event);
+    }
     protected void onNativeList(String payload) {}
     protected void onNativeListHidden() {}
     protected void onNativeMenu(String payload) {}
@@ -331,6 +369,11 @@ public class NotesHostActivity extends ComponentActivity {
             runOnUiThread(()->noteVault.migrateLegacy(id,salt,(status,value)->noteUnlockResult(request,status,value)));
         }
         @JavascriptInterface public void forgetNoteUnlock(String id,String salt){runOnUiThread(()->noteVault.forget(id,salt));}
+
+        @JavascriptInterface public void setDrawerSwipeMode(String mode){
+            final int next="open".equals(mode)?DrawerSwipe.OPEN:"close".equals(mode)?DrawerSwipe.CLOSE:DrawerSwipe.OFF;
+            runOnUiThread(()->{drawerSwipeMode=next;if(next!=drawerDownMode)drawerCandidate=false;});
+        }
 
         @JavascriptInterface public void nativeList(String payload){
             if(!BuildConfig.NATIVE_LIST_PREVIEW||payload==null||payload.length()>2_000_000)return;

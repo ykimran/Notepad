@@ -20,6 +20,8 @@ assert.equal(preview.notePresentation({...v,attachments:[image]}).hasImage,true)
 assert.equal(preview.notePresentation({...v,body:'<p>Picture</p><img src="data:image/png;base64,AAA">'}).hasImage,true);
 assert.equal(preview.notePresentation({...v,attachments:[image],lock:{}}).hasImage,false);
 assert.equal(preview.notePresentation(v).hasImage,false);
+assert.match(app,/note-image-indicator.*icon\('image'\)/);
+assert.doesNotMatch(app,/note-thumbnail/);
 
 assert.match(css,/\.cloud-status\{user-select:none/);
 assert.match(css,/#photoViewer\{width:max-content/);

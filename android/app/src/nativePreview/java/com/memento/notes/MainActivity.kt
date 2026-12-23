@@ -82,6 +82,7 @@ class MainActivity : NotesHostActivity() {
         menu = parsed
     }
     override fun onNativeMenuDismissed() { menu = null }
+    override fun drawerSwipeAllowed(): Boolean = menu == null
 
     override fun onNativeList(payload: String) {
         if (!BuildConfig.NATIVE_LIST_PREVIEW) return

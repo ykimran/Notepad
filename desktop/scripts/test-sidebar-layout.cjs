@@ -37,6 +37,33 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>document.body.dataset.desktop==='true'&&document.querySelector('#main').style.getPropertyValue('--notes-width')!=='');
   await page.locator('#newNote').click();
   await page.locator('#title').fill('Sidebar layout test');
+  // Load compact and wide tables through the actual input/save pipeline.
+  const tableHTML=n=>'<table><tbody><tr>'+Array.from({length:n},(_,i)=>'<th>Controller '+i+'</th>').join('')+'</tr><tr>'+Array.from({length:n},(_,i)=>'<td>Feature '+i+'</td>').join('')+'</tr></tbody></table>';
+  const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAABklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==';
+  await page.evaluate(()=>{window.originalFolderRow=document.querySelector('#folderRows .folder-row');});
+  await page.locator('#body').evaluate((node,html)=>{node.innerHTML=html;node.dispatchEvent(new InputEvent('input',{bubbles:true}));},tableHTML(2)+tableHTML(9)+'<img src="'+image+'">');
+  await page.waitForSelector('#notes .note-image-indicator');
+  assert.equal(await page.locator('#notes img').count(),0,'list has image indicator, not thumbnails');
+  assert.ok(await page.evaluate(()=>window.originalFolderRow.isConnected),'autosave does not detach unchanged folder buttons');
+  async function verifyTables(){
+   const layout=await page.locator('#body').evaluate(node=>{
+    const [small,wide]=node.querySelectorAll('.note-table-scroll'),outer=document.querySelector('#noteScroll');
+    wide.scrollLeft=wide.scrollWidth;
+    return {smallWidth:small.clientWidth,smallScroll:small.scrollWidth,wideWidth:wide.clientWidth,wideScroll:wide.scrollWidth,scrolled:wide.scrollLeft,outerScroll:outer.scrollWidth,outerWidth:outer.clientWidth,minCell:Math.min(...[...wide.querySelectorAll('td,th')].map(c=>c.getBoundingClientRect().width))};
+   });
+   console.log('Table layout:',JSON.stringify(layout));
+   assert.ok(layout.smallScroll<=layout.smallWidth+1,'compact table fits');
+   assert.ok(layout.wideScroll>layout.wideWidth+40,'wide table scrolls horizontally');
+   assert.ok(layout.minCell>=65,'columns are readable, not squeezed into single-letter strips');
+   assert.ok(layout.scrolled>0,'last columns accessible');
+   assert.ok(layout.outerScroll<=layout.outerWidth+1,'note viewport stays vertically scrollable');
+  }
+  await verifyTables();
+  await page.locator('#body .note-table-scroll').nth(1).evaluate(el=>el.scrollLeft=0);
+  // The scroll indicator timer used to throw Illegal invocation as well.
+  await page.locator('#notes').evaluate(node=>node.dispatchEvent(new Event('scroll')));
+  assert.ok(await page.locator('#notes').evaluate(node=>node.classList.contains('scroll-active')));
+  await page.waitForFunction(()=>!document.querySelector('#notes').classList.contains('scroll-active'));
   const width=()=>page.locator('#desktopFoldersFrame').evaluate(node=>node.getBoundingClientRect().width);
   const expanded=await width();assert.ok(expanded>=165,'initial folder width');
   const start=await page.locator('#main').evaluate(e=>e.getBoundingClientRect().left);
@@ -66,6 +93,23 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(expected=>Math.abs(document.querySelector('#desktopFoldersFrame').getBoundingClientRect().width-expected)<1,expanded);
   assert.equal(await page.locator('#desktopFoldersFrame').evaluate(e=>e.inert),false);
   assert.equal(await page.locator('#showFolders').isVisible(),false);
+  // Rapid transitions and loss of window focus must not leave the pane inert.
+  await page.evaluate(()=>{
+   const hide=document.querySelector('#hideFolders'),show=document.querySelector('#showFolders');
+   for(let i=0;i<4;i++){hide.click();show.click();}
+   window.dispatchEvent(new Event('blur'));
+  });
+  await page.waitForFunction(()=>!document.querySelector('#desktopFoldersFrame').inert&&!document.querySelector('#main').classList.contains('folders-transitioning'));
+  assert.ok(Math.abs(await width()-expanded)<1);
+  const divider=await page.locator('#foldersDivider').boundingBox();
+  await page.mouse.move(divider.x+divider.width/2,divider.y+60);
+  await page.mouse.down();await page.mouse.move(divider.x+divider.width/2+8,divider.y+60);
+  assert.ok(await page.locator('body').evaluate(e=>e.classList.contains('resizing-panes')));
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  await page.mouse.up();
+  assert.ok(!await page.locator('body').evaluate(e=>e.classList.contains('resizing-panes')),'interrupted drag resets');
+  await page.locator('#foldersDivider').dblclick();
+  await page.waitForFunction(expected=>Math.abs(document.querySelector('#desktopFoldersFrame').getBoundingClientRect().width-expected)<1,expanded);
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('#hideFolders').click();
   assert.ok(await width()<.5,'reduced motion collapses immediately');
@@ -73,6 +117,9 @@ const server=http.createServer((req,res)=>{
   assert.ok(Math.abs(await width()-expanded)<1,'restores original width');
   // The responsive drawer must also have a working hide/show toggle at a small desktop width.
   await page.setViewportSize({width:720,height:760});
+  await page.locator('#back').click();
+  await page.locator('#notes .note-row').first().click();
+  await verifyTables();
   await page.locator('#back').click();
   await page.locator('#foldersBack').click();
   await page.waitForFunction(()=>document.querySelector('#main').dataset.view==='folders');
@@ -89,6 +136,8 @@ const server=http.createServer((req,res)=>{
   assert.ok(await page.locator('#showFolders').isVisible(),'collapsed preference restored across startup');
   await page.locator('#showFolders').click();
   assert.ok(Math.abs(await width()-expanded)<1);
+  await page.locator('#notes .note-row').first().click();
+  await verifyTables();
   assert.deepEqual(errors,[]);
   console.log('PASS actual Windows frontend: collapse, notes-pane reflow, reopening, active note, reduced motion, narrow drawer, persisted state');
  }finally{await browser?.close();server.close();}

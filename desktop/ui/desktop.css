@@ -24,10 +24,8 @@ body[data-desktop=true] .note-row{min-height:58px;padding:0 4px 0 0;margin-botto
 body[data-desktop=true] .note-open{padding:9px 8px;gap:7px;border-radius:9px}
 body[data-desktop=true] .note-row strong{font-size:15px}
 body[data-desktop=true] .note-row small{font-size:13px;margin-top:2px}
-body[data-desktop=true] .note-row .thumbnail{width:36px;height:36px}
 body[data-desktop=true][data-density=compact] .note-row{min-height:46px}
 body[data-desktop=true][data-density=compact] .note-open{padding-block:5px}
-body[data-desktop=true][data-density=compact] .note-row .thumbnail{width:30px;height:30px}
 body[data-desktop=true] .pane-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-shrink:0;margin:6px 0 10px}
 body[data-desktop=true] #folders .pane-heading h1,body[data-desktop=true] #list .pane-heading h1{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 5px}
 body[data-desktop=true] .pane-heading .icon-btn{width:34px;min-width:34px;height:34px;min-height:34px;flex-shrink:0;border-radius:8px;padding:7px;color:var(--accent)}
@@ -148,3 +146,7 @@ body[data-desktop=true] #menu.icon-menu #menuItems button svg{width:19px;height:
 body[data-desktop=true] #menu.icon-menu:not(.context-menu),
 body[data-desktop=true] #menu.icon-menu.context-menu #menuSurface{padding:6px;border-radius:15px}
 body[data-desktop=true] #menuTip{font-size:12px;padding:6px 10px;border-radius:8px}
+
+/* Wide tables retain a discoverable horizontal thumb while hovered or scrolling. */
+body[data-desktop=true] .note-table-scroll:hover{scrollbar-color:var(--scroll-thumb) transparent}
+body[data-desktop=true] .note-table-scroll:hover::-webkit-scrollbar-thumb{background:var(--scroll-thumb)}
