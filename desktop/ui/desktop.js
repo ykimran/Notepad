@@ -16,7 +16,9 @@ async function guardedAuth(provider,clientId,command,args){
 }
 
 export const desktop = {
- info:{version:'0.1.2',portable:false},
+ info:{version:'0.1.3',portable:false,googleClientId:null},
+ googleClientKey(configured=''){return String(configured||'').trim()||this.info.googleClientId||'';},
+ isBundledGoogle(clientId){return !!this.info.googleClientId&&clientId===this.info.googleClientId;},
  async init(){this.info=await call('desktop_info');document.body.dataset.desktop='true';document.body.dataset.portable=String(this.info.portable);const name=document.getElementById?.('desktopWindowName');if(name)name.textContent=this.info.portable?'Notepad (Portable)':'Notepad';},
  async read(){const data=await call('desktop_read');return data===null?null:JSON.parse(data);},
  write(notebook){return call('desktop_write',{notebook:JSON.stringify(notebook)});},

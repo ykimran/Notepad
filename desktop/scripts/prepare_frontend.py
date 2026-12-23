@@ -44,7 +44,7 @@ version = json.loads((desktop/'src-tauri/tauri.conf.json').read_text())['version
 s = re.sub(r'(id="(?:aboutVersion|whatsNewVersion)"[^>]*>Version )[^<]+', lambda m: m[1]+version, s)
 s = segment(s, '<ul class="release-notes">', '</ul></dialog>', '''<ul class="release-notes">
 <li><svg aria-hidden="true"><use href="#i-palette"/></svg><span><strong>Integrated window title bar</strong><small>Window controls and title follow Notepad’s light, dark, and AMOLED themes.</small></span></li>
-<li><svg aria-hidden="true"><use href="#i-cloud"/></svg><span><strong>Cross-device sync</strong><small>Use the same cloud app and account as Android.</small></span></li>
+<li><svg aria-hidden="true"><use href="#i-cloud"/></svg><span><strong>Continue with Google</strong><small>Official Windows builds include Google sign-in configuration. No per-PC OAuth setup is needed.</small></span></li>
 <li><svg aria-hidden="true"><use href="#i-shield"/></svg><span><strong>Desktop preview</strong><small>Folder access protection syncs. Fingerprint-protected notes and folders require unlocking on Android.</small></span></li>
 ''')
 # The Windows desktop instance, not the installable web version.
@@ -65,7 +65,7 @@ s = segment(s, "export async function authorize(provider,key){", "export async f
  const verifier=random(),state=random(),challenge=b64url(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(verifier))));
  if(provider==='google'){
   const field=document.getElementById('desktopGoogleSecret'),secret=field.value.trim();
-  if(!secret)throw Error('Enter the Google Desktop OAuth client secret in Advanced settings.');
+  if(!secret&&!desktop.isBundledGoogle(key))throw Error('Enter the Google Desktop OAuth client secret in Advanced settings.');
   field.value='';
   const result=await desktop.google(key,secret,verifier,challenge,state);
   acceptAuth(provider,key,result.token,result.expiresIn);return;
@@ -110,14 +110,22 @@ s=replacement(s,"if(!startupReady||!nativeAvailable()||!state||!foreground()", "
 s=replacement(s,"function showSettings(){$('aboutVersion').textContent","function showSettings(){$('appUpdates').hidden=false;$('install').hidden=true;$('installHint').hidden=true;$('aboutVersion').textContent")
 s=replacement(s,"function hasStoredAuth(p){","function hasStoredAuth(p){return desktop.hasStoredAuth(p,state?.prefs?.[p]);\n")
 s=segment(s,"function hasStoredAuth(p){","function canSync()", "function hasStoredAuth(p){return desktop.hasStoredAuth(p,state?.prefs?.[p]);}\n")
-s=segment(s,"function updateCloudPanel(){","function resetCloudReceipts()",'''function updateCloudPanel(){
+s=segment(s,"function updateCloudPanel(){","function resetCloudReceipts()",'''function desktopGoogleFieldVisibility(){
+ const p=state.prefs.provider,key=desktop.googleClientKey($('clientKey').value);
+ $('desktopSecretLabel').hidden=p!=='google'||desktop.isBundledGoogle(key);
+}
+function updateCloudPanel(){
  const p=state.prefs.provider;
- $('cloudConfig').hidden=p==='none';$('cloudAdvanced').hidden=p==='none';$('desktopSecretLabel').hidden=p!=='google';$('desktopGoogleSecret').value='';
- if(p==='none'){syncUI();return;}
- $('keyLabel').hidden=false;$('keyLabel').firstChild.textContent=p==='google'?'Google Desktop OAuth client ID':'Dropbox app key';$('clientKey').value=state.prefs[p]||'';
+ $('cloudConfig').hidden=p==='none';$('cloudAdvanced').hidden=p==='none';$('desktopGoogleSecret').value='';
+ if(p==='none'){desktopGoogleFieldVisibility();syncUI();return;}
+ $('keyLabel').hidden=false;
+ $('keyLabel').firstChild.textContent=p==='google'?(desktop.info.googleClientId?'Google OAuth client ID (optional override)':'Google Desktop OAuth client ID'):'Dropbox app key';
+ $('clientKey').value=p==='google'?desktop.googleClientKey(state.prefs[p]):state.prefs[p]||'';
+ desktopGoogleFieldVisibility();
  const setup=$('cloudSetup');setup.replaceChildren();
- const details=el('details');details.append(el('summary','','One-time account setup'));
- details.append(el('p','',p==='google'?'In the same Google Cloud project used by Android, enable Drive API and create a Desktop app OAuth client. Enter that client ID and secret above. Sign-in opens your system browser.':'Use the same Dropbox App folder app key as Android, with files.content.read, files.content.write and files.metadata.read scopes. Sign-in opens your browser and gives you an authorization code.'));
+ const details=el('details');details.append(el('summary','',p==='google'&&desktop.info.googleClientId?'Manual OAuth configuration':'One-time account setup'));
+ const googleHelp=desktop.info.googleClientId?'Google sign-in is built in. Normally just choose Continue with Google. Only enter a different Desktop OAuth client ID and secret if you manage an alternative Google Cloud project. Clear the client ID to return to the built-in client.':'In the same Google Cloud project used by Android, enable Drive API and create a Desktop app OAuth client. Enter that client ID and secret above. Sign-in opens your system browser.';
+ details.append(el('p','',p==='google'?googleHelp:'Use the same Dropbox App folder app key as Android, with files.content.read, files.content.write and files.metadata.read scopes. Sign-in opens your browser and gives you an authorization code.'));
  const link=el('a','',p==='google'?'Google Cloud Console':'Dropbox App Console');link.href=p==='google'?'https://console.cloud.google.com/apis/credentials':'https://www.dropbox.com/developers/apps';
  link.onclick=e=>{e.preventDefault();desktop.open(link.href).catch(e=>toast(e.message));};
  details.append(link);setup.append(details);
@@ -125,6 +133,14 @@ s=segment(s,"function updateCloudPanel(){","function resetCloudReceipts()",'''fu
  syncUI();
 }
 ''')
+# Only the desktop generator changes account-selection behavior.
+s=replacement(s,"$('clientKey').onchange=()=>{const p=state.prefs.provider;if(p==='none')return;clearAuth();resetCloudReceipts();state.prefs[p]=$('clientKey').value.trim();save();syncUI();};",'''$('clientKey').oninput=()=>desktopGoogleFieldVisibility();
+$('clientKey').onchange=()=>{const p=state.prefs.provider;if(p==='none')return;const next=p==='google'?desktop.googleClientKey($('clientKey').value):$('clientKey').value.trim();$('clientKey').value=next;desktopGoogleFieldVisibility();if(next===state.prefs[p])return;clearAuth();resetCloudReceipts();state.prefs[p]=next;save();syncUI();};''')
+s=replacement(s,"const p=state.prefs.provider,cfg=nativeConfig(),key=nativeAvailable()&&p==='google'?'native-google':nativeAvailable()&&p==='dropbox'&&cfg.dropboxKey?cfg.dropboxKey:$('clientKey').value.trim();","const p=state.prefs.provider,key=p==='google'?desktop.googleClientKey($('clientKey').value):$('clientKey').value.trim();")
+s=replacement(s,"if(!key){$('syncAdvanced').open=true;toast('Complete the account setup in Advanced settings.');return;}try","if(!key||p==='google'&&!desktop.isBundledGoogle(key)&&!$('desktopGoogleSecret').value.trim()){$('syncAdvanced').open=true;toast('Complete the account setup in Advanced settings.');return;}try")
+s=replacement(s,"const c=nativeConfig();if(nativeAvailable()&&(p==='google'&&c.google!==false||p==='dropbox'&&c.dropboxKey)||state.prefs[p])connectProvider();","if(p==='google'&&desktop.googleClientKey(state.prefs.google)||state.prefs[p])connectProvider();else $('syncAdvanced').open=true;")
+s=replacement(s,"$('connect').textContent=saved?'Reconnect':'Connect';","$('connect').textContent=p==='google'&&desktop.isBundledGoogle(desktop.googleClientKey(state.prefs.google))?(saved?'Reconnect to Google':'Continue with Google'):(saved?'Reconnect':'Connect');")
+
 s=replacement(s,"if(!nativeAvailable()&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{console.warn('Offline installation unavailable');});","/* Windows uses bundled offline assets and native storage; no service worker. */")
 s=replacement(s,"if(!state){state=emptyState();state.prefs.whatsNewVersion=installedVersion();", "if(!state){state=emptyState();state.prefs.autoSync=false;state.prefs.whatsNewVersion=installedVersion();")
 s=segment(s,"$('checkUpdate').onclick=()=>{","// Keep the existing settings inputs",'''$('checkUpdate').onclick=async()=>{

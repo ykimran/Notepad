@@ -22,10 +22,11 @@ struct Desktop {
 struct Info {
     version: &'static str,
     portable: bool,
+    google_client_id: Option<&'static str>,
 }
 #[tauri::command]
 fn desktop_info(state: State<'_, Desktop>) -> Info {
-    Info {version:env!("CARGO_PKG_VERSION"),portable:state.portable}
+    Info {version:env!("CARGO_PKG_VERSION"),portable:state.portable,google_client_id:oauth::bundled_google_client_id()}
 }
 #[tauri::command]
 async fn desktop_read(state: State<'_, Desktop>) -> Result<Option<String>,String> {

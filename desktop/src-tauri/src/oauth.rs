@@ -7,6 +7,26 @@ const GOOGLE_SCOPE: &str = "https://www.googleapis.com/auth/drive.appdata";
 const DROPBOX_SCOPE: &str = "files.content.read files.content.write files.metadata.read";
 const SERVICE: &str = "Notepad Desktop OAuth";
 
+// Build-time configuration for a public, installed OAuth client. The client
+// secret is never passed to the WebView; user tokens remain in Credential Manager.
+fn bundled_google() -> Option<(&'static str, &'static str)> {
+    let id=option_env!("NOTEPAD_GOOGLE_DESKTOP_CLIENT_ID")?.trim();
+    let secret=option_env!("NOTEPAD_GOOGLE_DESKTOP_CLIENT_SECRET")?.trim();
+    if id.is_empty() || id.len()>256 || !id.ends_with(".apps.googleusercontent.com") || secret.is_empty() || secret.len()>256 {return None;}
+    Some((id,secret))
+}
+pub fn bundled_google_client_id() -> Option<&'static str> {
+    bundled_google().map(|(id,_)|id)
+}
+fn resolve_google_secret(id:&str, supplied:String, bundled:Option<(&str,&str)>) -> Result<String,String> {
+    let secret=if supplied.trim().is_empty() {
+        bundled.filter(|(configured,_)|*configured==id).map(|(_,secret)|secret.to_owned())
+    } else {Some(supplied.trim().to_owned())};
+    secret.filter(|s|!s.is_empty()&&s.len()<=256)
+        .ok_or_else(||"Enter the Google Desktop OAuth client secret in Advanced settings.".into())
+}
+
+
 #[derive(Clone, Serialize, Deserialize)]
 struct Credential {
     client_id: String,
@@ -91,7 +111,8 @@ impl Auth {
         validate_pkce(&verifier)?;
         validate_pkce(&challenge)?;
         validate_pkce(&state)?;
-        if id.is_empty() || id.len()>256 || secret.is_empty() || secret.len()>256 { return Err("Enter the Google Desktop OAuth client ID and client secret.".into()); }
+        if id.is_empty() || id.len()>256 { return Err("Enter a valid Google Desktop OAuth client ID.".into()); }
+        let secret=resolve_google_secret(&id,secret,bundled_google())?;
         let generation = self.generation.load(Ordering::SeqCst);
         let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|_| "Cannot start the local authorization callback.")?;
         listener.set_nonblocking(true).map_err(|_| "Cannot start authorization.")?;
@@ -136,7 +157,13 @@ impl Auth {
     pub fn refresh(&self, provider: &str, id: &str) -> Result<Token,String> {
         if !valid_provider(provider) { return Err("Invalid cloud provider.".into()); }
         let generation = self.generation.load(Ordering::SeqCst);
-        let c = self.cached(provider).filter(|c| c.client_id==id && !c.refresh_token.is_empty()).ok_or("Connect the account first.")?;
+        let mut c = self.cached(provider).filter(|c| c.client_id==id && !c.refresh_token.is_empty()).ok_or("Connect the account first.")?;
+        if provider=="google" {
+            if let Some((configured,secret))=bundled_google().filter(|(configured,_)|*configured==id) {
+                debug_assert_eq!(configured,id);
+                c.client_secret=secret.to_owned();
+            }
+        }
         let mut data = vec![("client_id",c.client_id.as_str()),("refresh_token",c.refresh_token.as_str()),("grant_type","refresh_token")];
         if provider=="google" { data.push(("client_secret",c.client_secret.as_str())); }
         let response = token_request(provider,&data)?;
@@ -187,3 +214,17 @@ fn read_callback(stream: &mut TcpStream, expected_state: &str) -> Option<Result<
     Some(result)
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_google_secret;
+    #[test]
+    fn bundled_client_matches_exact_id() {
+        let bundled=Some(("built-in-id","example-test-secret"));
+        assert_eq!(resolve_google_secret("built-in-id",String::new(),bundled).unwrap(),"example-test-secret");
+        assert!(resolve_google_secret("other-id",String::new(),bundled).is_err());
+        assert!(resolve_google_secret("built-in-id",String::new(),None).is_err());
+        assert_eq!(resolve_google_secret("other-id","manual-test-secret".into(),bundled).unwrap(),"manual-test-secret");
+        assert_eq!(resolve_google_secret("built-in-id","manual-test-secret".into(),bundled).unwrap(),"manual-test-secret");
+    }
+}

@@ -37,14 +37,19 @@ jobs:
       - name: Build Windows x64
         shell: pwsh
         working-directory: desktop
+        env:
+          NOTEPAD_GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.NOTEPAD_GOOGLE_DESKTOP_CLIENT_ID }}
+          NOTEPAD_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.NOTEPAD_GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:NOTEPAD_GOOGLE_DESKTOP_CLIENT_ID) -or [string]::IsNullOrWhiteSpace($env:NOTEPAD_GOOGLE_DESKTOP_CLIENT_SECRET)) {throw 'Configure the two Notepad Desktop Google OAuth repository secrets before releasing.'}
+          if ($env:NOTEPAD_GOOGLE_DESKTOP_CLIENT_ID.Trim() -notmatch '^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$' -or $env:NOTEPAD_GOOGLE_DESKTOP_CLIENT_ID.Length -gt 256 -or $env:NOTEPAD_GOOGLE_DESKTOP_CLIENT_SECRET.Length -gt 256) {throw 'Invalid Desktop Google OAuth configuration.'}
           rustup default stable-x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm install --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run build -- --bundles nsis
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --release --manifest-path src-tauri/Cargo.toml storage::tests::sqlite_roundtrip_and_invalid_snapshot
+          cargo test --release --manifest-path src-tauri/Cargo.toml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Stage installer and portable executable
         shell: pwsh
@@ -93,3 +98,4 @@ jobs:
           gh release create "$TAG" "Notepad-$VERSION-windows-x64-setup.exe" "Notepad-$VERSION-windows-x64-portable.exe" SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Notepad Desktop $VERSION (Windows preview)" \
             --notes-file release-notes.md --prerelease --latest=false
+
