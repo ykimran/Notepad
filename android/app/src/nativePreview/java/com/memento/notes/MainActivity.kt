@@ -340,7 +340,13 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
 @OptIn(ExperimentalFoundationApi::class)
 @Composable private fun NativeMenuOverlay(menu:NativeMenuModel, model:NativeListModel, finish:(Int)->Unit) {
     val progress=remember(menu.token){Animatable(if(ValueAnimator.areAnimatorsEnabled())0f else 1f)}
+    val scrimProgress=remember(menu.token){Animatable(if(ValueAnimator.areAnimatorsEnabled())0f else 1f)}
     var dismissIndex by remember(menu.token){mutableStateOf<Int?>(null)}
+    LaunchedEffect(menu.token,dismissIndex){
+        val target=if(dismissIndex==null)1f else 0f
+        if(!ValueAnimator.areAnimatorsEnabled())scrimProgress.snapTo(target)
+        else if(scrimProgress.value!=target)scrimProgress.animateTo(target,tween(if(target==1f)250 else 130,easing=FastOutSlowInEasing))
+    }
     LaunchedEffect(menu.token,dismissIndex){
         val index=dismissIndex
         if(index!=null){
@@ -352,7 +358,7 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
     val context=LocalContext.current
     val density=LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize()){
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.32f*progress.value))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.32f*scrimProgress.value))
             .clickable(interactionSource=remember{MutableInteractionSource()},indication=null){dismiss(-1)})
         val w=maxWidth
         val h=maxHeight

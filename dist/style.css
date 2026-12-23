@@ -69,7 +69,7 @@ body.dark.amoled{--bg:#000;--panel:#000;--paper:#000;--line:#303030;--hover:#151
  @keyframes menu-in{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
  @keyframes menu-out{to{opacity:0;transform:translateY(4px) scale(.99)}}
  /* Android dimming follows the entrance of the popup instead of flashing. */
- body:not([data-desktop=true]) dialog[open]::backdrop{animation:backdrop-in 180ms ease-out both}
+ body:not([data-desktop=true]) dialog[open]::backdrop{animation:backdrop-in 250ms ease-out both}
  body:not([data-desktop=true]) #menu[open].closing::backdrop{animation:backdrop-out 130ms ease-in both}
  @keyframes backdrop-in{from{opacity:0}to{opacity:1}}
  @keyframes backdrop-out{to{opacity:0}}
@@ -318,7 +318,7 @@ body[data-density=compact] .note-row .thumbnail{width:36px;height:36px}
  main.drawer-closing #folders,main.drawer-closing #drawerScrim{pointer-events:none}
  @media(prefers-reduced-motion:no-preference){
   main[data-view=folders] #folders{animation:drawer-in 180ms ease-out both}
-  main[data-view=folders] #drawerScrim{animation:backdrop-in 180ms ease-out both}
+  main[data-view=folders] #drawerScrim{animation:backdrop-in 250ms ease-out both}
   main.drawer-closing #folders{animation:drawer-out 180ms ease-in both}
   main.drawer-closing #drawerScrim{animation:drawer-scrim-out 180ms ease-in both}
   @keyframes drawer-in{from{transform:translateX(-100%)}to{transform:translateX(0)}}
