@@ -30,6 +30,8 @@ export function bindToolbarWheel(doc){
 
 const paneDefaults=[225,300],paneMin=[165,220],editorMin=320,paneKey='notepad.desktop.paneWidths';
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
+// Use the same viewport media query as the shared drawer, including fractional DPI widths.
+export const wideSidebar=main=>typeof globalThis.matchMedia==='function'?!globalThis.matchMedia('(max-width:850px)').matches:main.clientWidth>850;
 export function fitPaneWidths(width,preferred,collapsed=false){
  const available=Math.max(paneMin[0]+paneMin[1],width-editorMin);
  const desired=paneMin.map((min,i)=>Math.max(min,Math.round(Number(preferred[i])||paneDefaults[i])));
@@ -50,7 +52,7 @@ export function bindFolderToggle(doc,storage=globalThis.localStorage,timers={set
  if(!main||!hide||!show)return;
  const key='notepad.desktop.foldersCollapsed';
  let animationTimer=null,collapsed=false;
- const gate=()=>{if(frame)frame.inert=main.clientWidth>=851&&collapsed;};
+ const gate=()=>{if(frame)frame.inert=wideSidebar(main)&&collapsed;};
  const set=(next,focus=false)=>{
   collapsed=next;
   if(focus){
@@ -67,7 +69,7 @@ export function bindFolderToggle(doc,storage=globalThis.localStorage,timers={set
  };
  let saved=false;try{saved=storage?.getItem(key)==='true';}catch{}
  set(saved);
- hide.addEventListener('click',()=>{if(main.clientWidth<851){doc.getElementById('drawerScrim')?.click();return;}set(true,true);});
+ hide.addEventListener('click',()=>{if(!wideSidebar(main)){doc.getElementById('drawerScrim')?.click();return;}set(true,true);});
  show.addEventListener('click',()=>set(false,true));
  if(frame)new ResizeObserver(gate).observe(main);
 }
@@ -132,7 +134,7 @@ export function bindPaneResize(doc){
   if(Array.isArray(saved)&&saved.length===2&&saved.every(v=>Number.isFinite(v)&&v>0))preferred=saved;
  }catch{}
  const apply=()=>{
-  if(main.clientWidth<851)return;
+  if(!wideSidebar(main))return;
   current=fitPaneWidths(main.clientWidth,preferred,collapsed());
   main.style.setProperty('--folders-width',current[0]+'px');
   main.style.setProperty('--notes-width',current[1]+'px');
@@ -151,7 +153,7 @@ export function bindPaneResize(doc){
    active=null;handle.classList.remove('dragging');doc.body.classList.remove('resizing-panes');save();
   };
   handle.addEventListener('pointerdown',e=>{
-   if(!e.isPrimary||e.button!==0||main.clientWidth<851)return;
+   if(!e.isPrimary||e.button!==0||!wideSidebar(main))return;
    e.preventDefault();handle.focus({preventScroll:true});
    active={id:e.pointerId,index:i,x:e.clientX,width:current[i]};
    handle.setPointerCapture(e.pointerId);handle.classList.add('dragging');doc.body.classList.add('resizing-panes');

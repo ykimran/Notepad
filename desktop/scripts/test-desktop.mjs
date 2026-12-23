@@ -17,7 +17,7 @@ globalThis.window={__TAURI__:{core:{invoke:async(name,args={})=>{
  if(name==='desktop_clear_auth')return;
  throw Error('Unexpected command '+name);
 }}},dispatchEvent(){}};
-const {desktop,bindScrollIndicators,bindToolbarWheel,fitPaneWidths,resizePaneWidth,bindPaneResize,bindFolderToggle,bindSettingsMouseBack,desktopShortcut,keyboardShortcuts,bindDesktopShortcuts}=await import('../frontend/desktop.js');
+const {desktop,bindScrollIndicators,bindToolbarWheel,fitPaneWidths,resizePaneWidth,bindPaneResize,bindFolderToggle,wideSidebar,bindSettingsMouseBack,desktopShortcut,keyboardShortcuts,bindDesktopShortcuts}=await import('../frontend/desktop.js');
 await desktop.init();assert.equal(document.body.dataset.portable,'true');assert.equal(await desktop.read(),null);
 await desktop.write({schema:1,device:'test',prefs:{},records:{id:{kind:'note'}}});
 assert.equal((await desktop.read()).records.id.kind,'note');
@@ -189,22 +189,26 @@ console.log('PASS Windows Hello folder grants only after successful foreground v
 // Wide sidebar collapse preserves the actual notebook view and the original pane width.
 const toggleClasses=new Set(),toggleEvents=[];
 const toggleMain={clientWidth:1200,classList:{toggle:(c,on)=>on?toggleClasses.add(c):toggleClasses.delete(c),add:c=>toggleClasses.add(c),remove:c=>toggleClasses.delete(c)},dispatchEvent:e=>toggleEvents.push(e.type)};
-const hideFolders={...mockControl(),focus(){}},showFolders={...mockControl(),focus(){}};
+const hideFolders={...mockControl(),focus(){}},showFolders={...mockControl(),focus(){}},frame={inert:false};
 let drawerClosed=false;
-const toggleDoc={getElementById:id=>({main:toggleMain,hideFolders,showFolders,drawerScrim:{click(){drawerClosed=true}}})[id]};
+const toggleDoc={getElementById:id=>({main:toggleMain,hideFolders,showFolders,desktopFoldersFrame:frame,drawerScrim:{click(){drawerClosed=true}}})[id]};
 bindFolderToggle(toggleDoc,localStorage);
-hideFolders.listeners.click();assert.equal(toggleClasses.has('folders-collapsed'),true);assert.equal(showFolders.attributes['aria-expanded'],'false');
+hideFolders.listeners.click();assert.equal(frame.inert,true);assert.equal(toggleClasses.has('folders-collapsed'),true);assert.equal(showFolders.attributes['aria-expanded'],'false');
 assert.equal(stored.get('notepad.desktop.foldersCollapsed'),'true');
 assert.deepEqual(fitPaneWidths(900,[325,400],true),[325,400]);
 assert.deepEqual(resizePaneWidth(900,[325,400],1,999,true),[325,580]);
-showFolders.listeners.click();assert.equal(toggleClasses.has('folders-collapsed'),false);
+showFolders.listeners.click();assert.equal(frame.inert,false);assert.equal(toggleClasses.has('folders-collapsed'),false);
 toggleMain.clientWidth=700;hideFolders.listeners.click();assert.equal(drawerClosed,true);
 assert.match(html,/<div class="pane-heading"><h1>Folders<\/h1><button id="folderAdd"/);
 assert.match(html,/<div class="pane-heading"><h1 id="heading">All Notes<\/h1><button id="newNote" class="icon-btn"/);
 assert.doesNotMatch(html,/<summary>Advanced settings<\/summary>/);
 assert.match(app,/syncAdvanced'\)\.hidden=!manual/);
 assert.match(css,/main\.folders-collapsed #desktopFoldersFrame #folders/);
-assert.match(css,/main\.folders-transitioning\{transition:grid-template-columns/);
+assert.match(css,/main\.folders-transitioning #desktopFoldersFrame\{transition:width 180ms/);
+assert.match(css,/main\.folders-collapsed #desktopFoldersFrame\{width:0;pointer-events:none\}/);
+assert.match(css,/grid-template-columns:max-content var\(--notes-width,300px\)/);
+assert.equal(wideSidebar({clientWidth:850.5}),true);
+globalThis.matchMedia=()=>({matches:true});assert.equal(wideSidebar({clientWidth:851}),false);delete globalThis.matchMedia;
 console.log('PASS collapsible sidebar, restored widths, header creation controls and simplified account settings');
 
 // A settings mouse-Back goes up one level; Forward never navigates.
@@ -249,3 +253,21 @@ assert.match(html,/data-page="shortcuts"/);assert.match(html,/id="desktopShortcu
 assert.match(css,/\.note-row strong\{font-size:15px\}/);
 assert.match(css,/\.note-row small\{font-size:13px/);
 console.log('PASS desktop keybindings, text-field and dialog guards, visible shortcut reference, larger list type');
+
+// Desktop icon actions launch on click. Hover shows a persistent label without holding.
+const hoverSource=app.slice(app.indexOf('function bindIconHold('),app.indexOf('function showMenu('));
+let menuOpen=true,clicks=0,label={textContent:'',hidden:true},timerId=0,menuTimers=new Map();
+const hoverCtx=vm.createContext({menu:{get open(){return menuOpen;}},menuClosing:null,
+ $:()=>label,clearMenuTip(){label.hidden=true;label.textContent='';},
+ clearTimeout:id=>menuTimers.delete(id),setTimeout:fn=>{menuTimers.set(++timerId,fn);return timerId;}});
+vm.runInContext(hoverSource,hoverCtx);
+const pointerButton={...mockControl(),matches:()=>true};
+hoverCtx.bindIconHold(pointerButton,'Pin note',()=>clicks++);
+pointerButton.listeners.pointerenter({pointerType:'mouse'});
+assert.equal(label.hidden,true);
+for(const fn of [...menuTimers.values()])fn();assert.equal(label.textContent,'Pin note');assert.equal(label.hidden,false);
+pointerButton.listeners.pointerleave();assert.equal(label.hidden,true);
+pointerButton.listeners.focus();assert.equal(label.hidden,false);
+pointerButton.onclick();assert.equal(clicks,1);assert.equal(label.hidden,true);
+assert.match(css,/#menu\.icon-menu #menuItems button\{width:42px;height:40px/);
+console.log('PASS smaller Windows contextual buttons and hover/keyboard labels');

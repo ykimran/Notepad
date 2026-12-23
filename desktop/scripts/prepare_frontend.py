@@ -175,6 +175,20 @@ function updateCloudPanel(){
  syncUI();
 }
 ''')
+# Windows icon actions use mouse-hover labels rather than touch holds.
+s=segment(s,"function bindIconHold(button,label,action){","function showMenu(title,items", """function bindIconHold(button,label,action){
+ let timer=0;
+ const cancel=()=>{clearTimeout(timer);timer=0;clearMenuTip();};
+ const show=()=>{if(!menu.open||menuClosing)return;clearMenuTip();const tip=$('menuTip');tip.textContent=label;tip.hidden=false;};
+ button.addEventListener('pointerenter',e=>{if(e.pointerType==='touch')return;cancel();timer=setTimeout(show,300);});
+ button.addEventListener('pointerleave',cancel);
+ button.addEventListener('pointercancel',cancel);
+ button.addEventListener('focus',()=>{if(button.matches(':focus-visible'))show();});
+ button.addEventListener('blur',cancel);
+ button.addEventListener('contextmenu',e=>{e.preventDefault();show();});
+ button.onclick=()=>{cancel();action();};
+}
+""")
 # Desktop narrow layout keeps the existing drawer interaction; selection still has a cancel button.
 # Use inline setup only when the current provider actually needs developer credentials.
 s=replacement(s,"$('cloudConfig').hidden=p==='none';$('cloudAdvanced').hidden=p==='none';$('desktopGoogleSecret').value='';","$('cloudConfig').hidden=p==='none';$('cloudAdvanced').hidden=p==='none';$('desktopGoogleSecret').value='';\n const manual=p==='dropbox'||p==='google'&&!desktop.isBundledGoogle(desktop.googleClientKey(state.prefs.google));$('syncAdvanced').hidden=!manual;")

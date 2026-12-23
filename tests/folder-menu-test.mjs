@@ -16,7 +16,8 @@ context.showListMenu();
 assert.deepEqual(actionLabels(),['Sort by last edited','Sort by title','Lock folder','Rename folder','Delete folder']);checkIcons();
 items.find(r=>r[0]==='Lock folder')[1]();
 assert.deepEqual(called,['folder-a']); // No browser confirmation before biometric action.
-locked=true;context.showListMenu();checkIcons();assert.ok(actionLabels().includes('Remove folder lock'));assert.ok(actionLabels().includes('Recently deleted in folder'));
+locked=true;context.showListMenu();checkIcons();assert.ok(actionLabels().includes('Remove folder lock'));assert.ok(actionLabels().includes('Trash in folder'));
 native=false;context.showListMenu();assert.ok(!actionLabels().includes('Remove folder lock'));
 assert.ok(script.includes("b.insertAdjacentHTML('afterbegin',icon(iconName))"));
 console.log('PASS labeled folder-menu icons, sorting actions, no duplicate Settings and direct lock action');
+

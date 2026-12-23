@@ -70,3 +70,13 @@ backNodes.main.dataset.view='folders';assert.equal(back.window.mementoBack(),tru
 backNodes.main.dataset.view='editor';assert.equal(back.window.mementoBack(),true);assert.deepEqual(exits,['list','list']);
 assert.match(html,/id="foldersBack"[^>]+aria-label="Show folders"><svg><use href="#i-sidebar"/);
 console.log('PASS Android Back exits notes, dismisses drawer, cancels selection and leaves editor');
+
+assert.match(css,/main\[data-view=folders\] #drawerScrim\{animation:backdrop-in 180ms ease-out both\}/);
+assert.match(css,/body:not\(\[data-desktop=true\]\) dialog\[open\]::backdrop\{animation:backdrop-in 180ms ease-out both\}/);
+const nativeSource=readFileSync(new URL('../android/app/src/nativePreview/java/com/memento/notes/MainActivity.kt',import.meta.url),'utf8');
+assert.match(nativeSource,/Color\.Black\.copy\(alpha=\.32f\*progress\.value\)/);
+assert.match(nativeSource,/progress\.animateTo\(0f,tween\(130/);
+assert.match(s,/id==='trash'\?'Trash'/);
+assert.match(s,/Moved to Trash/);
+assert.match(nativeSource,/"Trash" to model.rows/);
+console.log('PASS Android drawer scrim, dialog and native-menu fades; Trash label on both renderers');

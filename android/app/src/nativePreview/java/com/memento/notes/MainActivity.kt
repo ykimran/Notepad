@@ -227,7 +227,7 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
     val scroll=key(model.folder){rememberLazyListState()}
     val trash=model.folder=="trash"
     val counts=remember(model.rows){model.rows.groupingBy{it.id}.eachCount()}
-    val groups=remember(model.rows,trash){if(trash) listOf("Recently Deleted" to model.rows) else
+    val groups=remember(model.rows,trash){if(trash) listOf("Trash" to model.rows) else
         listOf("Pinned" to model.rows.filter { it.pinned }, "Notes" to model.rows.filterNot { it.pinned })}
     Box(Modifier.fillMaxSize().background(model.panel)) {
     Column(Modifier.fillMaxSize().padding(start=16.dp,end=16.dp,top=9.dp)) {
@@ -340,12 +340,20 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
 @OptIn(ExperimentalFoundationApi::class)
 @Composable private fun NativeMenuOverlay(menu:NativeMenuModel, model:NativeListModel, finish:(Int)->Unit) {
     val progress=remember(menu.token){Animatable(if(ValueAnimator.areAnimatorsEnabled())0f else 1f)}
-    LaunchedEffect(menu.token){if(progress.value<1f)progress.animateTo(1f,tween(160,easing=FastOutSlowInEasing))}
+    var dismissIndex by remember(menu.token){mutableStateOf<Int?>(null)}
+    LaunchedEffect(menu.token,dismissIndex){
+        val index=dismissIndex
+        if(index!=null){
+            if(ValueAnimator.areAnimatorsEnabled())progress.animateTo(0f,tween(130,easing=FastOutSlowInEasing))
+            finish(index)
+        }else if(progress.value<1f)progress.animateTo(1f,tween(160,easing=FastOutSlowInEasing))
+    }
+    val dismiss:(Int)->Unit={index->if(dismissIndex==null)dismissIndex=index}
     val context=LocalContext.current
     val density=LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize()){
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.32f))
-            .clickable(interactionSource=remember{MutableInteractionSource()},indication=null){finish(-1)})
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.32f*progress.value))
+            .clickable(interactionSource=remember{MutableInteractionSource()},indication=null){dismiss(-1)})
         val w=maxWidth
         val h=maxHeight
         val top=menu.anchor?.top?.takeIf{it.isFinite()}?.let{with(density){it.toDp()}}
@@ -365,7 +373,7 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
                 val buttonWidth=((w-48.dp)/menu.items.size.coerceAtLeast(1)).coerceIn(44.dp,54.dp)
                 menu.items.forEachIndexed { index,item ->
                     Box(Modifier.size(buttonWidth,52.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription=item.label }
-                        .combinedClickable(role=Role.Button,onClick={finish(index)},onLongClick={Toast.makeText(context,item.label,Toast.LENGTH_SHORT).show()}),
+                        .combinedClickable(role=Role.Button,onClick={dismiss(index)},onLongClick={Toast.makeText(context,item.label,Toast.LENGTH_SHORT).show()}),
                         contentAlignment=Alignment.Center) {
                         NotebookIcon(item.icon,if(item.danger)model.danger else model.accent,Modifier.size(23.dp))
                     }
@@ -376,7 +384,7 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
                 .verticalScroll(rememberScrollState()).padding(20.dp)) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Label(menu.title,model.ink,21,Modifier.weight(1f),FontWeight.Bold,maxLines=2)
-                    Box(Modifier.clip(RoundedCornerShape(9.dp)).clickable{finish(-1)}.padding(10.dp)){
+                    Box(Modifier.clip(RoundedCornerShape(9.dp)).clickable{dismiss(-1)}.padding(10.dp)){
                         Label("Close",model.accent,14)
                     }
                 }
@@ -384,7 +392,7 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
                 menu.items.forEachIndexed{index,item->
                     val color=if(item.danger)model.danger else model.accent
                     Row(Modifier.fillMaxWidth().heightIn(min=46.dp).clip(RoundedCornerShape(10.dp))
-                        .clickable(role=Role.Button){finish(index)}.padding(horizontal=10.dp,vertical=10.dp),
+                        .clickable(role=Role.Button){dismiss(index)}.padding(horizontal=10.dp,vertical=10.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         if(item.icon.isNotEmpty())NotebookIcon(item.icon,color,Modifier.size(21.dp))
                         Label(item.label,color,15,Modifier.weight(1f),FontWeight.Medium,maxLines=2)

@@ -80,7 +80,7 @@ const visibleNotes=()=>allNotes().filter(n=>!folderLocked(n.value.folder)||(fold
 async function authenticateFolder(purpose='open'){if(!nativeAvailable()||!window.MementoNative.authenticateFolder){toast('Protected folder. Unlock it on an Android device.');return false;}const a=await nativeUnlock('authenticateFolder',purpose,'');if(a.status==='unavailable')toast('Set up a fingerprint in Android Settings first.');else if(a.status==='error')toast('Fingerprint authentication failed.');return a.status==='ok'&&document.visibilityState!=='hidden';}
 function allFolders(){const map=new Map();for(const f of listVersions(state,'folder'))if((!f.value.deleted||folderLocked(f.id))&&!map.has(f.id))map.set(f.id,f);return [...map.values()].sort((a,b)=>a.value.name.localeCompare(b.value.name));}
 function getFolder(id){return allFolders().find(f=>f.id===id);}
-function folderName(id){return id==='all'?'All Notes':id==='trash'?'Recently Deleted':getFolder(id)?.value.name||'All Notes';}
+function folderName(id){return id==='all'?'All Notes':id==='trash'?'Trash':getFolder(id)?.value.name||'All Notes';}
 function allNotes(){return listVersions(state,'note').filter(n=>!n.value.deleted);}
 function findHead(){if(!selected)return null;return listVersions(state,'note').find(n=>n.id===selected.id&&n.rev===selected.rev);}
 function noteInFolder(n,id){const f=n.value.folder;if(id==='trash')return n.value.trashed&&(folderTrash?f===folderTrash&&folderAccess(f):!folderLocked(f));if(n.value.trashed)return false;if(folderLocked(f))return id===f&&folderGrant===f;return id==='all'||f===id;}
@@ -128,7 +128,7 @@ function renderFolders(){
  const library=el('div','folder-group library-group');library.append(rowButton({id:'all',name:'All Notes',icon:'notes'}));nav.append(library);
  const group=el('div','folder-group'),heading=el('button','folder-section-toggle');heading.type='button';heading.append(el('span','','Folders'));heading.insertAdjacentHTML('beforeend',icon('chevron'));heading.setAttribute('aria-expanded',String(!foldersCollapsed));heading.onclick=()=>{foldersCollapsed=!foldersCollapsed;renderFolders();};group.append(heading);
  if(!foldersCollapsed)for(const f of allFolders())group.append(rowButton({id:f.id,name:f.value.name,icon:folderLocked(f.id)?'lock':'folder'}));nav.append(group);
- const other=el('div','folder-group');other.append(el('div','group-label','Other'),rowButton({id:'trash',name:'Recently Deleted',icon:'trash'}));nav.append(other);
+ const other=el('div','folder-group');other.append(el('div','group-label','Other'),rowButton({id:'trash',name:'Trash',icon:'trash'}));nav.append(other);
 }
 function holdMenu(button,n){bindRowHold(button,()=>openNote(n),()=>showNoteMenu(n,button.closest('.note-row')));}
 function bindRowHold(button,open,show){
@@ -185,7 +185,7 @@ $('confirmPermanentDelete').onclick=()=>{
  return applyBulk(pending.notes,{deleted:true},'Notes permanently deleted');
 };
 function emptyTrash(){confirmPermanent(trashContents());}
-function bulkDelete(){const notes=selectedNotes();if(folder==='trash')confirmPermanent(notes);else applyBulk(notes,{trashed:true},'Moved to Recently Deleted');}
+function bulkDelete(){const notes=selectedNotes();if(folder==='trash')confirmPermanent(notes);else applyBulk(notes,{trashed:true},'Moved to Trash');}
 function bulkRestore(){if(folder==='trash')applyBulk(selectedNotes(),{trashed:false},'Notes restored');}
 function bulkMove(){if(folder==='trash')return;const notes=selectedNotes();if(!notes.length)return;showMenu('Move selected notes',[['All Notes',()=>applyBulk(notes,{folder:''},'Notes moved'),false,'notes'],...allFolders().map(f=>[f.value.name+(folderLocked(f.id)?' (locked)':''),()=>applyBulk(notes,{folder:f.id},'Notes moved'),false,folderLocked(f.id)?'lock':'folder'])]);}
 function updateListControls(){
@@ -277,7 +277,7 @@ function renderList(){
  const visibleKeys=new Set(ns.map(selectionKey));for(const key of selectionKeys)if(!visibleKeys.has(key))selectionKeys.delete(key);updateListControls();
  $('noteCount').textContent=ns.length+(ns.length===1?' note':' notes');const list=$('notes'),key=JSON.stringify([folder,search,selectionMode,selected?.id,selected?.rev,ns.map(n=>[n.id,n.rev,n.conflict,selectionKeys.has(selectionKey(n))])]);
  if(key===lastListKey){publishNativeList();return;}lastListKey=key;list.replaceChildren();
- const groups=folder==='trash'?[['Recently Deleted',ns]]:[['Pinned',ns.filter(n=>n.value.pinned)],['Notes',ns.filter(n=>!n.value.pinned)]];
+ const groups=folder==='trash'?[['Trash',ns]]:[['Pinned',ns.filter(n=>n.value.pinned)],['Notes',ns.filter(n=>!n.value.pinned)]];
  for(const [name,arr] of groups){
   if(!arr.length)continue;const g=el('div','note-group');g.append(el('h3','',name));
   for(const n of arr){
@@ -805,7 +805,7 @@ function showNoteMenu(n=findHead(),anchor=null){
  if(!v.lock)items.push(['Duplicate note',async()=>{const current=await refreshTarget(n);if(!current)return;const id=uid(),copy={...structuredClone(current.value),title:noteTitle(current.value)+' (copy)'};const h=edit(state,'note',id,copy);save();renderFolders();renderList();if(!copy.lock)openNote({id,...h,conflict:false});else toast('Locked copy created');},false,'copy']);
  // Never export decrypted protected contents through the ordinary text-export action.
  if(!v.lock)items.push(['Export note as text',async()=>{const current=await refreshTarget(n);if(!current||current.value.lock)return;const title=noteTitle(current.value);downloadBlob(new Blob([title+'\n\n'+plain(current.value.body)],{type:'text/plain'}),title.slice(0,50)+'.txt');},false,'download']);
- items.push(['Delete note',()=>patchTarget(n,{trashed:true},'Moved to Recently Deleted'),true,'trash']);
+ items.push(['Delete note',()=>patchTarget(n,{trashed:true},'Moved to Trash'),true,'trash']);
  showMenu('Note options',items,true,anchor);
 }
 function showListMenu(){
@@ -816,7 +816,7 @@ function showListMenu(){
  if(f){
   const locked=folderLocked(f.id);
   if(nativeAvailable()&&window.MementoNative.authenticateFolder)items.push([locked?'Remove folder lock':'Lock folder',()=>toggleFolderLock(f.id),false,locked?'unlock':'lock']);
-  if(locked&&folderGrant===f.id)items.push(['Recently deleted in folder',()=>chooseFolder('trash',f.id),false,'restore']);
+  if(locked&&folderGrant===f.id)items.push(['Trash in folder',()=>chooseFolder('trash',f.id),false,'restore']);
   items.push(
    ['Rename folder',()=>renameFolder(f.id),false,'pencil'],
    ['Delete folder',()=>deleteFolder(f.id),true,'trash']
