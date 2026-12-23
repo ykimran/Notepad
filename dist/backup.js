@@ -59,7 +59,7 @@ export async function readZip(file){
 }
 export const safeName=(s,fallback='Untitled')=>(String(s||'').normalize('NFKC').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').trim().replace(/^[. ]+|[. ]+$/g,'').slice(0,90)||fallback).replace(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i,'_$1');
 const escapeMd=s=>s.replace(/[\\`*_[\]<>]/g,'\\$&');
-export function htmlToMarkdown(html){
+export function htmlToMarkdown(html,onImage=null){
  const t=document.createElement('template');t.innerHTML=html;
  const walk=(n,depth=0)=>{if(n.nodeType===3)return escapeMd(n.textContent||'');if(n.nodeType!==1)return '';
   const tag=n.tagName,inside=()=>[...n.childNodes].map(c=>walk(c,depth)).join('');
@@ -76,13 +76,50 @@ export function htmlToMarkdown(html){
   if(tag==='BLOCKQUOTE')return '\n'+inside().trim().split('\n').map(s=>'> '+s).join('\n')+'\n';
   if(tag==='UL'||tag==='OL')return '\n'+[...n.children].map((li,i)=>'  '.repeat(depth)+(tag==='OL'?(i+1)+'. ':'- ')+[...li.childNodes].map(c=>walk(c,depth+1)).join('').trim()).join('\n')+'\n';
   if(tag==='TABLE'){const rows=[...n.querySelectorAll('tr')].map(r=>[...r.children].map(c=>[...c.childNodes].map(x=>walk(x,depth)).join('').trim().replace(/\|/g,'\\|').replace(/\n/g,' ')));if(!rows.length)return '';const width=Math.max(...rows.map(r=>r.length));const row=r=>'| '+Array.from({length:width},(_,i)=>r[i]||'').join(' | ')+' |';return '\n\n'+row(rows[0])+'\n'+row(Array(width).fill('---'))+'\n'+rows.slice(1).map(row).join('\n')+'\n\n';}
-  if(tag==='IMG')return '[Embedded image in full backup]';
+  if(tag==='IMG')return onImage?onImage(n.getAttribute('src')||'',n.getAttribute('alt')||''):'[Embedded image in full backup]';
   if(tag==='DIV'||tag==='P'){const s=inside();return '\n'+(n.querySelector(':scope > input[type=checkbox]')?'  '.repeat(Math.min(6,Number(n.dataset.indent)||0))+'- ':'')+s+'\n';}
   return inside();
  };
  return [...t.content.childNodes].map(n=>walk(n)).join('').replace(/\n{3,}/g,'\n\n').trim();
 }
 function decodeData(s){const data=atob(s.slice(s.indexOf(',')+1));return Uint8Array.from(data,c=>c.charCodeAt(0));}
+// A portable individual note: ordinary Markdown, or a ZIP containing that
+// Markdown and every linked local asset. Never export an encrypted note here.
+export function createNoteMarkdownExport(value,title){
+ if(value.lock)throw Error('Unlock protection must be removed before exporting this note.');
+ const entries=[],used=new Set(),stem=safeName(title);
+ const extensions={'image/png':'png','image/jpeg':'jpg','image/gif':'gif','image/webp':'webp','application/pdf':'pdf','application/octet-stream':'bin'};
+ let inlineImage=0;
+ function asset(data,mime,name){
+  if(!Object.hasOwn(extensions,mime)||typeof data!=='string'||!data.startsWith('data:'+mime+';base64,')||!/^data:[^;,]+;base64,[A-Za-z0-9+/]+={0,2}$/.test(data))
+   throw Error('An attachment could not be exported.');
+  name=safeName(name,'attachment.'+extensions[mime]);
+  if(!/\.[a-zA-Z0-9]{1,12}$/.test(name))name+='.'+extensions[mime];
+  const dot=name.lastIndexOf('.'),base=name.slice(0,dot),ext=name.slice(dot);
+  let filename=name,i=1;
+  // ZIP contents must also be safe on case-insensitive Windows filesystems.
+  while(used.has(filename.toLowerCase()))filename=base+'-'+(++i)+ext;
+  used.add(filename.toLowerCase());
+  const path='attachments/'+filename;
+  entries.push({name:path,data:decodeData(data)});
+  const link=path.split('/').map(part=>encodeURIComponent(part).replace(/[()]/g,c=>'%'+c.charCodeAt(0).toString(16))).join('/');
+  return {link,filename};
+ }
+ const image=(src,alt)=>{
+  const mime=/^data:(image\/(?:png|jpeg|gif|webp));base64,/.exec(src)?.[1];
+  if(!mime)throw Error('An embedded image could not be exported.');
+  const file=asset(src,mime,'image-'+(++inlineImage)+'.'+extensions[mime]);
+  return '!['+escapeMd(alt||file.filename)+']('+file.link+')';
+ };
+ let md='# '+escapeMd(String(title).replace(/[\r\n]+/g,' '))+'\n\n'+htmlToMarkdown(value.body||'',image);
+ for(const attachment of value.attachments||[]){
+  const file=asset(attachment.data,attachment.type,attachment.name);
+  md+='\n\n'+(attachment.type.startsWith('image/')?'!':'')+'['+escapeMd(file.filename)+']('+file.link+')';
+ }
+ md=md.trim()+'\n';
+ if(!entries.length)return {name:stem+'.md',blob:new Blob([md],{type:'text/markdown'})};
+ return {name:stem+'.zip',blob:zip([{name:stem+'.md',data:md},...entries])};
+}
 export function createMarkdownArchive(state,snapshot,listVersions,noteTitle){
  const entries=[{name:'memento-backup.json',data:JSON.stringify(snapshot(state))},{name:'README.txt',data:'Notepad backup\nIndividual Markdown notes and attachments are portable. Import the ZIP in Notepad to restore original formatting, folders and revision history. Locked notes have placeholder Markdown files; encrypted contents and attachments remain in the JSON restore file.\n'}];
  const folders=new Map(),used=new Set();
@@ -98,3 +135,4 @@ export function createMarkdownArchive(state,snapshot,listVersions,noteTitle){
  return zip(entries);
 }
 export async function snapshotFromZip(file){const entries=await readZip(file),data=entries.get('memento-backup.json');if(!data)throw Error('This ZIP does not contain a Memento backup.');return JSON.parse(decoder.decode(data));}
+

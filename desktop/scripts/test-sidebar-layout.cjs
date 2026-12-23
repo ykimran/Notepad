@@ -25,6 +25,7 @@ const server=http.createServer((req,res)=>{
    let store=localStorage.getItem('test-notebook')||JSON.stringify({schema:1,device:'test-device',seq:0,records:{},prefs:{accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
    const keys=new Map();window.testNoteConsent=true;window.testNotePrompts=[];
    window.__TAURI__={core:{invoke:async(name,args)=>{
+    if(name==='desktop_save_file'){window.testSavedFile=args;return true;}
     if(name==='desktop_note_has')return keys.has(args.id+':'+args.salt);
     if(name==='desktop_note_forget'){keys.delete(args.id+':'+args.salt);return null;}
     if(name==='desktop_note_auth'){
@@ -199,8 +200,25 @@ const server=http.createServer((req,res)=>{
   await page.keyboard.press('Escape');
   await page.locator('#menu').waitFor({state:'hidden'});
   await page.locator('#editorMenu').click();
-  assert.deepEqual(await page.locator('#menuItems button').allTextContents(),['Pin note','Move note','Lock note','Duplicate note','Save (.txt)','Delete note']);
+  assert.deepEqual(await page.locator('#menuItems button').allTextContents(),['Pin note','Move note','Lock note','Duplicate note','Save (.md)','Delete note']);
   assert.equal(await page.locator('#menuItems').evaluate(e=>getComputedStyle(e).flexDirection),'column');
+  await page.getByRole('button',{name:'Save (.md)',exact:true}).click();
+  await page.waitForFunction(()=>!!window.testSavedFile);
+  const exported=await page.evaluate(async()=>{
+   const {readZip,createNoteMarkdownExport}=await import('/backup.js');
+   const saved=window.testSavedFile;
+   const bytes=Uint8Array.from(atob(saved.data),c=>c.charCodeAt(0));
+   const files=await readZip(new Blob([bytes]));
+   const plain=createNoteMarkdownExport({body:'<p><strong>Bold</strong></p>',attachments:[]},'Plain test');
+   return {name:saved.name,markdown:new TextDecoder().decode(files.get('Sidebar layout test.md')),image:[...files.get('attachments/image-1.png')].slice(0,8),plainName:plain.name,plainText:await plain.blob.text()};
+  });
+  assert.equal(exported.name,'Sidebar layout test.zip');
+  assert.match(exported.markdown,/Controller 8/);
+  assert.match(exported.markdown,/!\[image-1.png\]\(attachments\/image-1.png\)/);
+  assert.deepEqual(exported.image,[137,80,78,71,13,10,26,10]);
+  assert.equal(exported.plainName,'Plain test.md');
+  assert.equal(exported.plainText,'# Plain test\n\n**Bold**\n');
+  await page.locator('#editorMenu').click();
   await page.getByRole('button',{name:'Lock note',exact:true}).click();
   await page.waitForFunction(()=>{
    const note=Object.values(JSON.parse(localStorage.getItem('test-notebook')).records).find(r=>r.kind==='note').heads[0].value;

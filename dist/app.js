@@ -2,7 +2,7 @@ import {whatsNewForVersion,releaseHistoryThrough,releaseHeading} from './changel
 import {continueChecklist} from './checklist.js';
 import {createHistory} from './history.js';
 import {createAccountNoteKey,createNoteKey,sealNote,openSealedNote,openWithRecoveryKey,isRecoveryKey,recoveryKeyFromPassword} from './lock.js';
-import {createMarkdownArchive,readZip} from './backup.js';
+import {createMarkdownArchive,createNoteMarkdownExport,readZip} from './backup.js';
 import {uid,emptyState,normalizeFont,edit,mergeRecords,snapshot,validateSnapshot,listVersions,imageWidth,cloudReceipt,receiptContains,receiptMatches,folderIsLocked,editFolder,migrateFolderLocks} from './model.js';
 import {authorize,connected,clearAuth,restoreAuth,handleRedirect,loadGoogle,cloudAccountEmail,cloudList,cloudRead,cloudWrite,cloudWriteRecovery,isNoteSnapshot,recoveryName,redirectUri,nativeAvailable,nativeConfig,refreshNativeAuth,reauthorizationRequired,pendingDropboxCode,completeDropboxCode} from './cloud.js';
 const $=id=>document.getElementById(id), icon=id=>id==='sidebar-show'?'<svg class="sidebar-glyph sidebar-show" aria-hidden="true"></svg>':'<svg aria-hidden="true"><use href="#i-'+id+'"/></svg>';
@@ -931,8 +931,8 @@ function showNoteMenu(n=findHead(),anchor=null){
  ];
  if(isUnlocked)items.push(['Remove lock',()=>removePassword(n),false,'unlock']);
  if(extraActions&&!v.lock)items.push(['Duplicate note',async()=>{const current=await refreshTarget(n);if(!current)return;const id=uid(),copy={...structuredClone(current.value),title:noteTitle(current.value)+' (copy)'};const h=edit(state,'note',id,copy);save();renderFolders();renderList();if(!copy.lock)openNote({id,...h,conflict:false});else toast('Locked copy created');},false,'copy']);
- // Never export decrypted protected contents through the ordinary text-export action.
- if(extraActions&&!v.lock)items.push(['Save (.txt)',async()=>{const current=await refreshTarget(n);if(!current||current.value.lock)return;const title=noteTitle(current.value);downloadBlob(new Blob([title+'\n\n'+plain(current.value.body)],{type:'text/plain'}),title.slice(0,50)+'.txt');},false,'download']);
+ // Never export decrypted protected contents through the ordinary Markdown action.
+ if(extraActions&&!v.lock)items.push(['Save (.md)',async()=>{const current=await refreshTarget(n);if(!current||current.value.lock)return;const {blob,name}=createNoteMarkdownExport(current.value,noteTitle(current.value));await downloadBlob(blob,name);},false,'download']);
  items.push(['Delete note',()=>patchTarget(n,{trashed:true},'Moved to Trash'),true,'trash']);
  showMenu('Note options',items,icons,anchor);
 }

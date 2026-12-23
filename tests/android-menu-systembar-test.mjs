@@ -12,11 +12,11 @@ vm.runInContext(app.slice(app.indexOf('function showNoteMenu('),app.indexOf('fun
 context.showNoteMenu(note,{});
 assert.deepEqual(result,{labels:['Pin note','Move note','Lock note','Delete note'],icons:true});
 context.showNoteMenu(note,editorMenu);
-assert.deepEqual(result,{labels:['Pin note','Move note','Lock note','Duplicate note','Save (.txt)','Delete note'],icons:false});
+assert.deepEqual(result,{labels:['Pin note','Move note','Lock note','Duplicate note','Save (.md)','Delete note'],icons:false});
 context.androidHost=false;context.showNoteMenu(note,{});
 assert.deepEqual(result,{labels:['Pin note','Move note','Lock note','Delete note'],icons:true});
 context.showNoteMenu(note,editorMenu);
-assert.deepEqual(result,{labels:['Pin note','Move note','Lock note','Duplicate note','Save (.txt)','Delete note'],icons:false});
+assert.deepEqual(result,{labels:['Pin note','Move note','Lock note','Duplicate note','Save (.md)','Delete note'],icons:false});
 context.androidHost=true; context.showNoteMenu({...note,value:{...note.value,lock:{}}},editorMenu);
 assert.deepEqual(result,{labels:['Pin note','Move note','Unlock note','Delete note'],icons:false});
 console.log('PASS matching Android and Windows list/editor actions; protected notes cannot export');
