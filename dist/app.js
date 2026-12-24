@@ -3,7 +3,7 @@ import {continueChecklist} from './checklist.js';
 import {createHistory} from './history.js';
 import {createAccountNoteKey,createNoteKey,sealNote,openSealedNote,openWithRecoveryKey,isRecoveryKey,recoveryKeyFromPassword} from './lock.js';
 import {createMarkdownArchive,createNoteMarkdownExport,readZip} from './backup.js';
-import {uid,emptyState,normalizeFont,edit,mergeRecords,snapshot,validateSnapshot,listVersions,imageWidth,cloudReceipt,receiptContains,receiptMatches,folderIsLocked,editFolder,migrateFolderLocks} from './model.js';
+import {uid,emptyState,normalizeFont,edit,mergeRecords,snapshot,validateSnapshot,listVersions,imageWidth,cloudReceipt,receiptContains,receiptMatches,folderIsLocked,editFolder,migrateFolderLocks,noteIsProtected,hasPendingNoteProtection,protectNoteConflicts,preserveDraftConflict} from './model.js';
 import {authorize,connected,clearAuth,restoreAuth,handleRedirect,loadGoogle,cloudAccountEmail,cloudList,cloudRead,cloudWrite,cloudWriteRecovery,isNoteSnapshot,recoveryName,redirectUri,nativeAvailable,nativeConfig,refreshNativeAuth,reauthorizationRequired,pendingDropboxCode,completeDropboxCode} from './cloud.js';
 const $=id=>document.getElementById(id), icon=id=>id==='sidebar-show'?'<svg class="sidebar-glyph sidebar-show" aria-hidden="true"></svg>':'<svg aria-hidden="true"><use href="#i-'+id+'"/></svg>';
 let db,state,folder='all',selected=null,draft=null,saveTimer,dirty=false,sort='updated',busy=false,syncTimer,installPrompt,toastTimer,entryCallback;
@@ -14,7 +14,7 @@ function putState(next){return new Promise((resolve,reject)=>{const tx=db.transa
 function openDb(){return new Promise((resolve,reject)=>{const req=indexedDB.open('memento-notes',1);req.onupgradeneeded=()=>req.result.createObjectStore('state');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 function readDb(){return new Promise((resolve,reject)=>{const req=db.transaction('state').objectStore('state').get('main');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 // Serialize database writes, merging against the latest database state to protect independent windows.
-function persist(){const current=structuredClone(state);queue=queue.catch(()=>{}).then(async()=>{try{const old=await readDb();if(old){current.records=mergeRecords(old.records,current.records);current.seq=Math.max(old.seq,current.seq);}await putState(current);state.records=mergeRecords(state.records,current.records);state.seq=Math.max(state.seq,current.seq);storageError=false;syncUI();}catch(e){storageError=true;syncUI();toast('Could not save to device. Export a backup now.');throw e;}});return queue;}
+function persist(){const current=structuredClone(state);queue=queue.catch(()=>{}).then(async()=>{try{const old=await readDb();if(old){current.records=mergeRecords(old.records,current.records);current.seq=Math.max(old.seq,current.seq);}await putState(current);state.records=mergeRecords(state.records,current.records);state.seq=Math.max(state.seq,current.seq);reconcileNoteProtection();storageError=false;syncUI();}catch(e){storageError=true;syncUI();toast('Could not save to device. Export a backup now.');throw e;}});return queue;}
 function save(){persist().catch(()=>{});scheduleSync();}
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
 function plain(html){const tmp=document.createElement('template');tmp.innerHTML=html;return tmp.content.textContent?.trim()||'';}
@@ -22,6 +22,7 @@ function sanitize(html){
  const t=document.createElement('template');t.innerHTML=String(html||'');
  for(const wrapper of t.content.querySelectorAll('div[data-note-table-scroll]'))wrapper.replaceWith(...wrapper.childNodes);
  const allow=new Set(['DIV','P','BR','B','STRONG','I','EM','U','S','STRIKE','H1','H2','H3','UL','OL','LI','TABLE','TBODY','THEAD','TR','TD','TH','SPAN','BLOCKQUOTE','INPUT','PRE','CODE','IMG','A','HR']);
+ for(const node of [...t.content.querySelectorAll('del')]){const strike=document.createElement('s');strike.append(...node.childNodes);node.replaceWith(strike);}
  for(const node of [...t.content.querySelectorAll('*')]){
   if(!allow.has(node.tagName)){if(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','SVG','MATH','LINK','META','FORM','VIDEO','AUDIO'].includes(node.tagName)){node.remove()}else node.replaceWith(...node.childNodes);continue;}
   const checked=node.hasAttribute('checked'),src=node.getAttribute('src'),style=node.getAttribute('style'),href=node.getAttribute('href'),embed=node.getAttribute('data-embed'),indent=node.getAttribute('data-indent'),width=imageWidth(Number(node.getAttribute('data-width')));
@@ -30,7 +31,7 @@ function sanitize(html){
   if(['DIV','P','LI'].includes(node.tagName)&&/^[1-6]$/.test(indent||''))node.dataset.indent=indent;
   if(node.tagName==='A'){if(/^#note-[a-zA-Z0-9_-]{1,100}$/.test(href||'')){node.setAttribute('href',href);if(embed==='note')node.dataset.embed='note';}else if(safeExternalUrl(href))node.setAttribute('href',href);else{node.replaceWith(...node.childNodes);continue;}}
   if(node.tagName==='IMG'){if(/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(src||''))node.src=src;else node.remove();}
-  if(style){const allowed=style.split(';').map(s=>s.trim()).filter(s=>/^(font-weight\s*:\s*(bold|[1-9]00)|font-style\s*:\s*italic|text-decoration(?:-line)?\s*:\s*(underline|line-through)|background-color\s*:\s*(?:#ffe29a|rgb\(255,\s*226,\s*154\)|transparent))$/i.test(s));if(allowed.length)node.setAttribute('style',allowed.join(';'));}
+  if(style){const allowed=style.split(';').map(s=>s.trim()).filter(s=>/^(font-weight\s*:\s*(bold|normal|[1-9]00)|font-style\s*:\s*(italic|normal)|text-decoration(?:-line)?\s*:\s*(none|underline|line-through|underline\s+line-through|line-through\s+underline)|background-color\s*:\s*(?:#ffe29a|rgb\(255,\s*226,\s*154\)|transparent))$/i.test(s));if(allowed.length)node.setAttribute('style',allowed.join(';'));}
   if(node.tagName==='IMG'&&width!==undefined){node.dataset.width=width;node.style.width=width+'%';node.style.height='auto';}
  }
  return t.innerHTML;
@@ -185,6 +186,13 @@ function bindNoteDrag(button,row,n){
   finishNoteDrag();
   desktopNoteDrag={note:n,row,token:uid()};
   e.dataTransfer.effectAllowed='move';e.dataTransfer.setData(NOTE_DRAG_TYPE,desktopNoteDrag.token);
+  if(typeof e.dataTransfer.setDragImage==='function'){
+   const preview=el('div','note-drag-preview');preview.innerHTML=icon(n.value.lock?'lock':'notes');
+   preview.append(el('span','',noteTitle(n.value)));document.body.append(preview);
+   e.dataTransfer.setDragImage(preview,16,16);
+   // Keep it rendered through the drag-image capture frame.
+   setTimeout(()=>preview.remove(),0);
+  }
   row.classList.add('note-dragging');
  });
  button.addEventListener('dragend',finishNoteDrag);
@@ -381,7 +389,7 @@ function renderList(){
  let ns=search?folderNotes.filter(n=>noteMatches(n.value,search)):folderNotes;
  ns.sort((a,b)=>sort==='title'?noteTitle(a.value).localeCompare(noteTitle(b.value)):b.updated-a.updated);lastRenderedList=ns;
  const visibleKeys=new Set(ns.map(selectionKey));for(const key of selectionKeys)if(!visibleKeys.has(key))selectionKeys.delete(key);updateListControls();
- $('noteCount').textContent=ns.length+(ns.length===1?' note':' notes');const list=$('notes'),key=JSON.stringify([folder,search,selectionMode,state.prefs.preview==='none',selected?.id,selected?.rev,ns.map(n=>[n.id,n.rev,n.conflict,selectionKeys.has(selectionKey(n))])]);
+ $('noteCount').textContent=ns.length+(ns.length===1?' note':' notes');const list=$('notes'),key=JSON.stringify([folder,search,selectionMode,state.prefs.preview==='none',selected?.id,selected?.rev,ns.map(n=>[n.id,n.rev,n.conflict,!!n.value.lock,selectionKeys.has(selectionKey(n))])]);
  if(key===lastListKey){publishNativeList();return;}lastListKey=key;list.replaceChildren();
  const groups=folder==='trash'?[['Trash',ns]]:[['Pinned',ns.filter(n=>n.value.pinned)],['Notes',ns.filter(n=>!n.value.pinned)]];
  for(const [name,arr] of groups){
@@ -564,6 +572,25 @@ function clearEditor(){
  $('title').value='';editor.replaceChildren();$('attachments').replaceChildren();$('date').textContent='';$('createdDate').textContent='';$('editorModifiedDate').textContent='';$('editorModified').hidden=true;$('wordCount').textContent='0 words';$('characterCount').textContent='0 characters';$('noteDates').hidden=true;$('createdDateRow').hidden=true;$('noteScroll').scrollTop=0;updateEditorSync();
  $('editing').hidden=true;$('tools').hidden=true;$('emptyEditor').hidden=false;$('editorMenu').disabled=true;$('done').disabled=true;
 }
+function reconcileNoteProtection(){
+ if(!state)return;
+ const target=selected;
+ if(target&&draft&&!draft.lock&&noteIsProtected(state,target.id)){
+  // The plaintext revision remains recoverable in the model. Wipe rendered
+  // contents and clipboard-free UI state before yielding to storage or network.
+  if(dirty){
+   // Save the pending edit as a retained concurrent revision, not as a child
+   // of the remote lock. The original selected revision may already be gone.
+   preserveDraftConflict(state,target.id,target,structuredClone(draft));
+   dirty=false;save();
+  }
+  if($('toolPrompt')?.open)$('toolPrompt').close();
+  dismissNativeMenu();if(menu.open)void closeMenu();
+  clearEditor();view('list');toast('This note was locked on another device. Reopen to unlock it.');
+  renderFolders();renderList();
+ }
+ if(selected)refreshEmbeds();
+}
 function updateDate(time,created){
  const format=t=>new Date(t).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
  const modified=$('date');modified.textContent=format(time);modified.dateTime=new Date(time).toISOString();
@@ -619,12 +646,12 @@ function relockFolder(){
  return true;
 }
 function showEditor(n,value,session=null){
- clearEditor();selected={id:n.id,rev:n.rev};draft=structuredClone(value);unlocked=session;dirty=false;
+ clearEditor();selected={id:n.id,rev:n.rev,clock:n.clock,created:n.created};draft=structuredClone(value);unlocked=session;dirty=false;
  $('editing').hidden=false;$('emptyEditor').hidden=true;$('tools').hidden=draft.trashed;$('editorMenu').disabled=false;$('done').disabled=false;
  $('title').value=draft.title;$('title').disabled=draft.trashed;editor.innerHTML=sanitize(draft.body);editor.contentEditable=String(!draft.trashed);refreshTableLayout();refreshEmbeds();updateToolbarVisibility();
  for(const checkbox of editor.querySelectorAll('input[type=checkbox]'))checkbox.disabled=draft.trashed;
  updateDate(n.updated,n.created);$('conflict').hidden=!n.conflict;updateEditorSync();
- renderAttachments();updateHistoryButtons();renderList();view('editor');$('noteScroll').scrollTop=0;updateNoteStats();
+ renderAttachments();updateHistoryButtons();updateToolbarActive();renderList();view('editor');$('noteScroll').scrollTop=0;updateNoteStats();
 }
 const lookup=n=>allNotes().find(x=>x.id===n.id&&x.rev===n.rev);
 async function refreshTarget(n){
@@ -723,6 +750,10 @@ async function openNote(n){
    const result=await openLockedNote(current);
    if(!result||document.visibilityState==='hidden'||!folderAccess(current.value.folder))return;
    if(!lookup(current)){toast('Note changed. Please reopen it.');return;}
+   if(await protectNoteConflicts(state,current.id,result.session)){
+    await persist();scheduleSync();renderFolders();renderList();
+   }
+   if(!lookup(current)||document.visibilityState==='hidden'||!folderAccess(current.value.folder))return;
    // Enforce the same attachment and markup validation used for imported notes.
    const validated=validateSnapshot({schema:1,records:{[current.id]:{kind:'note',heads:[{...current,value:{...result.value,lock:undefined}}]}}}).records[current.id].heads[0].value;
    showEditor(current,{...validated,lock:current.value.lock},result.session);
@@ -753,14 +784,14 @@ function applyHistory(direction){
  draft.title=next.title;draft.body=next.body;draft.attachments=[...next.attachments];
  if(titleChanged)$('title').value=next.title;
  if(bodyChanged){hideInlineResize();range=null;setActiveCell(null);editor.innerHTML=next.body;refreshTableLayout();refreshEmbeds();if(document.activeElement===editor)focusAt(editor,true);}
- if(bodyChanged)updateNoteStats();if(attachmentsChanged)renderAttachments();updateHistoryButtons();queueEdit();
+ if(bodyChanged)updateNoteStats();if(attachmentsChanged)renderAttachments();updateHistoryButtons();updateToolbarActive();queueEdit();
 }
 function commitDraft(){
  clearTimeout(saveTimer);
  if(!dirty||!draft||!selected)return secureTail;
  const target=selected,value=structuredClone(draft),session=unlocked;dirty=false;
  if(!value.lock){
-  const h=edit(state,'note',target.id,value,target.rev);target.rev=h.rev;updateDate(h.updated,h.created);updateEditorSync();save();renderFolders();renderList();return Promise.resolve(true);
+  const h=edit(state,'note',target.id,value,target.rev);target.rev=h.rev;target.clock=h.clock;target.created=h.created;updateDate(h.updated,h.created);updateEditorSync();save();renderFolders();renderList();return Promise.resolve(true);
  }
  if(!session){dirty=true;updateEditorSync();toast('Unlock this note before editing.');return Promise.resolve(false);}
  // Each write captures its own draft and uses the latest saved revision as its parent.
@@ -768,7 +799,7 @@ function commitDraft(){
  secureTail=secureTail.then(async()=>{
   try{
    const sealed=await sealNote(value,session);
-   const h=edit(state,'note',target.id,sealed,target.rev);target.rev=h.rev;
+   const h=edit(state,'note',target.id,sealed,target.rev);target.rev=h.rev;target.clock=h.clock;target.created=h.created;
    await persist();scheduleSync();
    if(selected===target)updateDate(h.updated,h.created);
    renderFolders();renderList();return true;
@@ -788,7 +819,7 @@ async function patchTarget(n,patch,notice=''){
  const h=edit(state,'note',current.id,v,current.rev);
  if(isSelected){
   if(patch.deleted||patch.trashed||patch.trashed===false||patch.folder!==undefined){clearEditor();view('list');}
-  else if(draft){selected.rev=h.rev;Object.assign(draft,patch);updateDate(h.updated,h.created);updateEditorSync();}
+  else if(draft){selected.rev=h.rev;selected.clock=h.clock;selected.created=h.created;Object.assign(draft,patch);updateDate(h.updated,h.created);updateEditorSync();}
  }
  renderFolders();renderList();await persist();scheduleSync();if(notice)toast(notice);
 }
@@ -839,7 +870,7 @@ async function removePassword(n){
   const current=await refreshTarget(n);if(!current||selected?.id!==current.id||selected.rev!==current.rev||!unlocked)return;
   if(!confirm('Remove note protection? The note contents will be saved without encryption.'))return;
   const value=structuredClone(draft);delete value.lock;const h=edit(state,'note',current.id,value,current.rev);
-  selected.rev=h.rev;draft=value;unlocked=null;await persist();forgetNativeUnlock(current.id,current.value.lock.salt);scheduleSync();updateDate(h.updated,h.created);updateEditorSync();renderList();toast('Lock removed');
+  selected.rev=h.rev;selected.clock=h.clock;selected.created=h.created;draft=value;unlocked=null;await persist();forgetNativeUnlock(current.id,current.value.lock.salt);scheduleSync();updateDate(h.updated,h.created);updateEditorSync();renderList();toast('Lock removed');
  }catch(e){toast('Could not remove password: '+e.message);}finally{navigating=false;}
 }
 function openEntry(title,initial,callback){$('entryTitle').textContent=title;$('entryInput').value=initial;$('entryError').textContent='';entryCallback=callback;entry.showModal();$('entryInput').focus();}
@@ -962,9 +993,16 @@ function setActiveCell(cell){
 }
 function currentCell(){return draft&&!draft.trashed&&activeCell&&editor.contains(activeCell)?activeCell:null;}
 function focusAt(node,end=false){editor.focus();const r=document.createRange();r.selectNodeContents(node);r.collapse(!end);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);range=r.cloneRange();setActiveCell(cellFrom(node));}
-document.addEventListener('selectionchange',()=>{const sel=getSelection();if(sel?.rangeCount&&editor.contains(sel.anchorNode)){range=sel.getRangeAt(0).cloneRange();setActiveCell(cellFrom(sel.anchorNode));updateToolbarActive();}});
+function captureEditorSelection(){
+ const sel=getSelection();
+ if(sel?.rangeCount&&editor.contains(sel.anchorNode)&&editor.contains(sel.focusNode)){
+  range=sel.getRangeAt(0).cloneRange();setActiveCell(cellFrom(sel.anchorNode));return true;
+ }
+ return false;
+}
+document.addEventListener('selectionchange',()=>{captureEditorSelection();updateToolbarActive();});
 editor.addEventListener('click',e=>setActiveCell(cellFrom(e.target)));
-$('title').addEventListener('focus',()=>{range=null;setActiveCell(null);});
+$('title').addEventListener('focus',()=>{range=null;setActiveCell(null);updateToolbarActive();});
 function changeTable(action,cell=currentCell()){
  if(!cell||!editor.contains(cell)||!draft||draft.trashed)return;
  const table=cell.closest('table'),row=cell.closest('tr'),ri=row.rowIndex,ci=cell.cellIndex,rows=[...table.rows],width=Math.max(...rows.map(r=>r.cells.length));
@@ -1001,7 +1039,7 @@ $('rowAdd').onclick=()=>changeTable('rowBelow');
 $('columnAdd').onclick=()=>changeTable('columnRight');
 $('tableMore').onclick=()=>tableMenu();
 
-function fmt(command,arg){if(!draft||draft.trashed)return;editor.focus();if(range&&editor.contains(range.commonAncestorContainer)){const sel=getSelection();sel.removeAllRanges();sel.addRange(range);}else{const r=document.createRange();r.selectNodeContents(editor);r.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);}document.execCommand(command,false,arg);readDraft();updateToolbarActive();}
+function fmt(command,arg){if(!restoreEditorSelection())return;document.execCommand(command,false,arg);readDraft();captureEditorSelection();updateToolbarActive();}
 editor.addEventListener('paste',e=>{e.preventDefault();const html=e.clipboardData.getData('text/html'),text=e.clipboardData.getData('text/plain');if(html)fmt('insertHTML',sanitize(html));else fmt('insertText',text);});
 editor.addEventListener('drop',e=>e.preventDefault());
 function checklistEnter(){if(!draft||draft.trashed||!continueChecklist(editor,getSelection()))return false;const sel=getSelection();if(sel?.rangeCount)range=sel.getRangeAt(0).cloneRange();readDraft();return true;}
@@ -1127,10 +1165,14 @@ function openToolbarConfig(){if(settings.open)settings.close();document.activeEl
 $('configureToolbarSettings').onclick=openToolbarConfig;
 $('resetToolbar').onclick=()=>{toolbarOrder=defaultTools.slice();saveToolbar();renderToolbarConfig();};
 function restoreEditorSelection(){
- if(!draft||draft.trashed)return false;editor.focus();const sel=getSelection();
- if(range&&editor.contains(range.commonAncestorContainer)){sel.removeAllRanges();sel.addRange(range);}
+ if(!draft||draft.trashed)return false;
+ // Resetting a live collapsed selection clears the browser's pending typing
+ // marks (e.g. tapping Bold and then Italic before typing).
+ if(document.activeElement===editor&&captureEditorSelection())return true;
+ const saved=range?.cloneRange();editor.focus();const sel=getSelection();
+ if(saved&&editor.contains(saved.commonAncestorContainer)){sel.removeAllRanges();sel.addRange(saved);}
  else{const r=document.createRange();r.selectNodeContents(editor);r.collapse(false);sel.removeAllRanges();sel.addRange(r);}
- return true;
+ captureEditorSelection();return true;
 }
 function activeNode(){const sel=getSelection(),n=sel?.anchorNode;return n&&(n.nodeType===1?n:n.parentElement);}
 function activeBlock(){const n=activeNode();return n&&editor.contains(n)?n.closest('div,p,li,h1,h2,h3,blockquote,pre'):null;}
@@ -1138,7 +1180,7 @@ function commandOn(cmd){try{return document.queryCommandState(cmd)}catch{return 
 function isHighlight(){try{return /255,\s*226,\s*154|#ffe29a/i.test(document.queryCommandValue('hiliteColor'));}catch{return false;}}
 function updateToolbarActive(){
  if(activeToolFrame||$('tools').hidden)return;activeToolFrame=requestAnimationFrame(()=>{
-  activeToolFrame=0;const n=activeNode(),inside=n&&editor.contains(n);
+  activeToolFrame=0;const n=activeNode(),inside=!!draft&&!draft.trashed&&document.activeElement===editor&&n&&editor.contains(n);
   const states=inside?{bold:commandOn('bold'),italic:commandOn('italic'),underline:commandOn('underline'),strike:commandOn('strikeThrough'),heading:!!n.closest('h1,h2,h3'),highlight:isHighlight(),bullets:commandOn('insertUnorderedList'),numbered:commandOn('insertOrderedList'),check:!!activeBlock()?.querySelector(':scope > input[type=checkbox]'),quote:!!n.closest('blockquote'),code:!!n.closest('pre'),table:!!n.closest('td,th') }:{};
   for(const b of $('toolScroll').querySelectorAll('[data-tool]')){if(['bold','italic','underline','strike','heading','highlight','bullets','numbered','check','quote','code','table'].includes(b.dataset.tool)){const on=!!states[b.dataset.tool];b.classList.toggle('format-active',on);b.setAttribute('aria-pressed',String(on));}}
  });
@@ -1322,7 +1364,7 @@ function renderChangelog(){
  renderedChangelogVersion=version;
 }
 let startupReady=false;
-function installedVersion(){return nativeConfig().version||'0.21.0';}
+function installedVersion(){return nativeConfig().version||'0.21.1';}
 function showWhatsNew(){
  if(!state||$('whatsNewDialog').open)return;
  $('whatsNewVersion').textContent='Version '+installedVersion();renderWhatsNew(installedVersion());$('whatsNewDialog').showModal();
@@ -1397,13 +1439,13 @@ $('noteStatsToggle').onchange=()=>{state.prefs.showNoteStats=$('noteStatsToggle'
 $('font').onchange=()=>{state.prefs.font=normalizeFont($('font').value);applyTheme();save();};
 $('density').onchange=()=>{state.prefs.density=$('density').value;document.body.dataset.density=state.prefs.density;save();renderList();};
 $('privacyWebsite').onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink(e.currentTarget.href);}};
-function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.21.0');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('noteStatsToggle').checked=p.showNoteStats!==false;$('notePreview').value=p.preview==='none'?'none':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();openSettingsPage('');}}
+function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.21.1');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('noteStatsToggle').checked=p.showNoteStats!==false;$('notePreview').value=p.preview==='none'?'none':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').querySelector('option[value=dropbox]').disabled=p.provider!=='dropbox';$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();openSettingsPage('');}}
 window.mementoAppLockStatus=(enabled,message)=>{$('appLockToggle').checked=!!enabled;$('appLockToggle').disabled=false;$('appLockTiming').hidden=!enabled;$('appLockDelay').disabled=false;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';$('appLockStatus').textContent=message||'Require device authentication when opening Notepad.';renderSettingsChoices();};
 $('appLockToggle').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLock)return;$('appLockToggle').disabled=true;window.MementoNative.setAppLock($('appLockToggle').checked);};
 $('appLockDelay').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLockDelay)return;$('appLockDelay').disabled=true;window.MementoNative.setAppLockDelay($('appLockDelay').value);};
 $('color').onchange=()=>{state.prefs.color=$('color').value;applyTheme();save();renderSettingsChoices();};$('mode').onchange=()=>{state.prefs.mode=$('mode').value;applyTheme();save();renderSettingsChoices();};
 $('amoledToggle').onchange=()=>{state.prefs.amoled=$('amoledToggle').checked;applyTheme();save();};
-$('provider').onchange=()=>{clearAuth();resetCloudReceipts();state.prefs.provider=$('provider').value;save();updateCloudPanel();};
+$('provider').onchange=()=>{clearAuth();resetCloudReceipts();state.prefs.provider=$('provider').value;$('provider').querySelector('option[value=dropbox]').disabled=state.prefs.provider!=='dropbox';save();updateCloudPanel();};
 $('clientKey').onchange=()=>{const p=state.prefs.provider;if(p==='none')return;clearAuth();resetCloudReceipts();state.prefs[p]=$('clientKey').value.trim();save();syncUI();};
 $('autoSync').onchange=()=>{state.prefs.autoSync=$('autoSync').checked;save();};
 function updateCloudPanel(){const p=state.prefs.provider;const cfg=nativeConfig();const nativeReady=nativeAvailable()&&(p==='google'&&cfg.google!==false||p==='dropbox'&&cfg.dropboxKey);$('syncAdvanced').hidden=p==='none'||!!nativeReady;$('keyLabel').hidden=!!nativeReady;$('cloudConfig').hidden=p==='none';$('cloudAdvanced').hidden=p==='none';if(p==='none'){syncUI();return;}$('keyLabel').firstChild.textContent=p==='google'?'Google OAuth client ID':'Dropbox app key';$('clientKey').value=state.prefs[p]||'';const setup=$('cloudSetup');setup.replaceChildren();if(nativeReady){setup.append(el('p','muted',p==='google'?'Use your Android Google account. Drive permission must be granted.':'Use your Dropbox account.'));if(p==='google'){const d=el('details');d.append(el('summary','','One-time developer registration'),el('p','','In Google Cloud, enable Drive API, configure consent and publish the app, or add your email as a test user while testing. Create an Android OAuth client using:'));d.append(el('p','','Package: '+(cfg.packageName||'com.memento.notes')),el('p','','SHA-1: '+(cfg.sha1||'Read the signing certificate fingerprint from the APK.')));const a=el('a','','Google Cloud Console');a.href='https://console.cloud.google.com/apis/credentials';a.target='_blank';a.rel='noopener noreferrer';a.onclick=e=>{e.preventDefault();window.MementoNative.openExternal(a.href);};d.append(a);setup.append(d);}syncUI();return;}if(nativeAvailable()&&p==='google'){setup.append(el('p','muted','Google Drive authorization is not available in this build.'));syncUI();return;}const details=el('details');details.append(el('summary','','One-time account setup'));const p1=el('p','',p==='google'?'Create a Web application OAuth client in Google Cloud Console, enable Drive API, and add your own account as a test user if required. Add this authorized JavaScript origin:':'Create a Scoped access app with App folder access in Dropbox App Console. Enable files.content.read, files.content.write and files.metadata.read. Registration details:');const link=el('a','',p==='google'?'Google Cloud Console':'Dropbox App Console');link.href=p==='google'?'https://console.cloud.google.com/apis/credentials':'https://www.dropbox.com/developers/apps';link.target='_blank';link.rel='noopener noreferrer';if(nativeAvailable())link.onclick=e=>{e.preventDefault();window.MementoNative.openExternal(link.href);};const address=el('p','',p==='google'?location.origin:nativeAvailable()?'Native fallback: no redirect URI is needed.':redirectUri());details.append(p1,address,link,el('p','','Paste the app ID/key above (not a secret), then connect. Use the same app ID and account on your other devices.'));setup.append(details);if(p==='google'&&!nativeAvailable())loadGoogle().catch(()=>{});syncUI();}
@@ -1496,7 +1538,7 @@ async function connectProvider(){const p=state.prefs.provider,cfg=nativeConfig()
 $('connect').onclick=connectProvider;
 $('accountBtn').onclick=()=>{settings.close();$('account').showModal();};
 $('localAccount').onclick=()=>{clearAuth();resetCloudReceipts();state.prefs.provider='none';state.prefs.accountChosen=true;save();$('account').close();syncUI();toast('Local account ready');};
-for(const [id,p] of [['googleAccount','google'],['dropboxAccount','dropbox']])$(id).onclick=()=>{clearAuth();resetCloudReceipts();state.prefs.provider=p;state.prefs.accountChosen=true;save();$('account').close();showSettings();openSettingsPage('account');const c=nativeConfig();if(nativeAvailable()&&(p==='google'&&c.google!==false||p==='dropbox'&&c.dropboxKey)||state.prefs[p])connectProvider();};
+for(const [id,p] of [['googleAccount','google']])$(id).onclick=()=>{clearAuth();resetCloudReceipts();state.prefs.provider=p;state.prefs.accountChosen=true;save();$('account').close();showSettings();openSettingsPage('account');const c=nativeConfig();if(nativeAvailable()&&(p==='google'&&c.google!==false||p==='dropbox'&&c.dropboxKey)||state.prefs[p])connectProvider();};
 $('dropboxCode').onclick=async()=>{const code=prompt('Paste the authorization code shown by Dropbox');if(!code)return;try{await completeDropboxCode(code);syncUI();await sync();}catch(e){toast(e.message);}};
 $('disconnect').onclick=()=>{clearAuth();resetCloudReceipts();cancelSyncTimers();persist().catch(()=>{});syncUI();toast('Cloud sync disconnected. Local notes remain.');};$('syncNow').onclick=()=>sync();
 let nativeForeground=!(nativeAvailable()&&typeof window.MementoNative.appLocked==="function"&&window.MementoNative.appLocked()),pollTimer=null;
@@ -1528,9 +1570,10 @@ async function sync(){
   for(const file of files.filter(isNoteSnapshot)){verify();const data=await cloudRead(p,file);remote=mergeRecords(remote,safeRecords(data));}
   verify();if(!await flushDraft())throw Error('Note could not be saved.');
   const current=selected,grant=folderGrant,grantHeads=grant?JSON.stringify(state.records[grant]?.heads.map(h=>h.rev)):null;
-  state.records=mergeRecords(state.records,remote);migrateFolderLocks(state);
+  state.records=mergeRecords(state.records,remote);migrateFolderLocks(state);reconcileNoteProtection();
   if(grant&&grantHeads!==JSON.stringify(state.records[grant]?.heads.map(h=>h.rev)))folderGrant=null;
   if(!folderAccess(folder)||!folderAccess(folderTrash)||!folderAccess(draft?.folder)){clearEditor();folder='all';folderTrash=null;folderGrant=null;clearSelection();$('search').value='';view('list');}
+  renderFolders();renderList();
   await persist();
   if(current&&selected===current){const head=findHead();if(head){$('conflict').hidden=!head.conflict;}else if(!dirty){clearEditor();view('list');toast('Note updated on another device. Reopen to see the latest.');}}
   renderFolders();renderList();verify();
@@ -1586,8 +1629,8 @@ document.addEventListener('visibilitychange',()=>{
 });
 async function authorizeFolderExport(){return !allFolders().some(f=>folderLocked(f.id))&&!(state.prefs.lockedFolders||[]).length||await authenticateFolder('export');}
 async function downloadBlob(blob,name){if(nativeAvailable()){try{const id=window.MementoNative.beginExport(name,blob.type||'application/octet-stream');if(!id)throw Error('Cannot create temporary file');for(let o=0;o<blob.size;o+=196608){const arr=new Uint8Array(await blob.slice(o,o+196608).arrayBuffer());let binary='';for(let i=0;i<arr.length;i+=8192)binary+=String.fromCharCode(...arr.subarray(i,i+8192));if(!window.MementoNative.appendExport(id,btoa(binary)))throw Error('Cannot write backup');}window.MementoNative.finishExport(id);toast('Choose where to save your file');}catch(e){toast('Export failed: '+e.message);}return;}const url=URL.createObjectURL(blob);downloadData(url,name);setTimeout(()=>URL.revokeObjectURL(url),10000);}
-$('exportZip').onclick=async()=>{try{if(!await authorizeFolderExport()||!await flushDraft())return;const blob=createMarkdownArchive(state,snapshot,listVersions,noteTitle);downloadBlob(blob,'memento-markdown-'+new Date().toISOString().slice(0,10)+'.zip');}catch(e){toast('Export failed: '+e.message);}};
-$('export').onclick=async()=>{if(!await authorizeFolderExport()||!await flushDraft())return;downloadBlob(new Blob([JSON.stringify(snapshot(state))],{type:'application/json'}),'memento-backup-'+new Date().toISOString().slice(0,10)+'.json');};
+$('exportZip').onclick=async()=>{try{if(!await authorizeFolderExport()||!await flushDraft())return;if(hasPendingNoteProtection(state)){toast('Unlock conflicting locked notes first to safely export Markdown.');return;}const blob=createMarkdownArchive(state,snapshot,listVersions,noteTitle);downloadBlob(blob,'memento-markdown-'+new Date().toISOString().slice(0,10)+'.zip');}catch(e){toast('Export failed: '+e.message);}};
+$('export').onclick=async()=>{if(!await authorizeFolderExport()||!await flushDraft())return;if(hasPendingNoteProtection(state)&&!confirm('Some edits are waiting to be encrypted after you unlock a conflicting note. This emergency JSON backup will contain those edits in plaintext. Keep it private. Export anyway?'))return;downloadBlob(new Blob([JSON.stringify(snapshot(state))],{type:'application/json'}),'memento-backup-'+new Date().toISOString().slice(0,10)+'.json');};
 $('import').onclick=()=>$('importFile').click();
 $('importFile').onchange=async()=>{const f=$('importFile').files[0];$('importFile').value='';if(!f)return;try{const isZip=f.name.toLowerCase().endsWith('.zip');if(!isZip&&f.size>60_000_000)throw Error('Backup exceeds 60 MB');let raw,markdownImport=false;if(isZip){const entries=await readZip(f);if(entries.has('memento-backup.json'))raw=JSON.parse(new TextDecoder().decode(entries.get('memento-backup.json')));else{const {importMarkdownVault}=await import('./markdown-import.js');raw=importMarkdownVault(entries);markdownImport=true;}}else raw=JSON.parse(await f.text());let records;if(raw.schema===1||raw.schema===2){records=safeRecords(raw);}else if(Array.isArray(raw.notes)&&Array.isArray(raw.folders)){const temp=emptyState(),folders=new Map();for(const name of raw.folders){if(typeof name!=='string')continue;const id=uid();folders.set(name,id);edit(temp,'folder',id,{name:name.slice(0,80),deleted:false});}for(const n of raw.notes){if(typeof n.title!=='string'||typeof n.body!=='string')throw Error('Invalid legacy backup');edit(temp,'note',uid(),{title:n.title,body:sanitize(n.body),folder:folders.get(n.folder)||'',pinned:!!n.pinned,trashed:!!n.deleted,deleted:false,attachments:[]});}records=temp.records;}else throw Error('Unsupported backup');if(!confirm(markdownImport?'Import '+raw.noteCount+' Markdown notes? Existing notes will be preserved.':'Merge these notes into your notebook? Existing notes will be preserved.'))return;if(!await flushDraft())return;state.records=mergeRecords(state.records,records);migrateFolderLocks(state);folderGrant=null;clearEditor();await persist();settings.close();chooseFolder('all');toast(markdownImport?'Imported '+raw.noteCount+' Markdown notes'+(raw.skipped?' · '+raw.skipped+' empty/oversized files skipped':''):'Backup imported');scheduleSync();}catch(e){toast('Import failed: '+e.message);}};
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});

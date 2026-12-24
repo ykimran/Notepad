@@ -36,6 +36,18 @@ jobs:
           $request=Get-Content .github/notepad-release.json -Raw | ConvertFrom-Json
           $config=Get-Content desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
           if ($request.tag -notmatch '^v\d+\.\d+\.\d+$' -or $request.tag.Substring(1) -ne $config.version) {throw 'Invalid desktop release version'}
+      - name: Release gate — real browser formatting and layout
+        shell: pwsh
+        env:
+          CHROMIUM_CHANNEL: msedge
+        run: |
+          Set-Location desktop
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.52.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/test-editor-formatting.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/test-sidebar-layout.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build Windows x64
         shell: pwsh
         working-directory: desktop

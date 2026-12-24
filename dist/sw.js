@@ -1,4 +1,4 @@
-const CACHE='memento-shell-v25';
+const CACHE='memento-shell-v26';
 const ASSETS=['./','./index.html','./style.css','./app.js','./history.js','./checklist.js','./model.js','./lock.js','./cloud.js','./changelog.js','./backup.js','./markdown-import.js','./marked.esm.js','./manifest.webmanifest','./icon-192.png','./icon-512.png','./sidebar-hide.png','./sidebar-show.png','./fonts/dm-mono-italic.ttf','./fonts/dm-mono-regular.ttf','./fonts/inter-bold-italic.ttf','./fonts/inter-bold.ttf','./fonts/inter-italic.ttf','./fonts/inter-regular.ttf','./fonts/lora-bold-italic.ttf','./fonts/lora-bold.ttf','./fonts/lora-italic.ttf','./fonts/lora-regular.ttf','./fonts/roboto-bold-italic.ttf','./fonts/roboto-bold.ttf','./fonts/roboto-italic.ttf','./fonts/roboto-regular.ttf'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('memento-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

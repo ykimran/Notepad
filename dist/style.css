@@ -417,3 +417,9 @@ body[data-density=compact] #notes .note-row.title-only .note-open{padding-block:
 #menu.editor-action-menu #menuItems button{min-height:46px;justify-content:flex-start;padding:10px 12px;border-radius:10px;white-space:normal;font-weight:500}
 #menu.editor-action-menu #menuItems button svg{width:21px;height:21px;flex:none}
 #menu.editor-action-menu .dialog-head button{display:none}
+
+/* Touch devices can retain :hover after a tap; only formatting state gets a fill. */
+#tools button:not(.format-active),#tools button:not(.format-active):hover:not(:disabled){background:transparent}
+#tools button.format-active,#tools button.format-active:hover:not(:disabled){background:var(--tint);color:var(--on-tint)}
+#tools button:active:not(:disabled){background:radial-gradient(circle,var(--tint) 0%,transparent 75%)}
+#tools button.format-active:active:not(:disabled){background:var(--tint)}

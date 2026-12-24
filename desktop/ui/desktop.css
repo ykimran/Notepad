@@ -163,3 +163,8 @@ body[data-desktop=true] #menu.editor-action-menu #menuItems button svg{width:18p
 /* Move list scrollbars toward the pane edge without widening the rows.
    Leave clearance for the adjacent resizable divider's pointer hit area. */
 body[data-desktop=true] #folderRows,body[data-desktop=true] #notes{margin-inline-end:-7px;padding-inline-end:7px}
+
+/* Render only the icon and title into the OS drag image. */
+.note-drag-preview{position:fixed;top:0;left:0;z-index:9999;display:flex;align-items:center;gap:8px;width:max-content;max-width:240px;padding:8px 12px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:9px;box-shadow:0 3px 9px #0003;font-size:13px;pointer-events:none;white-space:nowrap}
+.note-drag-preview svg{width:16px;height:16px;color:var(--accent)}
+.note-drag-preview span{overflow:hidden;text-overflow:ellipsis;min-width:0}

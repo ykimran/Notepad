@@ -223,7 +223,6 @@ s=replacement(s,"const c=nativeConfig();if(nativeAvailable()&&(p==='google'&&c.g
 s=replacement(s,"$('connect').textContent=saved?'Reconnect':'Connect';","$('connect').textContent=p==='google'&&desktop.isBundledGoogle(desktop.googleClientKey(state.prefs.google))?(saved?'Reconnect to Google':'Continue with Google'):(saved?'Reconnect':'Connect');")
 
 s=replacement(s,"if(!nativeAvailable()&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{console.warn('Offline installation unavailable');});","/* Windows uses bundled offline assets and native storage; no service worker. */")
-s=replacement(s,"if(!state){state=emptyState();state.prefs.whatsNewVersion=installedVersion();", "if(!state){state=emptyState();state.prefs.autoSync=false;state.prefs.whatsNewVersion=installedVersion();")
 s=segment(s,"function startAutomaticUpdateCheck(){","$('checkUpdate').onclick=", "function startAutomaticUpdateCheck(){void startDesktopAutomaticUpdateCheck();}\n")
 s=segment(s,"$('checkUpdate').onclick=()=>{","// Keep the existing settings inputs",'''let desktopUpdating=false,nextDesktopUpdate=null,desktopUpdateReady=false;
 async function startDesktopAutomaticUpdateCheck(){

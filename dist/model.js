@@ -1,4 +1,4 @@
-import {validateLock} from './lock.js';
+import {validateLock,sealNote} from './lock.js';
 export const uid=()=>crypto.randomUUID();
 export const imageWidth=value=>Number.isInteger(value)&&value>=10&&value<=100?value:undefined;
 export const normalizeFont=value=>['system','inter','roboto','lora','dm-mono'].includes(value)?value:'system';
@@ -8,6 +8,9 @@ export function mergeHeads(a=[],b=[]){
  const byId=new Map();
  for(const v of [...a,...b]){
   const prior=byId.get(v.rev);
+  // An authenticated conflict upgrade keeps the original revision identity.
+  // An older device must never overwrite that encrypted revision with plaintext.
+  if(prior?.value?.lock&&!v.value?.lock)continue;
   // An older client may reupload the same revision without its lock flag.
   // Never discard known protection solely because an optional field is absent.
   const locked=prior?.value?.locked===true||v.value?.locked===true?true:typeof v.value?.locked==='boolean'?v.value.locked:prior?.value?.locked;
@@ -58,8 +61,50 @@ export function validateSnapshot(raw){
  }
  return {schema:raw.schema,records};
 }
+// A lock on any *live* concurrent revision protects the whole note. Keep
+// conflicting plaintext revisions in storage, but never expose them in lists,
+// search, editors or note exports until a successful unlock can encrypt them.
+export function noteIsProtected(state,id){
+ const record=state?.records[id];
+ return record?.kind==='note'&&record.heads.some(h=>!h.value.deleted&&!!h.value.lock);
+}
+export function pendingNoteProtection(state,id){
+ const record=state?.records[id];
+ return noteIsProtected(state,id)?record.heads.filter(h=>!h.value.deleted&&!h.value.lock):[];
+}
+export function hasPendingNoteProtection(state){
+ return Object.keys(state.records).some(id=>pendingNoteProtection(state,id).length>0);
+}
 export function listVersions(state,kind){
- return Object.entries(state.records).filter(([,r])=>r.kind===kind).flatMap(([id,r])=>r.heads.map((h,i)=>({id,...h,conflict:r.heads.length>1,version:i+1})));
+ return Object.entries(state.records).filter(([,r])=>r.kind===kind).flatMap(([id,r])=>{
+  const protectedNote=kind==='note'&&noteIsProtected(state,id);
+  return r.heads.map((h,i)=>({id,...h,conflict:r.heads.length>1,version:i+1})).filter(h=>!protectedNote||h.value.lock||h.value.deleted);
+ });
+}
+// A local draft typed while a remote lock is being received must survive
+// even if its original revision was superseded. An independent branch clock
+// keeps the recovery revision from causally replacing the protected revision.
+export function preserveDraftConflict(state,id,parent,value){
+ const h={rev:uid(),clock:{...parent.clock,[uid()]:1},updated:Date.now(),...(parent.created!==undefined?{created:parent.created}:{}),value};
+ state.records=mergeRecords(state.records,{[id]:{kind:'note',heads:[h]}});
+ return h;
+}
+// Preserve every concurrent edit, attachments, revision clock and timestamp.
+// The upgrade is done only with an authenticated key, never with a guessed
+// credential. Recheck after async encryption to avoid applying an old key.
+export async function protectNoteConflicts(state,id,session){
+ let changed=false;
+ const authorized=()=>state.records[id]?.heads.some(h=>!h.value.deleted&&h.value.lock?.salt===session.salt);
+ for(const head of pendingNoteProtection(state,id)){
+  if(!authorized())break;
+  const value=await sealNote(head.value,session);
+  if(!authorized())break;
+  const record=state.records[id];
+  if(!record.heads.some(h=>h===head))continue;
+  state.records[id]={...record,heads:record.heads.map(h=>h===head?{...h,value}:h)};
+  changed=true;
+ }
+ return changed;
 }
 
 export function cloudHeadKeys(records){

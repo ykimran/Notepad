@@ -121,6 +121,7 @@ export function createNoteMarkdownExport(value,title){
  return {name:stem+'.zip',blob:zip([{name:stem+'.md',data:md},...entries])};
 }
 export function createMarkdownArchive(state,snapshot,listVersions,noteTitle){
+ if(Object.values(state.records).some(r=>r.kind==='note'&&r.heads.some(h=>!h.value.deleted&&h.value.lock)&&r.heads.some(h=>!h.value.deleted&&!h.value.lock)))throw Error('Unlock conflicting locked notes before exporting Markdown.');
  const entries=[{name:'memento-backup.json',data:JSON.stringify(snapshot(state))},{name:'README.txt',data:'Notepad backup\nIndividual Markdown notes and attachments are portable. Import the ZIP in Notepad to restore original formatting, folders and revision history. Locked notes have placeholder Markdown files; encrypted contents and attachments remain in the JSON restore file.\n'}];
  const folders=new Map(),used=new Set();
  for(const f of listVersions(state,'folder'))if(!f.value.deleted&&!folders.has(f.id))folders.set(f.id,safeName(f.value.name)+'--'+f.id.slice(0,8));

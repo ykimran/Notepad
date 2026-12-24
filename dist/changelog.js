@@ -2,6 +2,18 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.21.1",
+  "date": "2026-12-24",
+  "notes": [
+    "Android and Windows: synchronized note protection closes a plaintext editor when a remote lock is received. Concurrent edits are retained and encrypted after authentication instead of being discarded. Update both devices.",
+    "Android and Windows: formatting buttons show a fill only when active. Preserve pending typing styles and combined inline formatting when saving or reopening notes.",
+    "Windows: compact icon-and-title drag preview for moving notes to folders; the note data and folder permissions are unchanged.",
+    "Android: status and navigation bar tint follows the actual menu and drawer animation, including dismissal.",
+    "Android and Windows: Dropbox is marked Coming soon for new accounts. Existing configured Dropbox connections are not removed; new Windows installations default to automatic sync.",
+    "Android and Windows: updates use a signed-release asset manifest rather than the rate-limited GitHub API. Install this release manually once to migrate."
+  ]
+},
+{
   "tag": "v0.21.0",
   "date": "2026-12-24",
   "notes": [
@@ -280,6 +292,12 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.21.1':[
+  {icon:'lock',title:'Lock protection sync',description:'Remote locks hide private note contents while preserving conflicting edits for recovery.'},
+  {icon:'bold',title:'Clear formatting controls',description:'Only active tools are filled; combined styles and typing selections are preserved.'},
+  {icon:'move',title:'Compact drag previews',description:'Move notes to folders using a small title and icon preview on Windows.'},
+  {icon:'palette',title:'Smoother Android system bars',description:'Status and navigation bars follow the actual menu and drawer fades.'}
+ ],
  '0.21.0':[
   {icon:'lock',title:'Private notes on Windows',description:'Use Windows Hello to lock individual notes and unlock synced encrypted notes from Android.'},
   {icon:'move',title:'Move notes naturally',description:'Drag a note straight into a folder on Windows.'},
