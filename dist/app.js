@@ -1003,7 +1003,7 @@ function alignTableCell(alignment,cell=currentCell()){
  if(cell.style.textAlign!==alignment){cell.style.textAlign=alignment;readDraft();commitDraft();}
  setActiveCell(cell);syncCellAlignment();return true;
 }
-for(const [id,alignment] of cellAlignmentButtons){const b=$(id);b.addEventListener('pointerdown',e=>{if(e.isPrimary&&e.button===0)e.preventDefault();});b.onclick=()=>alignTableCell(alignment);}
+for(const [id,alignment] of cellAlignmentButtons){const b=$(id);wireTool(b,b.getAttribute('aria-label'),()=>alignTableCell(alignment));}
 editor.addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.isComposing||e.altKey||e.shiftKey||!(e.ctrlKey||e.metaKey))return;
  const alignment={l:'left',e:'center',r:'right'}[e.key.toLowerCase()],cell=cellFrom(getSelection()?.anchorNode);
@@ -1046,15 +1046,13 @@ function changeTable(action,cell=currentCell()){
 function tableMenu(cell=currentCell()){
  if(!cell)return;
  showMenu('Table options',[
-  ['Add row above',()=>changeTable('rowAbove',cell)],['Add row below',()=>changeTable('rowBelow',cell)],
-  ['Add column left',()=>changeTable('columnLeft',cell)],['Add column right',()=>changeTable('columnRight',cell)],
   ['Delete row',()=>changeTable('deleteRow',cell),true],['Delete column',()=>changeTable('deleteColumn',cell),true],
   ['Delete table',()=>changeTable('deleteTable',cell),true]
  ]);
 }
-$('rowAdd').onclick=()=>changeTable('rowBelow');
-$('columnAdd').onclick=()=>changeTable('columnRight');
-$('tableMore').onclick=()=>tableMenu();
+const tableInsertButtons=[['rowAddAbove','rowAbove'],['rowAdd','rowBelow'],['columnAddLeft','columnLeft'],['columnAdd','columnRight']];
+for(const [id,action] of tableInsertButtons){const b=$(id);wireTool(b,b.getAttribute('aria-label'),()=>changeTable(action));}
+wireTool($('tableMore'),'More table actions',()=>tableMenu());
 
 function fmt(command,arg){if(!restoreEditorSelection())return;document.execCommand(command,false,arg);readDraft();captureEditorSelection();updateToolbarActive();}
 editor.addEventListener('paste',e=>{e.preventDefault();const html=e.clipboardData.getData('text/html'),text=e.clipboardData.getData('text/plain');if(html)fmt('insertHTML',sanitize(html));else fmt('insertText',text);});
@@ -1136,25 +1134,26 @@ window.addEventListener('resize',queueKeyboardViewport);
 window.visualViewport?.addEventListener('resize',queueKeyboardViewport);
 const toolDialogsObserver=new MutationObserver(updateToolbarVisibility);
 for(const dialog of document.querySelectorAll('dialog'))toolDialogsObserver.observe(dialog,{attributes:true,attributeFilter:['open']});
-function tooltip(label){
+function tooltip(label,anchor=$('tools')){
  const tip=$('toolbarTip');tip.textContent=label;tip.hidden=false;
- const r=$('tools').getBoundingClientRect();tip.style.bottom=Math.max(0,window.innerHeight-r.top+6)+'px';
+ const r=anchor.getBoundingClientRect();tip.style.bottom=Math.max(0,window.innerHeight-r.top+6)+'px';
  clearTimeout(toolbarTipTimer);toolbarTipTimer=setTimeout(()=>tip.hidden=true,1200);
 }
 function wireTool(button,label,action){
  let timer=0,start=null,held=false,pressedRange=null;
  const cancel=()=>{clearTimeout(timer);timer=0;start=null;};
+ const tooltipAnchor=()=>button.closest?.('#tableTools')||$('tools');
  button.addEventListener('pointerdown',e=>{
   if(!e.isPrimary||e.button!==0)return;cancel();held=false;start=[e.clientX,e.clientY];
   pressedRange=captureEditorSelection()?range.cloneRange():null;
   // Retain the editor's selection and IME while allowing horizontal touch panning.
-  e.preventDefault();timer=setTimeout(()=>{held=true;cancel();tooltip(label);},450);
+  e.preventDefault();timer=setTimeout(()=>{held=true;cancel();tooltip(label,tooltipAnchor());},450);
  });
  button.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>8)cancel();});
  for(const event of ['pointerup','pointercancel','pointerleave','lostpointercapture','dragend'])button.addEventListener(event,cancel);
  button.addEventListener('pointercancel',()=>{pressedRange=null;});
  button.addEventListener('dragstart',()=>{cancel();held=true;pressedRange=null;});
- button.addEventListener('contextmenu',e=>{e.preventDefault();held=true;cancel();tooltip(label);});
+ button.addEventListener('contextmenu',e=>{e.preventDefault();held=true;cancel();tooltip(label,tooltipAnchor());});
  button.addEventListener('mousedown',e=>e.preventDefault());
  button.onclick=e=>{if(held&&e.detail!==0){held=false;pressedRange=null;return;}held=false;$('toolbarTip').hidden=true;toolPressRange=e.detail===0?null:pressedRange;pressedRange=null;try{action();}finally{toolPressRange=null;}updateToolbarActive();};
 }

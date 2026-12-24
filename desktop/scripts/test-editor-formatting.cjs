@@ -116,6 +116,22 @@ async function exercise(browser,platform){
   await page.locator('#notes .note-open').filter({hasText:'Formatting regression'}).click();
   assert.equal(await body.locator('td').first().evaluate(e=>e.style.textAlign),'center','alignment persists after save/reopen');
   if(mobile)await page.evaluate(()=>window.mementoKeyboardChanged(true));
+  // Each insert icon works directly, without opening the overflow menu.
+  const tablePress=async id=>mobile?page.locator('#'+id).tap():page.locator('#'+id).click();
+  const originalCell=body.locator('td').filter({hasText:'Align me'});
+  const position=()=>originalCell.evaluate(cell=>({row:cell.parentElement.rowIndex,col:cell.cellIndex,rows:cell.closest('table').rows.length,cols:cell.parentElement.cells.length}));
+  await select('Align me');await tablePress('rowAddAbove');
+  assert.deepEqual(await position(),{row:1,col:0,rows:2,cols:2});
+  await select('Align me');await tablePress('rowAdd');
+  assert.deepEqual(await position(),{row:1,col:0,rows:3,cols:2});
+  await select('Align me');await tablePress('columnAddLeft');
+  assert.deepEqual(await position(),{row:1,col:1,rows:3,cols:3});
+  await select('Align me');await tablePress('columnAdd');
+  assert.deepEqual(await position(),{row:1,col:1,rows:3,cols:4});
+  await select('Align me');await tablePress('tableMore');
+  assert.deepEqual(await page.locator('#menuItems button').allTextContents(),['Delete row','Delete column','Delete table']);
+  await page.locator('#menu [data-close]').click();
+  await page.locator('#menu').waitFor({state:'hidden'});
   await setBody('<div>List item</div>');await select('List item');await press('bullets');
   await page.waitForSelector('#body ul li');await active('bullets',true);
   await press('numbered');await page.waitForSelector('#body ol li');await active('numbered',true);

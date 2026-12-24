@@ -30,3 +30,13 @@ assert.match(app,/const alignment=\{l:'left',e:'center',r:'right'\}/);
 assert.match(app,/if\(\['TD','TH'\]\.includes\(node.tagName\)\)\{const align=style.split/);
 const html=read('dist/index.html');for(const id of ['cellAlignLeft','cellAlignCenter','cellAlignRight'])assert.match(html,new RegExp('id="'+id+'"[^>]*aria-pressed="false"'));
 console.log('PASS cell-only alignment, idempotent save, shortcuts and accessible controls');
+
+const insertBar=html.slice(html.indexOf('<div id="tableTools"'),html.indexOf('<footer id="tools"'));
+for(const [id,label] of [['rowAddAbove','Add row above'],['rowAdd','Add row below'],['columnAddLeft','Add column left'],['columnAdd','Add column right']]){
+ assert.ok(insertBar.includes('id="'+id+'" type="button" aria-label="'+label+'" title="'+label+'"'));assert.match(insertBar,new RegExp('id="'+id+'"[^>]*><svg'));
+}
+const menu=app.slice(app.indexOf('function tableMenu('),app.indexOf('const tableInsertButtons='));
+assert.doesNotMatch(menu,/Add row|Add column/);for(const label of ['Delete row','Delete column','Delete table'])assert.ok(menu.includes(label));
+assert.match(app,/\['rowAddAbove','rowAbove'\],\['rowAdd','rowBelow'\],\['columnAddLeft','columnLeft'\],\['columnAdd','columnRight'\]/);
+assert.match(app,/tooltip\(label,tooltipAnchor\(\)\)/);assert.match(app,/button\.closest\?\.\('#tableTools'\)/);
+console.log('PASS direct insert icons, accessibility labels, shared long-press tooltip and delete-only table menu');
