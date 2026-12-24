@@ -60,7 +60,7 @@ body[data-desktop=true] #editorModified{display:flex;flex:1;min-width:0;justify-
 body[data-desktop=true] #editorModified time{overflow:hidden;text-overflow:ellipsis;min-width:0}
 body[data-desktop=true] #editor:has(#editing[hidden]) #editorModified{display:none}
 body[data-desktop=true] .note-dates{display:none}
-body[data-desktop=true] #noteScroll{transform:none}
+body[data-desktop=true] #noteScroll{transform:none;scrollbar-gutter:stable}
 
 body[data-desktop=true] #noteContent{width:min(100%,840px);margin:0 auto;padding:12px 12px 20px}
 body[data-desktop=true] #title{font-size:26px}
@@ -130,7 +130,8 @@ body[data-desktop=true] .scroll-active:not(#toolScroll){scrollbar-color:var(--sc
 /* Formatting stays above the document on Windows. */
 body[data-desktop=true] #editor>.topbar{order:0}
 body[data-desktop=true] #tools{order:1;border-top:0;border-bottom:1px solid var(--line);margin-bottom:10px}
-body[data-desktop=true] #tableTools{order:2}
+/* Keep table actions below the document so selecting a cell never shifts the note down. */
+body[data-desktop=true] #tableTools{order:4}
 body[data-desktop=true] #emptyEditor,body[data-desktop=true] #editing{order:3}
 @media(max-width:850px){body[data-desktop=true] .pane{height:calc(100dvh - var(--desktop-titlebar-height))}body[data-desktop=true] main[data-view=folders] #folders,body[data-desktop=true] main.drawer-closing #folders,body[data-desktop=true] #drawerScrim{top:var(--desktop-titlebar-height);height:calc(100dvh - var(--desktop-titlebar-height))}}
 

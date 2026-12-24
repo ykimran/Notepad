@@ -987,10 +987,10 @@ function showListMenu(){
 let range=null, activeCell=null;
 function cellFrom(node){const cell=(node?.nodeType===1?node:node?.parentElement)?.closest('td,th');return cell&&editor.contains(cell)?cell:null;}
 function setActiveCell(cell){
- if(activeCell!==cell){activeCell?.classList.remove('table-active');activeCell=cell;}
- const valid=!!(draft&&!draft.trashed&&activeCell&&editor.contains(activeCell));
- if(valid)activeCell.classList.add('table-active');else activeCell=null;
- $('tableTools').hidden=!valid;
+ const next=draft&&!draft.trashed&&cell&&editor.contains(cell)?cell:null;
+ if(activeCell!==next){activeCell?.classList.remove('table-active');activeCell=next;activeCell?.classList.add('table-active');}
+ const tools=$('tableTools'),hidden=!next;
+ if(tools.hidden!==hidden)tools.hidden=hidden;
 }
 function currentCell(){return draft&&!draft.trashed&&activeCell&&editor.contains(activeCell)?activeCell:null;}
 function focusAt(node,end=false){editor.focus();const r=document.createRange();r.selectNodeContents(node);r.collapse(!end);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);range=r.cloneRange();setActiveCell(cellFrom(node));}

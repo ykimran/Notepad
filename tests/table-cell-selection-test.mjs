@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const app=read('dist/app.js'),desktop=read('desktop/ui/desktop.css');
+let writes=0,hidden=true;const tools={get hidden(){return hidden},set hidden(v){hidden=v;writes++}};
+function cell(){return {adds:0,removes:0,classList:{add(){this.cell.adds++},remove(){this.cell.removes++}}};}
+const a=cell(),b=cell();a.classList.cell=a;b.classList.cell=b;
+const ctx=vm.createContext({draft:{trashed:false},editor:{contains:c=>[a,b].includes(c)},$:id=>tools});
+vm.runInContext('let activeCell=null;'+app.slice(app.indexOf('function setActiveCell('),app.indexOf('function currentCell(')),ctx);
+ctx.setActiveCell(a);assert.equal(a.adds,1);assert.equal(hidden,false);assert.equal(writes,1);
+ctx.setActiveCell(a);assert.equal(a.adds,1);assert.equal(writes,1);
+ctx.setActiveCell(b);assert.equal(a.removes,1);assert.equal(b.adds,1);assert.equal(writes,1);
+ctx.setActiveCell(null);assert.equal(b.removes,1);assert.equal(hidden,true);assert.equal(writes,2);
+ctx.setActiveCell(null);assert.equal(writes,2);
+ctx.setActiveCell(a);ctx.draft.trashed=true;ctx.setActiveCell(a);assert.equal(a.removes,2);assert.equal(hidden,true);
+assert.match(desktop,/body\[data-desktop=true\] #tableTools\{order:4\}/);
+assert.match(desktop,/body\[data-desktop=true\] #emptyEditor,body\[data-desktop=true\] #editing\{order:3\}/);
+assert.match(desktop,/body\[data-desktop=true\] #noteScroll\{[^}]*scrollbar-gutter:stable/);
+console.log('PASS table selection is idempotent, invalid cells clear and desktop table controls follow the editor');
