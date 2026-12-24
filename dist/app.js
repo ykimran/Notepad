@@ -341,7 +341,7 @@ function publishNativeList(){
    const styles=getComputedStyle(document.body),palette={};
    for(const k of ['bg','panel','paper','ink','muted','line','accent','tint','on-tint','danger'])palette[k]=styles.getPropertyValue('--'+k).trim();
    const rows=lastRenderedList.map(n=>({id:n.id,rev:n.rev,title:noteTitle(n.value)+(n.conflict?' · version '+n.version:''),summary:noteSummary(n.value),pinned:!!n.value.pinned,locked:!!n.value.lock,hasImage:notePresentation(n.value).hasImage,chosen:selectionKeys.has(selectionKey(n))}));
-   const data={underDrawer,updateVersion:!selectionMode&&!$('updateBanner').hidden?pendingUpdateVersion:'',font:normalizeFont(state.prefs?.font),density:state.prefs?.density||'comfortable',folder,heading:folderName(folder),search:$('search').value,rows,palette,selecting:selectionMode,selectionCount:selectionKeys.size,hasTrash:trashContents().length>0};
+   const data={underDrawer,refreshing:typeof pullSyncRunning!=='undefined'&&pullSyncRunning,updateVersion:!selectionMode&&!$('updateBanner').hidden?pendingUpdateVersion:'',font:normalizeFont(state.prefs?.font),density:state.prefs?.density||'comfortable',folder,heading:folderName(folder),search:$('search').value,rows,palette,selecting:selectionMode,selectionCount:selectionKeys.size,hasTrash:trashContents().length>0};
    const payload=JSON.stringify(data),transition=nativePageTransition;nativePageTransition='';
    if(payload.length>1_900_000){hideNativeList();return;}
    if(!nativeListShown||payload!==nativeListPayload||transition){window.MementoNative.nativeList(JSON.stringify({...data,transition}));nativeListShown=true;nativeListPayload=payload;}
@@ -366,6 +366,7 @@ window.mementoNativeMenuAction=(token,index)=>{
 window.mementoNativeListAction=(action,id,rev,anchorTop)=>{
  if(!nativeListPreview||$('main').dataset.view!=='list'||document.querySelector('dialog[open]')||nativeMenuActions)return;
  if(action==='update'){acceptUpdateOffer();return;}if(action==='dismissUpdate'){dismissUpdateOffer();return;}
+ if(action==='syncPull'){if(!selectionMode&&!navigating&&state)void runPullSync();return;}
  if(action==='search'){$('search').value=id;queueListRender();return;}
  if(action==='folders'){if(selectionMode){clearSelection();renderList();}else leaveEditor('folders');return;}
  if(action==='select'){beginSelection();return;}if(action==='selectAll'){toggleSelectAll();return;}if(action==='emptyTrash'){emptyTrash();return;}if(action==='bulkMove'){bulkMove();return;}if(action==='bulkRestore'){bulkRestore();return;}if(action==='bulkDelete'){bulkDelete();return;}
@@ -1608,9 +1609,9 @@ async function runPullSync(){
  if(!navigator.onLine){showPullSync(0);toast('Offline. Your local notes are safe.');return;}
  if(!canSync()){showPullSync(0);toast('Connect your cloud account in Settings to sync.');return;}
  const p=state.prefs.provider,previous=state.lastSync[p];
- pullSyncRunning=true;showPullSync(0,true);
+ pullSyncRunning=true;showPullSync(0,true);publishNativeList();
  try{await sync();if(state.prefs.provider===p&&state.lastSync[p]!==previous&&!syncFailed)toast('Synced successfully.');}
- finally{pullSyncRunning=false;showPullSync(0);}
+ finally{pullSyncRunning=false;showPullSync(0);publishNativeList();}
 }
 pullSyncList.addEventListener('touchend',()=>{const g=pullSyncGesture;pullSyncGesture=null;if(g&&g.distance>=pullSyncThreshold&&canPullSync())void runPullSync();else if(!pullSyncRunning)showPullSync(0);},{passive:true});
 pullSyncList.addEventListener('touchcancel',()=>{pullSyncGesture=null;if(!pullSyncRunning)showPullSync(0);},{passive:true});

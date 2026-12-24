@@ -7,6 +7,18 @@ import android.widget.FrameLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.horizontalScroll
@@ -163,7 +175,7 @@ private data class NoteRow(val id: String, val rev: String, val title: String, v
 private data class NativeListModel(val folder: String,val heading: String,val search: String,
                                    val rows: List<NoteRow>, val bg: Color,val panel: Color,val paper: Color,val ink: Color,val muted: Color,
                                    val line: Color,val accent: Color,val tint: Color,val onTint: Color,val danger: Color,
-                                   val selecting: Boolean,val selectionCount: Int,val hasTrash: Boolean,val transition: String,val compact: Boolean,val font: String,val updateVersion: String,val underDrawer: Boolean) {
+                                   val selecting: Boolean,val selectionCount: Int,val hasTrash: Boolean,val transition: String,val compact: Boolean,val font: String,val updateVersion: String,val underDrawer: Boolean,val refreshing: Boolean) {
     companion object {
         fun parse(o: JSONObject): NativeListModel {
             val palette = o.getJSONObject("palette")
@@ -177,7 +189,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                 (0 until rows.length()).map { i -> rows.getJSONObject(i).let {
                     NoteRow(it.getString("id"),it.getString("rev"),it.getString("title"),it.getString("summary"),
                         it.getBoolean("pinned"),it.getBoolean("locked"),it.optBoolean("chosen"),it.optBoolean("hasImage"))
-                } },color("bg"),color("panel"),color("paper"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"),color("danger"),o.optBoolean("selecting"),o.optInt("selectionCount"),o.optBoolean("hasTrash"),o.optString("transition"),o.optString("density")=="compact",o.optString("font","system"),o.optString("updateVersion"),o.optBoolean("underDrawer"))
+                } },color("bg"),color("panel"),color("paper"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"),color("danger"),o.optBoolean("selecting"),o.optInt("selectionCount"),o.optBoolean("hasTrash"),o.optString("transition"),o.optString("density")=="compact",o.optString("font","system"),o.optString("updateVersion"),o.optBoolean("underDrawer"),o.optBoolean("refreshing"))
         }
     }
 }
@@ -247,6 +259,35 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
     LaunchedEffect(model.underDrawer){if(!model.underDrawer&&search!=model.search)search=model.search}
     val scroll=key(model.folder){rememberLazyListState()}
     val trash=model.folder=="trash"
+    val density=LocalDensity.current
+    val threshold=with(density){76.dp.toPx()}
+    var pull by remember(model.folder){mutableFloatStateOf(0f)}
+    val pullAllowed by rememberUpdatedState(!model.selecting&&!model.underDrawer&&focused==null&&!model.refreshing)
+    val sendAction by rememberUpdatedState(action)
+    // Consume only unhandled downward drag at the top. LazyColumn retains its
+    // ordinary scroll gestures; horizontal drawer swipes remain separate.
+    val refreshConnection=remember(scroll,threshold){
+        object:NestedScrollConnection{
+            override fun onPreScroll(available:Offset,source:NestedScrollSource):Offset{
+                if(!pullAllowed){pull=0f;return Offset.Zero}
+                if(source!=NestedScrollSource.UserInput||available.y>=0f||pull<=0f)return Offset.Zero
+                val consumed=available.y.coerceAtLeast(-pull)
+                pull+=consumed
+                return Offset(0f,consumed)
+            }
+            override fun onPostScroll(consumed:Offset,available:Offset,source:NestedScrollSource):Offset{
+                if(!pullAllowed||source!=NestedScrollSource.UserInput||available.y<=0f||scroll.canScrollBackward)return Offset.Zero
+                pull=(pull+available.y).coerceAtMost(threshold*1.5f)
+                return Offset(0f,available.y)
+            }
+            override suspend fun onPreFling(available:Velocity):Velocity{
+                val distance=pull;pull=0f
+                if(pullAllowed&&distance>=threshold)sendAction("syncPull","","",null)
+                return if(distance>0f)Velocity(0f,available.y) else Velocity.Zero
+            }
+        }
+    }
+    LaunchedEffect(pullAllowed){if(!pullAllowed)pull=0f}
     val counts=remember(model.rows){model.rows.groupingBy{it.id}.eachCount()}
     val groups=remember(model.rows,trash){if(trash) listOf("Trash" to model.rows) else
         listOf("Pinned" to model.rows.filter { it.pinned }, "Notes" to model.rows.filterNot { it.pinned })}
@@ -288,13 +329,14 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
                 decorationBox={inner->Box(Modifier.padding(vertical=10.dp)){if(search.isEmpty())Label("Search notes",model.muted,16);inner()}})
         }
         Spacer(Modifier.height(16.dp))
+        Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(refreshConnection)){
         if(model.rows.isEmpty()){
-            Column(Modifier.weight(1f).fillMaxWidth().padding(top=48.dp),horizontalAlignment=Alignment.CenterHorizontally){
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=48.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 NotebookIcon("notes",model.muted,Modifier.size(32.dp));Spacer(Modifier.height(8.dp))
                 Label(if(search.isNotBlank())"No matching notes" else if(trash)"No deleted notes" else "No notes yet",model.muted,16)
             }
         }else{
-            LazyColumn(Modifier.weight(1f),state=scroll,contentPadding=PaddingValues(bottom=if(model.updateVersion.isNotEmpty()&&!model.selecting)156.dp else if(model.selecting||trash)12.dp else 88.dp)) {
+            LazyColumn(Modifier.fillMaxSize(),state=scroll,contentPadding=PaddingValues(bottom=if(model.updateVersion.isNotEmpty()&&!model.selecting)156.dp else if(model.selecting||trash)12.dp else 88.dp)) {
                 groups.filter{it.second.isNotEmpty()}.forEachIndexed { i,(title,rows) ->
                     item(key="group-$title"){
                         Label(title,model.muted,13,Modifier.padding(top=if(i==0)4.dp else 16.dp,start=8.dp,bottom=8.dp),FontWeight.SemiBold)
@@ -325,6 +367,10 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
                 }
             }
         }
+        if(model.refreshing||pull>with(density){12.dp.toPx()}){
+            NativePullIndicator(model,model.refreshing,(pull/threshold).coerceIn(0f,1f),Modifier.align(Alignment.TopCenter).padding(top=3.dp))
+        }
+        }
     }
     if(model.updateVersion.isNotEmpty()&&!model.selecting&&focused==null){
         Row(Modifier.align(Alignment.BottomCenter).padding(start=14.dp,end=14.dp,bottom=if(trash)16.dp else 86.dp)
@@ -345,6 +391,22 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
         .semantics { contentDescription="Create note" }.clickable(role=Role.Button){action("create","","",null)},contentAlignment=Alignment.Center){
         NotebookIcon("plus",model.onTint,Modifier.size(27.dp))
     }
+    }
+}
+
+@Composable private fun NativePullIndicator(model:NativeListModel,refreshing:Boolean,progress:Float,modifier:Modifier){
+    val angle=if(refreshing&&ValueAnimator.areAnimatorsEnabled()){
+        val rotation by rememberInfiniteTransition(label="pull-sync").animateFloat(0f,360f,
+            animationSpec=infiniteRepeatable(tween(850,easing=LinearEasing)),label="sync rotation")
+        rotation
+    }else progress*300f
+    Box(modifier.size(38.dp).shadow(4.dp,CircleShape).background(model.paper,CircleShape)
+        .semantics{contentDescription=if(refreshing)"Syncing" else if(progress>=1f)"Release to sync" else "Pull to sync"},
+        contentAlignment=Alignment.Center){
+        Canvas(Modifier.size(21.dp)){
+            drawArc(model.accent,angle-90f,if(refreshing)265f else 100f+progress*210f,
+                useCenter=false,style=Stroke(width=2.5.dp.toPx(),cap=StrokeCap.Round))
+        }
     }
 }
 

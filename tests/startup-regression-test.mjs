@@ -21,7 +21,7 @@ fontsLoaded();await reveal;assert.equal(removed,true);assert.equal(ready,true);
 console.log('PASS local preferences/notes before reveal, local fonts before first content, no initial zero count, native compositor gate and cache');
 const listeners={},list={scrollTop:0,addEventListener:(name,cb)=>listeners[name]=cb},indicator={hidden:true,classList:{toggle(){}},style:{setProperty(){}}},label={},main={dataset:{view:'list'}};
 let syncCalls=0,complete,online=true,connected=true,notes=[];
-const ctx=vm.createContext({$:id=>({notes:list,syncPull:indicator,syncPullLabel:label,main}[id]),androidHost:true,nativeListPreview:false,state:{prefs:{provider:'google'},lastSync:{google:1}},selectionMode:false,navigating:false,busy:false,document:{querySelector:()=>null},navigator:{get onLine(){return online}},canSync:()=>connected,syncFailed:false,toast:m=>notes.push(m),sync:()=>{syncCalls++;return new Promise(resolve=>{complete=()=>{ctx.state.lastSync.google++;resolve()}})}});
+const ctx=vm.createContext({$:id=>({notes:list,syncPull:indicator,syncPullLabel:label,main}[id]),androidHost:true,nativeListPreview:false,state:{prefs:{provider:'google'},lastSync:{google:1}},selectionMode:false,navigating:false,busy:false,document:{querySelector:()=>null},navigator:{get onLine(){return online}},canSync:()=>connected,publishNativeList(){},syncFailed:false,toast:m=>notes.push(m),sync:()=>{syncCalls++;return new Promise(resolve=>{complete=()=>{ctx.state.lastSync.google++;resolve()}})}});
 vm.runInContext(app.slice(app.indexOf('let pullSyncGesture='),app.indexOf('async function sync(){')),ctx);
 const event=(x,y)=>({touches:[{identifier:1,clientX:x,clientY:y}]});
 listeners.touchstart(event(20,10));listeners.touchmove(event(20,40));listeners.touchend();assert.equal(syncCalls,0);

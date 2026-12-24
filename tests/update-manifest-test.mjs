@@ -5,7 +5,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const workflow=read('.github/workflows/build-signed-release.yml');
+const workflow=read('.github/workflows/build-signed-release.yml').replace(/\r\n/g,'\n');
 const android=read('android/app/src/main/java/com/memento/notes/AppUpdater.java');
 const windows=read('desktop/src-tauri/src/updater.rs');
 const permanent='https://github.com/ykimran/Notepad/releases/latest/download/updates.json';
