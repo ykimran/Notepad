@@ -1587,6 +1587,11 @@ function scheduleSync(){
 let pullSyncGesture=null,pullSyncRunning=false;
 const pullSyncThreshold=76,pullSyncList=$('notes'),pullSyncIndicator=$('syncPull');
 function showPullSync(distance,running=false){
+ if(androidHost&&!nativeListPreview){
+  const offset=distance>0?Math.min(distance,pullSyncThreshold*1.5)*.65:running?48:0;
+  pullSyncList.classList.toggle('retracting-sync',distance===0);
+  pullSyncList.style.setProperty('--sync-pull',offset+'px');
+ }
  pullSyncIndicator.hidden=!running&&distance<12;
  pullSyncIndicator.classList.toggle('syncing',running);
  pullSyncIndicator.style.setProperty('--pull-turn',Math.min(1,distance/pullSyncThreshold)*300+'deg');

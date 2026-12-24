@@ -9,6 +9,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.Canvas
@@ -46,6 +49,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
@@ -288,6 +292,13 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
         }
     }
     LaunchedEffect(pullAllowed){if(!pullAllowed)pull=0f}
+    // Match the editor's resisted pull and spring return without relaying out the list.
+    val restingGap=with(density){48.dp.toPx()}
+    val indicatorHeight=with(density){42.dp.toPx()}
+    val listTarget=if(pull>0f)pull*.65f else if(model.refreshing)restingGap else 0f
+    val listOffset by animateFloatAsState(targetValue=listTarget,
+        animationSpec=if(pull>0f||!ValueAnimator.areAnimatorsEnabled())snap() else spring(dampingRatio=.8f,stiffness=500f),label="note pull return")
+    val displacedList=Modifier.graphicsLayer{translationY=listOffset.coerceAtLeast(0f)}
     val counts=remember(model.rows){model.rows.groupingBy{it.id}.eachCount()}
     val groups=remember(model.rows,trash){if(trash) listOf("Trash" to model.rows) else
         listOf("Pinned" to model.rows.filter { it.pinned }, "Notes" to model.rows.filterNot { it.pinned })}
@@ -329,14 +340,14 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
                 decorationBox={inner->Box(Modifier.padding(vertical=10.dp)){if(search.isEmpty())Label("Search notes",model.muted,16);inner()}})
         }
         Spacer(Modifier.height(16.dp))
-        Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(refreshConnection)){
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().nestedScroll(refreshConnection)){
         if(model.rows.isEmpty()){
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=48.dp),horizontalAlignment=Alignment.CenterHorizontally){
+            Column(Modifier.fillMaxSize().then(displacedList).verticalScroll(rememberScrollState()).padding(top=48.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 NotebookIcon("notes",model.muted,Modifier.size(32.dp));Spacer(Modifier.height(8.dp))
                 Label(if(search.isNotBlank())"No matching notes" else if(trash)"No deleted notes" else "No notes yet",model.muted,16)
             }
         }else{
-            LazyColumn(Modifier.fillMaxSize(),state=scroll,contentPadding=PaddingValues(bottom=if(model.updateVersion.isNotEmpty()&&!model.selecting)156.dp else if(model.selecting||trash)12.dp else 88.dp)) {
+            LazyColumn(Modifier.fillMaxSize().then(displacedList),state=scroll,contentPadding=PaddingValues(bottom=if(model.updateVersion.isNotEmpty()&&!model.selecting)156.dp else if(model.selecting||trash)12.dp else 88.dp)) {
                 groups.filter{it.second.isNotEmpty()}.forEachIndexed { i,(title,rows) ->
                     item(key="group-$title"){
                         Label(title,model.muted,13,Modifier.padding(top=if(i==0)4.dp else 16.dp,start=8.dp,bottom=8.dp),FontWeight.SemiBold)
@@ -367,8 +378,9 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
                 }
             }
         }
-        if(model.refreshing||pull>with(density){12.dp.toPx()}){
-            NativePullIndicator(model,model.refreshing,(pull/threshold).coerceIn(0f,1f),Modifier.align(Alignment.TopCenter).padding(top=3.dp))
+        if(model.refreshing||listOffset>with(density){8.dp.toPx()}){
+            NativePullIndicator(model,model.refreshing,(listOffset/(threshold*.65f)).coerceIn(0f,1f),
+                Modifier.align(Alignment.TopCenter).padding(top=3.dp).graphicsLayer{translationY=(listOffset-indicatorHeight).coerceAtMost(0f)})
         }
         }
     }
