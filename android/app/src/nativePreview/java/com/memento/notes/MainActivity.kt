@@ -250,8 +250,8 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
     }
     Image(painterResource(resource),contentDescription=null,modifier=modifier,colorFilter=ColorFilter.tint(color))
 }
-@Composable private fun ListAction(name:String,label:String,color:Color,enabled:Boolean=true,action:()->Unit){
-    Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription=label }
+@Composable private fun ListAction(name:String,label:String,color:Color,enabled:Boolean=true,modifier:Modifier=Modifier,action:()->Unit){
+    Box(modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription=label }
         .clickable(enabled=enabled,role=Role.Button,onClick=action),contentAlignment=Alignment.Center){
         NotebookIcon(name,if(enabled)color else color.copy(alpha=.4f))
     }
@@ -263,6 +263,7 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
     LaunchedEffect(model.underDrawer){if(!model.underDrawer&&search!=model.search)search=model.search}
     val scroll=key(model.folder){rememberLazyListState()}
     val trash=model.folder=="trash"
+    val moreBounds=remember{arrayOfNulls<Rect>(1)}
     val density=LocalDensity.current
     val threshold=with(density){76.dp.toPx()}
     var pull by remember(model.folder){mutableFloatStateOf(0f)}
@@ -326,7 +327,7 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
                 Spacer(Modifier.weight(1f))
                 ListAction("select","Select notes",model.accent,model.rows.isNotEmpty()){action("select","","",null)}
                 if(trash)ListAction("trash","Empty trash",model.danger,model.hasTrash){action("emptyTrash","","",null)}
-                ListAction("more","Folder options",model.accent){action("menu","","",null)}
+                ListAction("more","Folder options",model.accent,modifier=Modifier.onGloballyPositioned{moreBounds[0]=it.boundsInRoot()}){action("menu","","",moreBounds[0]?.top)}
             }
         }
         }
@@ -468,12 +469,13 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
             .clickable(interactionSource=remember{MutableInteractionSource()},indication=null){dismiss(-1)})
         val w=maxWidth
         val h=maxHeight
-        val top=menu.anchor?.top?.takeIf{it.isFinite()}?.let{with(density){it.toDp()}}
-        val surfaceHeight=68.dp
-        val anchored=menu.icons&&top!=null
-        val rowHeight=if(model.compact)48.dp else 60.dp
+        val compactFolder=menu.title=="Folder options"&&!menu.icons
+        val top=menu.anchor?.top?.takeIf{it.isFinite()}?.let{with(density){it.toDp()}}?:if(compactFolder)9.dp else null
+        val surfaceHeight=if(compactFolder)(menu.items.size*46+10).dp.coerceAtMost((h-24.dp).coerceAtLeast(60.dp)) else 68.dp
+        val anchored=(menu.icons||compactFolder)&&top!=null
+        val rowHeight=if(compactFolder)42.dp else if(model.compact)48.dp else 60.dp
         val y=if(anchored&&top!=null){if(top+rowHeight+8.dp+surfaceHeight+12.dp<=h)top+rowHeight+8.dp else (top-surfaceHeight-8.dp).coerceIn(12.dp,(h-surfaceHeight-12.dp).coerceAtLeast(12.dp))}else 0.dp
-        val shape=RoundedCornerShape(if(menu.icons)18.dp else 22.dp)
+        val shape=RoundedCornerShape(if(menu.icons||compactFolder)18.dp else 22.dp)
         val surface=Modifier.align(if(anchored)Alignment.TopEnd else Alignment.Center)
             .padding(horizontal=16.dp).offset(y=y)
             .graphicsLayer{alpha=progress.value;translationY=(1f-progress.value)*6.dp.toPx();scaleX=.98f+.02f*progress.value;scaleY=scaleX}
@@ -492,8 +494,10 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
                 }
             }
         }else{
-            Column(surface.widthIn(min=(w-48.dp).coerceIn(200.dp,390.dp)).heightIn(max=(h-48.dp).coerceAtLeast(120.dp))
-                .verticalScroll(rememberScrollState()).padding(20.dp)) {
+            val labeledSurface=if(compactFolder)surface.width(222.dp.coerceAtMost((w-32.dp).coerceAtLeast(48.dp))) else surface.widthIn(min=(w-48.dp).coerceIn(200.dp,390.dp))
+            Column(labeledSurface.heightIn(max=if(compactFolder)surfaceHeight else (h-48.dp).coerceAtLeast(120.dp))
+                .verticalScroll(rememberScrollState()).padding(if(compactFolder)5.dp else 20.dp)) {
+                if(!compactFolder){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Label(menu.title,model.ink,21,Modifier.weight(1f),FontWeight.Bold,maxLines=2)
                     Box(Modifier.clip(RoundedCornerShape(9.dp)).clickable{dismiss(-1)}.padding(10.dp)){
@@ -501,6 +505,7 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+                }
                 menu.items.forEachIndexed{index,item->
                     val color=if(item.danger)model.danger else model.accent
                     Row(Modifier.fillMaxWidth().heightIn(min=46.dp).clip(RoundedCornerShape(10.dp))

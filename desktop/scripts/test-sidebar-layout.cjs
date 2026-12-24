@@ -45,6 +45,16 @@ const server=http.createServer((req,res)=>{
   await page.goto('http://127.0.0.1:'+server.address().port);
   await page.waitForLoadState('networkidle');
   await page.waitForFunction(()=>document.body.dataset.desktop==='true'&&document.querySelector('#main').style.getPropertyValue('--notes-width')!=='');
+  await page.locator('#listMenu').click();
+  await page.locator('#menu.context-menu.editor-action-menu').waitFor({state:'visible'});
+  assert.deepEqual(await page.locator('#menuItems button').allTextContents(),['Sort by last edited','Sort by title']);
+  assert.equal(await page.locator('#menu .dialog-head button').isVisible(),false,'compact folder popup has no Close button');
+  await page.waitForTimeout(180);
+  const placement=await page.evaluate(()=>{const a=document.querySelector('#listMenu').getBoundingClientRect(),m=document.querySelector('#menuSurface').getBoundingClientRect();return {gap:m.top-a.bottom,right:m.right-a.right,width:m.width};});
+  assert.ok(placement.gap>=0&&placement.gap<=12,'folder popup appears below the menu button');
+  assert.ok(Math.abs(placement.right)<2&&placement.width<=200,'folder popup uses compact editor menu dimensions');
+  await page.locator('#menuItems button').filter({hasText:'Sort by last edited'}).click();
+  await page.locator('#menu').waitFor({state:'hidden'});
   await page.locator('#desktopRefresh').click();
   assert.match(await page.locator('#toast').textContent(),/Connect your cloud account/,'Windows Sync button gives disconnected feedback');
   await page.locator('#newNote').click();

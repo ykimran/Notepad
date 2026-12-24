@@ -370,7 +370,10 @@ window.mementoNativeListAction=(action,id,rev,anchorTop)=>{
  if(action==='search'){$('search').value=id;queueListRender();return;}
  if(action==='folders'){if(selectionMode){clearSelection();renderList();}else leaveEditor('folders');return;}
  if(action==='select'){beginSelection();return;}if(action==='selectAll'){toggleSelectAll();return;}if(action==='emptyTrash'){emptyTrash();return;}if(action==='bulkMove'){bulkMove();return;}if(action==='bulkRestore'){bulkRestore();return;}if(action==='bulkDelete'){bulkDelete();return;}
- if(action==='menu'){showListMenu();return;}
+ if(action==='menu'){
+  if(nativeListShown&&window.MementoNative.showNativeMenu){nativeMenuAnchor={id:'',rev:'',top:Number.isFinite(anchorTop)?anchorTop:null};try{showListMenu();}finally{nativeMenuAnchor=null;}}
+  else showListMenu();return;
+ }
  if(action==='create'){if(folder!=='trash')createNote();return;}
  const n=lastRenderedList.find(n=>n.id===id&&n.rev===rev);
  if(n&&(action==='open'||action==='actions')&&selectionMode){toggleSelection(n);return;}
@@ -961,7 +964,7 @@ function showMenu(title,items,icons=false,anchor=null){
  }
  menu.classList.remove('menu-ready','closing');
  clearMenuTip();$('menuTitle').textContent=title;menu.classList.toggle('icon-menu',icons);
- menu.classList.toggle('editor-action-menu',anchor===$('editorMenu')&&!icons);
+ menu.classList.toggle('editor-action-menu',!icons&&(anchor===$('editorMenu')||anchor===$('listMenu')));
  const surface=$('menuSurface');clearMenuFocus();surface.style.cssText='';
  const rect=anchor?.getBoundingClientRect();const anchored=!!(rect&&rect.width&&rect.height);menu.classList.toggle('context-menu',anchored);
  const m=$('menuItems');m.replaceChildren();
@@ -1028,7 +1031,7 @@ function showListMenu(){
    ['Delete folder',()=>deleteFolder(f.id),true,'trash']
   );
  }
- showMenu('Folder options',items);
+ showMenu('Folder options',items,false,$('listMenu'));
 }
 let range=null, activeCell=null;
 function cellFrom(node){const cell=(node?.nodeType===1?node:node?.parentElement)?.closest('td,th');return cell&&editor.contains(cell)?cell:null;}
