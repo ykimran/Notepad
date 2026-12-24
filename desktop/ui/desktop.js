@@ -1,6 +1,22 @@
 // Desktop-only adapter. No Android bridge impersonation and no unrestricted filesystem API.
 const invoke = window.__TAURI__.core.invoke;
 
+// Disable browser chrome menus on app surfaces, without stopping Notepad's own
+// note-row and toolbar context handlers. The WebView2 host filters text commands.
+export function bindContextMenus(doc){
+ doc.addEventListener('contextmenu',event=>{
+  if(event.defaultPrevented)return;
+  const target=event.target;
+  const field=target?.closest?.('input,textarea');
+  const textField=field&&(!field.type||['text','search','password','email','url','tel','number','textarea'].includes(field.type));
+  const selection=doc.getSelection?.();
+  const selected=selection&&!selection.isCollapsed&&selection.toString().length>0;
+  const copyable=target?.closest?.('#body,#accountEmailText');
+  if(target?.isContentEditable||textField||(copyable&&selected&&copyable.contains(selection.anchorNode)&&copyable.contains(selection.focusNode)))return;
+  event.preventDefault();
+ });
+}
+
 // A scroll event works for wheels, touchpads, keyboard navigation and scrollbar dragging.
 export function bindScrollIndicators(doc,timers={setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id)}){
  const pending=new WeakMap();
@@ -217,7 +233,7 @@ export const desktop = {
  info:{version:'0.21.0',portable:false,googleClientId:null},
  googleClientKey(configured=''){return String(configured||'').trim()||this.info.googleClientId||'';},
  isBundledGoogle(clientId){return !!this.info.googleClientId&&clientId===this.info.googleClientId;},
- async init(){this.info=await call('desktop_info');document.body.dataset.desktop='true';document.body.dataset.portable=String(this.info.portable);bindScrollIndicators(document);bindToolbarWheel(document);bindFolderToggle(document);bindPaneResize(document);const name=document.getElementById?.('desktopWindowName');if(name)name.textContent=this.info.portable?'Notepad (Portable)':'Notepad';},
+ async init(){this.info=await call('desktop_info');document.body.dataset.desktop='true';document.body.dataset.portable=String(this.info.portable);bindContextMenus(document);bindScrollIndicators(document);bindToolbarWheel(document);bindFolderToggle(document);bindPaneResize(document);const name=document.getElementById?.('desktopWindowName');if(name)name.textContent=this.info.portable?'Notepad (Portable)':'Notepad';},
  async read(){const data=await call('desktop_read');return data===null?null:JSON.parse(data);},
  write(notebook){return call('desktop_write',{notebook:JSON.stringify(notebook)});},
  open(url){return call('desktop_open_url',{url});},

@@ -5,6 +5,8 @@ mod storage;
 mod updater;
 mod folder_auth;
 mod note_vault;
+#[cfg(windows)]
+mod context_menu;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use oauth::{Auth, Token};
 use serde::Serialize;
@@ -168,7 +170,7 @@ fn main() {
             let profile=dir.join("webview");
             std::fs::create_dir_all(&profile)?;
             app.manage(Desktop{storage:Arc::new(store),auth:Arc::new(Auth::new(portable,&dir)),portable,closing:AtomicBool::new(false),updater:Arc::new(updater::Updater::new()),note_vault:Arc::new(note_vault::Vault::new(&dir))});
-            WebviewWindowBuilder::new(app,"main",WebviewUrl::App("index.html".into()))
+            let window=WebviewWindowBuilder::new(app,"main",WebviewUrl::App("index.html".into()))
                 .title(if portable {"Notepad (Portable)"} else {"Notepad"})
                 .decorations(false)
                 .shadow(true)
@@ -179,6 +181,8 @@ fn main() {
                 .on_navigation(|url| url.port().is_none() && ((url.scheme()=="tauri" && url.host_str()==Some("localhost")) || (matches!(url.scheme(),"http"|"https") && url.host_str()==Some("tauri.localhost"))))
                 .on_new_window(|_,_|tauri::webview::NewWindowResponse::Deny)
                 .build()?;
+            #[cfg(windows)]
+            context_menu::install(&window)?;
             Ok(())
         })
         .on_window_event(|window,event| {

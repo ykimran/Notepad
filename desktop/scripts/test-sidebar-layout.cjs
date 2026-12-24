@@ -215,6 +215,18 @@ const server=http.createServer((req,res)=>{
   assert.ok(Math.abs(await width()-expanded)<1);
   await page.locator('#notes .note-row').first().click();
   await verifyTables();
+  // DOM-level context policy in the actual desktop app; native commands are
+  // exercised separately by Rust menu-policy tests.
+  const contextAllowed=async selector=>page.locator(selector).first().evaluate(el=>el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2})));
+  assert.equal(await contextAllowed('#title'),true,'title editing menu allowed');
+  assert.equal(await contextAllowed('#body'),true,'note editing menu allowed');
+  assert.equal(await contextAllowed('#search'),true,'search editing menu allowed');
+  assert.equal(await contextAllowed('#editorModified'),false,'no browser menu over note metadata');
+  assert.equal(await contextAllowed('#notes'),false,'no browser menu over list backdrop');
+  await page.locator('#notes .note-open').first().click({button:'right'});
+  await page.locator('#menu').waitFor({state:'visible'});
+  await page.keyboard.press('Escape');
+  await page.locator('#menu').waitFor({state:'hidden'});
   // All settings sections and the standalone settings dialogs must behave as UI, not document content.
   await page.locator('#settingsBtn').click();
   const settingsLabels=await page.locator('#settingsTitle,#settingsMenu button span,#settings [data-settings] h3,#settings .settings-description,#settings .font-preview,#settings .settings-changelog h4,#account h2,#account .muted,#toolbarConfig h2,#toolbarConfig h3,#toolbarConfig .muted,#whatsNewDialog h2,#whatsNewVersion').evaluateAll(elements=>elements.map(el=>[el.textContent.trim(),getComputedStyle(el).userSelect]));

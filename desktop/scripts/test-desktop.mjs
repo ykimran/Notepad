@@ -17,7 +17,7 @@ globalThis.window={__TAURI__:{core:{invoke:async(name,args={})=>{
  if(name==='desktop_clear_auth')return;
  throw Error('Unexpected command '+name);
 }}},dispatchEvent(){}};
-const {desktop,bindScrollIndicators,bindToolbarWheel,fitPaneWidths,resizePaneWidth,bindPaneResize,bindFolderToggle,wideSidebar,bindSettingsMouseBack,desktopShortcut,keyboardShortcuts,bindDesktopShortcuts}=await import('../frontend/desktop.js');
+const {desktop,bindScrollIndicators,bindToolbarWheel,fitPaneWidths,resizePaneWidth,bindPaneResize,bindFolderToggle,wideSidebar,bindSettingsMouseBack,desktopShortcut,keyboardShortcuts,bindDesktopShortcuts,bindContextMenus}=await import('../frontend/desktop.js');
 await desktop.init();assert.equal(document.body.dataset.portable,'true');assert.equal(await desktop.read(),null);
 await desktop.write({schema:1,device:'test',prefs:{},records:{id:{kind:'note'}}});
 assert.equal((await desktop.read()).records.id.kind,'note');
@@ -279,3 +279,21 @@ console.log('PASS smaller Windows contextual buttons and hover/keyboard labels')
 assert.match(css,/body\[data-desktop=true\] #editorSyncBadge\{display:none\}/);
 assert.doesNotMatch(css,/#folderSyncBadge\{display:none\}/);
 console.log('PASS desktop shows only the folders sync indicator');
+
+let contextHandler;
+let contextSelection=null;
+bindContextMenus({addEventListener(type,handler){assert.equal(type,'contextmenu');contextHandler=handler;},getSelection:()=>contextSelection});
+const contextEvent=(target,defaultPrevented=false)=>({target,defaultPrevented,preventDefault(){this.defaultPrevented=true;}});
+const plain={closest:()=>null};
+assert.equal((()=>{const e=contextEvent(plain);contextHandler(e);return e.defaultPrevented;})(),true);
+for(const target of [{isContentEditable:true}, {closest:selector=>selector==='input,textarea'?{type:'text'}:null}]){
+ const event=contextEvent(target);contextHandler(event);assert.equal(event.defaultPrevented,false);
+}
+const alreadyHandled=contextEvent(plain,true);contextHandler(alreadyHandled);assert.equal(alreadyHandled.defaultPrevented,true);
+const email={contains:node=>node==='email'};
+const selectedEmail={closest:selector=>selector==='#body,#accountEmailText'?email:null};
+contextSelection={isCollapsed:false,toString:()=> 'connected@example.com',anchorNode:'email',focusNode:'email'};
+const copyEvent=contextEvent(selectedEmail);contextHandler(copyEvent);assert.equal(copyEvent.defaultPrevented,false);
+contextSelection.focusNode='outside';
+const mismatched=contextEvent(selectedEmail);contextHandler(mismatched);assert.equal(mismatched.defaultPrevented,true);
+console.log('PASS Windows context menu suppression preserves editing, selected email and app handlers');

@@ -2,6 +2,19 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.22",
+  "date": "2026-12-24",
+  "notes": [
+    "Android and Windows: show note dates as Created 1 May 2024 and Modified 30 Aug 2024.",
+    "Android: notes follow your finger during pull-to-refresh and spring back; reduce formatting-toolbar flashing and table-cell selection stutter.",
+    "Android and Windows: table alignment icons (left, center, right) and four direct row/column insertion actions; Windows supports Ctrl+L, Ctrl+E and Ctrl+R, with hover labels.",
+    "Android and Windows: zoom full-screen image previews with pinch gestures on Android or the mouse wheel on Windows.",
+    "Android and Windows: use compact anchored folder and note menus, with tighter right-side spacing and existing vertical and left padding.",
+    "Android and Windows: the connected account email has a green tick, Connected is capitalized, and all settings pages and related dialogs prevent accidental text selection while keeping text fields and the email selectable.",
+    "Windows: replace the unwanted browser right-click options with native editing commands in editable text; keep Notepad’s own note actions and suppress browser menus elsewhere."
+  ]
+},
+{
   "tag": "v0.21.2",
   "date": "2026-12-24",
   "notes": [
@@ -304,6 +317,12 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.22.0':[
+  {icon:'table',title:'Better table editing',description:'Align text and insert rows or columns directly from the table toolbar.'},
+  {icon:'image',title:'Zoom image previews',description:'Pinch on Android or scroll the mouse wheel on Windows to inspect photos.'},
+  {icon:'refresh',title:'Smoother gestures',description:'Notes follow your finger when pulling to refresh on Android.'},
+  {icon:'palette',title:'Cleaner menus and settings',description:'Compact menus, cleaner timestamps, a connected account checkmark and only useful note editing actions on Windows.'}
+ ],
  '0.21.2':[
   {icon:'palette',title:'Smoother Android startup',description:'Your saved theme and notes appear together. The sidebar and keyboard feel more consistent.'},
   {icon:'refresh',title:'Sync when you need it',description:'Pull down on Android or tap Sync now on Windows to refresh your notes.'},

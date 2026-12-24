@@ -1,6 +1,6 @@
 [package]
 name = "notepad-desktop"
-version = "0.21.2"
+version = "0.22.0"
 description = "Notepad for Windows"
 edition = "2021"
 license = "MIT"
@@ -9,7 +9,7 @@ license = "MIT"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "~2.13.1", features = [] }
 tauri-plugin-dialog = "2"
 rusqlite = { version = "0.32", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
@@ -23,6 +23,8 @@ url = "2"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 
 [target.'cfg(windows)'.dependencies]
+# Match the WebView2 COM ABI used by the pinned Tauri minor release.
+webview2-com = "0.39"
 keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
 windows = { version = "0.62.2", features = ["Security_Credentials_UI", "Win32_Foundation", "Win32_System_WinRT", "Win32_UI_WindowsAndMessaging"] }
 windows-future = "0.3.2"
