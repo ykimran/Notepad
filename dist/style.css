@@ -456,7 +456,7 @@ body[data-density=compact] #notes .note-row.title-only{min-height:44px}
 body[data-density=compact] #notes .note-row.title-only .note-open{padding-block:5px}
 
 /* Opened-note actions use a compact labeled column rather than an icon strip. */
-#menu.editor-action-menu #menuSurface{width:min(222px,calc(100% - 24px));padding:5px;max-height:calc(100dvh - 24px);overflow:auto}
+#menu.editor-action-menu #menuSurface{width:max-content;max-width:calc(100% - 24px);padding:5px;max-height:calc(100dvh - 24px);overflow:auto}
 #menu.editor-action-menu .dialog-head{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #menu.editor-action-menu #menuItems{display:flex;flex-direction:column;gap:0}
 #menu.editor-action-menu #menuItems button{min-height:46px;justify-content:flex-start;padding:10px 12px;border-radius:10px;white-space:normal;font-weight:500}

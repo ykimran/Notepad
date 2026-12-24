@@ -494,7 +494,7 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
                 }
             }
         }else{
-            val labeledSurface=if(compactFolder)surface.width(222.dp.coerceAtMost((w-32.dp).coerceAtLeast(48.dp))) else surface.widthIn(min=(w-48.dp).coerceIn(200.dp,390.dp))
+            val labeledSurface=if(compactFolder)surface.widthIn(max=(w-32.dp).coerceAtLeast(48.dp)).width(IntrinsicSize.Max) else surface.widthIn(min=(w-48.dp).coerceIn(200.dp,390.dp))
             Column(labeledSurface.heightIn(max=if(compactFolder)surfaceHeight else (h-48.dp).coerceAtLeast(120.dp))
                 .verticalScroll(rememberScrollState()).padding(if(compactFolder)5.dp else 20.dp)) {
                 if(!compactFolder){

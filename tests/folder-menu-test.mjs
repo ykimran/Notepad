@@ -29,3 +29,10 @@ assert.match(nativeSource,/val anchored=\(menu.icons\|\|compactFolder\)&&top!=nu
 assert.match(nativeSource,/action\("menu","","",moreBounds\[0\]\?\.top\)/);
 assert.match(nativeSource,/if\(!compactFolder\)\{\s*Row/);
 console.log('PASS anchored compact folder menus on desktop/WebView and native Android wiring');
+
+const css=readFileSync(new URL('../dist/style.css',import.meta.url),'utf8');
+const desktop=readFileSync(new URL('../desktop/ui/desktop.css',import.meta.url),'utf8');
+assert.match(css,/#menu\.editor-action-menu #menuSurface\{width:max-content;max-width:calc\(100% - 24px\)/);
+assert.doesNotMatch(desktop,/#menu\.editor-action-menu #menuSurface\{[^}]*\bwidth:/);
+assert.match(nativeSource,/surface\.widthIn\(max=\(w-32\.dp\)\.coerceAtLeast\(48\.dp\)\)\.width\(IntrinsicSize\.Max\)/);
+console.log('PASS compact menus shrink to content and preserve viewport limits');

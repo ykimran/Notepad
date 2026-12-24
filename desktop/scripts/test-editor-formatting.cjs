@@ -40,6 +40,12 @@ async function exercise(browser,platform){
   }else await page.waitForFunction(()=>document.body.dataset.desktop==='true');
   await page.locator('#newNote').click();
   await page.locator('#title').fill('Formatting regression');
+  await page.locator('#editorMenu').click();
+  await page.locator('#menu.context-menu.editor-action-menu').waitFor({state:'visible'});
+  const menuGap=await page.evaluate(()=>{const right=document.querySelector('#menuSurface').getBoundingClientRect().right;return right-Math.max(...[...document.querySelectorAll('#menuItems button')].map(el=>{const r=document.createRange();r.selectNodeContents(el);return r.getBoundingClientRect().right;}));});
+  assert.ok(menuGap<30,'editor popup fits longest action label without wasted width');
+  await page.keyboard.press('Escape');await page.locator('#menu').waitFor({state:'hidden'});
+
   if(mobile){
    await page.evaluate(()=>{window.mementoKeyboardChanged(true);window.mementoKeyboardChanged(false);});
    await page.waitForTimeout(130);

@@ -53,6 +53,8 @@ const server=http.createServer((req,res)=>{
   const placement=await page.evaluate(()=>{const a=document.querySelector('#listMenu').getBoundingClientRect(),m=document.querySelector('#menuSurface').getBoundingClientRect();return {gap:m.top-a.bottom,right:m.right-a.right,width:m.width};});
   assert.ok(placement.gap>=0&&placement.gap<=12,'folder popup appears below the menu button');
   assert.ok(Math.abs(placement.right)<2&&placement.width<=200,'folder popup uses compact editor menu dimensions');
+  const contentGap=await page.evaluate(()=>{const right=document.querySelector('#menuSurface').getBoundingClientRect().right;return right-Math.max(...[...document.querySelectorAll('#menuItems button')].map(el=>{const r=document.createRange();r.selectNodeContents(el);return r.getBoundingClientRect().right;}));});
+  assert.ok(contentGap<27,'compact folder menu fits its longest label');
   await page.locator('#menuItems button').filter({hasText:'Sort by last edited'}).click();
   await page.locator('#menu').waitFor({state:'hidden'});
   await page.locator('#desktopRefresh').click();
