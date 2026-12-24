@@ -91,7 +91,10 @@ export const keyboardShortcuts=[
  {action:'settings',label:'Open Settings',keys:['Ctrl + ,'],key:',',ctrl:true},
  {action:'sidebar',label:'Show or hide folders',keys:['Ctrl + Shift + B'],key:'b',ctrl:true,shift:true},
  {label:'Undo editing',keys:['Ctrl + Z']},
- {label:'Redo editing',keys:['Ctrl + Y','Ctrl + Shift + Z']}
+ {label:'Redo editing',keys:['Ctrl + Y','Ctrl + Shift + Z']},
+ {label:'Align table cell left',keys:['Ctrl + L']},
+ {label:'Align table cell center',keys:['Ctrl + E']},
+ {label:'Align table cell right',keys:['Ctrl + R']}
 ];
 export function desktopShortcut(event){
  if(event.defaultPrevented||event.repeat||event.isComposing||event.altKey)return null;

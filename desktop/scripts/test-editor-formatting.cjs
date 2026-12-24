@@ -40,7 +40,17 @@ async function exercise(browser,platform){
   }else await page.waitForFunction(()=>document.body.dataset.desktop==='true');
   await page.locator('#newNote').click();
   await page.locator('#title').fill('Formatting regression');
-  if(mobile)await page.evaluate(()=>window.mementoKeyboardChanged(true));
+  if(mobile){
+   await page.evaluate(()=>{window.mementoKeyboardChanged(true);window.mementoKeyboardChanged(false);});
+   await page.waitForTimeout(130);
+   assert.equal(await page.locator('#tools').evaluate(e=>e.classList.contains('keyboard-visible')),false);
+   await page.evaluate(()=>window.mementoKeyboardChanged(true));
+   await page.waitForFunction(()=>document.querySelector('#tools').classList.contains('keyboard-visible'));
+   await page.evaluate(()=>window.mementoKeyboardChanged(false));await page.waitForTimeout(30);
+   assert.ok(await page.locator('#tools').evaluate(e=>e.classList.contains('keyboard-visible')));
+   await page.evaluate(()=>window.mementoKeyboardChanged(true));await page.waitForTimeout(140);
+   assert.ok(await page.locator('#tools').evaluate(e=>e.classList.contains('keyboard-visible')));
+  }
   const body=page.locator('#body');
   const setBody=async html=>body.evaluate((e,html)=>{e.focus();e.innerHTML=html;e.dispatchEvent(new InputEvent('input',{bubbles:true}));const r=document.createRange();r.selectNodeContents(e);r.collapse(false);getSelection().removeAllRanges();getSelection().addRange(r);},html);
   const select=async(text,start=0,end=text.length)=>body.evaluate((e,{text,start,end})=>{
@@ -88,6 +98,24 @@ async function exercise(browser,platform){
   if(mobile)await page.evaluate(()=>window.mementoKeyboardChanged(true));
   assert.deepEqual(await marks('Pasted marks'),{bold:true,italic:true,underline:true,strike:true});
   assert.equal((await marks('Deleted text')).strike,true);
+  // Table alignment controls preserve caret, apply to the selected cell, and survive sanitization.
+  await setBody('<table><tbody><tr><td>Align me</td><td>Other cell</td></tr></tbody></table>');
+  await select('Align me',3,3);
+  await page.locator('#tableTools').waitFor({state:'visible'});
+  const first=body.locator('td').first(),other=body.locator('td').nth(1);
+  await page.locator('#cellAlignCenter').click();
+  assert.equal(await first.evaluate(e=>e.style.textAlign),'center');
+  assert.equal(await page.locator('#cellAlignCenter').getAttribute('aria-pressed'),'true');
+  if(!mobile)await page.keyboard.press('Control+r');else await page.locator('#cellAlignRight').tap();
+  assert.equal(await first.evaluate(e=>e.style.textAlign),'right');
+  if(!mobile)await page.keyboard.press('Control+l');else await page.locator('#cellAlignLeft').tap();
+  assert.equal(await first.evaluate(e=>e.style.textAlign),'left');assert.equal(await other.evaluate(e=>e.style.textAlign),'');
+  if(!mobile){await page.keyboard.press('Control+e');assert.equal(await first.evaluate(e=>e.style.textAlign),'center');}
+  else await page.locator('#cellAlignCenter').tap();
+  await page.locator('#done').click();
+  await page.locator('#notes .note-open').filter({hasText:'Formatting regression'}).click();
+  assert.equal(await body.locator('td').first().evaluate(e=>e.style.textAlign),'center','alignment persists after save/reopen');
+  if(mobile)await page.evaluate(()=>window.mementoKeyboardChanged(true));
   await setBody('<div>List item</div>');await select('List item');await press('bullets');
   await page.waitForSelector('#body ul li');await active('bullets',true);
   await press('numbered');await page.waitForSelector('#body ol li');await active('numbered',true);

@@ -30,6 +30,13 @@ body.dark.amoled{--bg:#000;--panel:#000;--paper:#000;--line:#303030;--hover:#151
 #body td.table-active,#body th.table-active{outline:2px solid var(--accent);outline-offset:-2px;background:var(--hover)}
 #tableTools{display:flex;align-items:center;gap:5px;padding:5px 0 7px;border-top:1px solid var(--line);flex-shrink:0;font-size:13px}
 #tableTools span{color:var(--muted);margin-right:auto}
+#tableTools{overflow-x:auto;scrollbar-width:none}
+#tableTools::-webkit-scrollbar{display:none}
+#tableTools .table-align{display:flex;align-items:center;flex-shrink:0;gap:1px;padding-right:4px;border-right:1px solid var(--line)}
+#tableTools .table-align button{display:grid;place-items:center;min-width:38px;width:38px;padding:5px;flex-shrink:0}
+#tableTools .table-align button.format-active{background:var(--tint);color:var(--on-tint)}
+#tableTools .table-align button svg{width:19px;height:19px}
+@media(max-width:440px){#tableTools>span{display:none}#tableTools{gap:3px}#tableTools>button{padding-inline:5px}}
 #tableTools button{color:var(--accent);border-radius:8px;font-weight:650;padding:8px;min-height:40px;white-space:nowrap}
 #tableMore{min-width:42px;display:grid;place-items:center}
 
@@ -107,8 +114,8 @@ body[data-android=true] .photo-open img{max-height:var(--photo-height-limit,66dv
 
 /* Keyboard editing: scroll only the tool strip, never the pinned history controls. */
 #tools{gap:0;position:relative;flex-shrink:0;min-width:0;min-height:48px;padding:3px 0 3px}
-#tools.keyboard-only{max-height:0;min-height:0;padding:0;border-top-width:0;opacity:0;overflow:hidden;pointer-events:none}
-#tools.keyboard-only.keyboard-visible{max-height:52px;min-height:48px;padding:3px 0;border-top-width:1px;opacity:1;overflow:visible;pointer-events:auto}
+#tools.keyboard-only{max-height:0;min-height:0;padding:0;border-top-width:0;opacity:0;visibility:hidden;overflow:hidden;pointer-events:none}
+#tools.keyboard-only.keyboard-visible{max-height:52px;min-height:48px;padding:3px 0;border-top-width:1px;opacity:1;visibility:visible;overflow:visible;pointer-events:auto}
 #toolScroll{display:flex;align-items:center;flex:1;min-width:0;gap:1px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain}
 #toolScroll::-webkit-scrollbar{display:none}
 #tools button{width:40px;min-width:40px;min-height:42px;padding:6px;flex:0 0 40px;border-radius:11px;touch-action:pan-x}
@@ -118,7 +125,6 @@ body[data-android=true] .photo-open img{max-height:var(--photo-height-limit,66dv
 #tools .history-actions button{touch-action:manipulation}
 #toolbarTip{position:fixed;left:50%;transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--paper);padding:8px 12px;border-radius:11px;font-size:13px;pointer-events:none;white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){
- #tools.keyboard-only{transition:opacity 100ms ease}
  #tools .format-active{transition:background-color 100ms ease}
 }
 #toolbarConfig{width:min(540px,100%);height:min(720px,100dvh);max-height:100dvh;border-radius:22px;padding:18px;overflow:hidden}
