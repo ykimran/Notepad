@@ -57,7 +57,20 @@ public class NotesHostActivity extends ComponentActivity {
     protected FrameLayout root;
     private ValueCallback<Uri[]> fileCallback;
     private Export pendingExport;
-    private SharedPreferences prefs;
+    private SharedPreferences prefs,startupPrefs;
+    private boolean startupRevealed=false;
+    private android.widget.TextView startupError;
+    private final Runnable startupTimeout=()->{
+        if(startupRevealed||isDestroyed()||web==null)return;
+        startupError=new android.widget.TextView(this);
+        startupError.setText("Notepad is taking longer than expected. Tap to retry.");
+        startupError.setTextColor(this.systemBarDark?Color.WHITE:Color.BLACK);
+        startupError.setGravity(android.view.Gravity.CENTER);
+        startupError.setPadding(32,24,32,24);
+        startupError.setClickable(true);
+        startupError.setOnClickListener(v->recreate());
+        root.addView(startupError,new FrameLayout.LayoutParams(-1,-1));
+    };
     private NoteUnlockVault noteVault;
     private AppUpdater updater;
     private AppLock appLock;
@@ -118,8 +131,16 @@ public class NotesHostActivity extends ComponentActivity {
         super.onCreate(saved);
         prefs=getSharedPreferences("memento-authorizations",MODE_PRIVATE);
         noteVault=new NoteUnlockVault(this);updater=new AppUpdater(this);
+        startupPrefs=getSharedPreferences("notepad.startup-appearance",MODE_PRIVATE);
+        // This is a launch-only mirror. IndexedDB remains authoritative for
+        // preferences and notes. Unknown/upgrading installs use a dark neutral
+        // background rather than flashing a guessed light notebook.
+        String mode=startupPrefs.getString("mode","");
+        systemBarDark=mode.isEmpty()||"dark".equals(mode)||("system".equals(mode)&&systemDark());
+        systemBarBase=systemBarDark?(startupPrefs.getBoolean("amoled",false)?Color.BLACK:0xFF202521):0xFFFCFCFA;
         root=new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(245,246,243));
+        root.setBackgroundColor(systemBarBase);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(systemBarBase));
         FrameLayout shell=new FrameLayout(this);shell.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(shell);
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
@@ -139,8 +160,11 @@ public class NotesHostActivity extends ComponentActivity {
                 }
             });
         }
-        if(Build.VERSION.SDK_INT<30)getWindow().setNavigationBarColor(Color.rgb(245,246,243));
-        web=new WebView(this);if(BuildConfig.NATIVE_LIST_PREVIEW)web.setBackgroundColor(Color.TRANSPARENT);root.addView(web,new FrameLayout.LayoutParams(-1,-1));
+        refreshSystemBars();
+        web=new WebView(this);
+        // Keep WebView attached and drawing, but never expose uninitialized HTML.
+        web.setBackgroundColor(BuildConfig.NATIVE_LIST_PREVIEW?Color.TRANSPARENT:systemBarBase);
+        web.setAlpha(0f);root.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(true);
         s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);
@@ -185,6 +209,8 @@ public class NotesHostActivity extends ComponentActivity {
             }
         });
         appLock=new AppLock(this,shell,root);
+        appLock.updateAppearance(systemBarBase,systemBarDark);
+        root.postDelayed(startupTimeout,20_000);
         web.loadUrl(ORIGIN+"index.html");
         if(saved==null)receiveShare(getIntent());
     }
@@ -441,6 +467,25 @@ public class NotesHostActivity extends ComponentActivity {
             runOnUiThread(()->{if(!isDestroyed())Toast.makeText(NotesHostActivity.this,text,Toast.LENGTH_SHORT).show();});
         }
 
+        @JavascriptInterface public void cacheStartupAppearance(String mode,boolean amoled){
+            if(!"light".equals(mode)&&!"dark".equals(mode)&&!"system".equals(mode))return;
+            startupPrefs.edit().putString("mode",mode).putBoolean("amoled",amoled).apply();
+        }
+        @JavascriptInterface public void startupReady(){
+            runOnUiThread(()->{
+                if(isDestroyed()||web==null||startupRevealed)return;
+                // Wait for the compositor, not merely onPageFinished: that
+                // callback can occur before the loaded notebook is painted.
+                web.postVisualStateCallback(1,new WebView.VisualStateCallback(){
+                    @Override public void onComplete(long requestId){
+                        if(isDestroyed()||web==null||startupRevealed)return;
+                        startupRevealed=true;root.removeCallbacks(startupTimeout);
+                        if(startupError!=null){root.removeView(startupError);startupError=null;}
+                        web.setAlpha(1f);
+                    }
+                });
+            });
+        }
         @JavascriptInterface public void setAppearance(String background,boolean dark){
             if(background==null||!background.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?"))return;
             final String hex=background.length()==4?"#"+background.charAt(1)+background.charAt(1)+background.charAt(2)+background.charAt(2)+background.charAt(3)+background.charAt(3):background;
@@ -490,6 +535,6 @@ public class NotesHostActivity extends ComponentActivity {
         if(request==SAVE_FILE){Export export=pendingExport;pendingExport=null;if(export==null)return;if(result!=RESULT_OK||data==null||data.getData()==null){export.file.delete();return;}Uri destination=data.getData();executor.execute(()->{boolean ok=false;try(InputStream in=new FileInputStream(export.file);OutputStream out=getContentResolver().openOutputStream(destination,"w")){if(out==null)throw new IOException();byte[] buffer=new byte[64*1024];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);ok=true;}catch(Exception e){}finally{export.file.delete();}boolean success=ok;runOnUiThread(()->Toast.makeText(this,success?"File saved":"Could not save file",Toast.LENGTH_SHORT).show());});}
     }
     @Override public void onBackPressed(){if(appLock!=null&&appLock.locked()){moveTaskToBack(true);return;}if(web!=null)web.evaluateJavascript("window.mementoBack&&window.mementoBack()",result->{if(!"true".equals(result))super.onBackPressed();});else super.onBackPressed();}
-    @Override public void onDestroy(){if(appLock!=null)appLock.destroy();if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
+    @Override public void onDestroy(){if(root!=null)root.removeCallbacks(startupTimeout);if(appLock!=null)appLock.destroy();if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
 }
 

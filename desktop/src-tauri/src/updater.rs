@@ -10,6 +10,7 @@ const MANIFEST:&str="https://github.com/ykimran/Notepad/releases/latest/download
 const MAX_MANIFEST:u64=64_000;
 const DOWNLOAD:&str="https://github.com/ykimran/Notepad/releases/download/";
 const MAX_EXE:u64=128*1024*1024;
+const MAX_ATTEMPTS:u32=3;
 #[derive(Deserialize)]
 struct Manifest { schema:u32, tag_name:String, version_code:u32, assets:Vec<Asset> }
 #[derive(Clone,Deserialize)]
@@ -74,6 +75,29 @@ fn verify(path:&Path,update:&Update)->Result<(),String>{
     if count!=update.size || format!("sha256:{:x}",digest.finalize())!=update.digest{return Err("Update checksum mismatch. Download again.".into())}
     Ok(())
 }
+fn download_once(path:&Path,update:&Update,progress:&impl Fn(Progress))->Result<(),(String,bool)>{
+    let mut response=client().map_err(|e|(e,false))?.get(&update.url)
+        .header("Cache-Control","no-cache").send()
+        .map_err(|e|("Could not download update.".to_string(),!e.is_redirect()&&!e.is_builder()))?;
+    if !response.status().is_success(){
+        let code=response.status().as_u16();
+        return Err((format!("Update download failed ({code})."),matches!(code,403|408|429|500..=599)))
+    }
+    let mut file=File::create(path).map_err(|_|("Could not save the update.".to_string(),false))?;
+    let mut buffer=[0u8;65536];let mut received=0u64;let mut last=0;
+    progress(Progress{received,total:update.size});
+    loop{
+        let n=response.read(&mut buffer).map_err(|_|("Update download interrupted.".to_string(),true))?;
+        if n==0{break}received+=n as u64;
+        if received>update.size{return Err(("Unexpected update size.".to_string(),false))}
+        file.write_all(&buffer[..n]).map_err(|_|("Could not save the update.".to_string(),false))?;
+        let percent=received*100/update.size;
+        if percent>last{last=percent;progress(Progress{received,total:update.size});}
+    }
+    file.sync_all().map_err(|_|("Could not save the update.".to_string(),false))?;drop(file);
+    verify(path,update).map_err(|message|{let retryable=message.starts_with("Update checksum mismatch");(message,retryable)})?;
+    Ok(())
+}
 impl Updater {
     pub fn new()->Self{Self{pending:Mutex::new(None),ready:Mutex::new(None)}}
     pub fn check(&self,portable:bool)->Result<Option<Update>,String>{
@@ -93,20 +117,18 @@ impl Updater {
         let update=self.pending.lock().map_err(|_|"Updater unavailable.")?.as_ref().filter(|u|u.version==version).cloned().ok_or("Check for updates again.")?;
         let dir=Builder::new().prefix("notepad-update-").tempdir().map_err(|_|"Could not create update folder.")?;
         let path=dir.path().join("Notepad-update.exe");
-        let mut response=client()?.get(&update.url).send().and_then(|r|r.error_for_status()).map_err(|_|"Could not download update. Try again.")?;
-        let mut file=File::create(&path).map_err(|_|"Could not save the update.")?;
-        let mut buffer=[0u8;65536];let mut received=0u64;let mut last=0;
-        progress(Progress{received,total:update.size});
-        loop{
-            let n=response.read(&mut buffer).map_err(|_|"Update download interrupted. Try again.")?;
-            if n==0{break}received+=n as u64;
-            if received>update.size{return Err("Unexpected update size.".into())}
-            file.write_all(&buffer[..n]).map_err(|_|"Could not save the update.")?;
-            let percent=received*100/update.size;
-            if percent>last{last=percent;progress(Progress{received,total:update.size});}
+        // Bounded retries always start at byte zero and follow a fresh
+        // official asset redirect. An unsafe URL or disk error is terminal.
+        for attempt in 1..=MAX_ATTEMPTS {
+            match download_once(&path,&update,&progress) {
+                Ok(())=>break,
+                Err((message,retryable))=>{
+                    let _=fs::remove_file(&path);
+                    if !retryable||attempt==MAX_ATTEMPTS{return Err(message)}
+                    std::thread::sleep(Duration::from_secs(attempt.into()));
+                }
+            }
         }
-        file.sync_all().map_err(|_|"Could not save the update.")?;drop(file);
-        verify(&path,&update)?;
         *self.ready.lock().map_err(|_|"Updater unavailable.")?=Some(Prepared{dir,path,update});
         Ok(())
     }

@@ -198,6 +198,20 @@ const server=http.createServer((req,res)=>{
    return target&&entries.some(([,r])=>r.kind==='note'&&r.heads[0].value.folder===target[0]&&r.heads[0].value.body.includes('Controller 8'));
   });
   await destination.click();
+  const allNotes=page.locator('#folderRows .folder-row').filter({hasText:'All Notes'});
+  await page.locator('#notes .note-open').first().dragTo(allNotes);
+  await page.waitForFunction(()=>{
+   const records=Object.values(JSON.parse(localStorage.getItem('test-notebook')).records);
+   return records.some(r=>r.kind==='note'&&r.heads[0].value.folder===''&&r.heads[0].value.body.includes('Controller 8'));
+  });
+  await allNotes.click();
+  await page.locator('#notes .note-open').first().dragTo(destination);
+  await page.waitForFunction(()=>{
+   const records=Object.entries(JSON.parse(localStorage.getItem('test-notebook')).records);
+   const target=records.find(([,r])=>r.kind==='folder'&&r.heads[0].value.name==='Drop destination');
+   return target&&records.some(([,r])=>r.kind==='note'&&r.heads[0].value.folder===target[0]&&r.heads[0].value.body.includes('Controller 8'));
+  });
+  await destination.click();
   await page.locator('#notes .note-row').first().click();
   // Right-click note list actions stay compact, while editor actions are labeled.
   await page.locator('#notes .note-open').first().click({button:'right'});
@@ -293,3 +307,4 @@ const server=http.createServer((req,res)=>{
 
  }finally{await browser?.close();server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
+

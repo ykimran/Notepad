@@ -152,7 +152,7 @@ function renderFolders(){
  if(key===lastFoldersKey&&nav.childElementCount)return;
  lastFoldersKey=key;const scrollTop=nav.scrollTop;nav.replaceChildren();
  const rowButton=row=>{const b=el('button','folder-row'+(folder===row.id?' active':''));b.innerHTML=icon(row.icon);b.append(el('span','folder-name',row.name),el('span','count',folderLocked(row.id)?'':String(row.id==='all'?total:row.id==='trash'?trash:counts.get(row.id)||0)));
-  if(row.id==='all'||row.id==='trash')b.onclick=()=>chooseFolder(row.id);else{bindRowHold(b,()=>chooseFolder(row.id),()=>showFolderMenu(row.id,b));if(document.body.dataset.desktop==='true')bindFolderDrop(b,row.id);}return b;};
+  if(row.id==='all'||row.id==='trash')b.onclick=()=>chooseFolder(row.id);else bindRowHold(b,()=>chooseFolder(row.id),()=>showFolderMenu(row.id,b));if(document.body.dataset.desktop==='true'&&row.id!=='trash')bindFolderDrop(b,row.id==='all'?'':row.id);return b;};
  const library=el('div','folder-group library-group');library.append(rowButton({id:'all',name:'All Notes',icon:'notes'}));nav.append(library);
  const group=el('div','folder-group'),heading=el('button','folder-section-toggle');heading.type='button';heading.append(el('span','','Folders'));heading.insertAdjacentHTML('beforeend',icon('chevron'));heading.setAttribute('aria-expanded',String(!foldersCollapsed));heading.onclick=()=>{foldersCollapsed=!foldersCollapsed;renderFolders();};group.append(heading);
  if(!foldersCollapsed)for(const f of folders)group.append(rowButton({id:f.id,name:f.value.name,icon:folderLocked(f.id)?'lock':'folder'}));nav.append(group);
@@ -199,7 +199,7 @@ function bindNoteDrag(button,row,n){
 }
 function canDropNote(event,destination){
  const drag=desktopNoteDrag;
- return !!(drag&&!navigating&&!selectionMode&&destination!==drag.note.value.folder&&getFolder(destination)&&
+ return !!(drag&&!navigating&&!selectionMode&&destination!==drag.note.value.folder&&(destination===''||getFolder(destination))&&
    folderAccess(drag.note.value.folder)&&event.dataTransfer?.types.includes(NOTE_DRAG_TYPE));
 }
 function bindFolderDrop(button,destination){
@@ -219,7 +219,7 @@ function bindFolderDrop(button,destination){
  });
 }
 async function moveDraggedNote(note,destination){
- if(navigating||selectionMode||!getFolder(destination))return;
+ if(navigating||selectionMode||(destination!==''&&!getFolder(destination)))return;
  navigating=true;
  try{await patchTarget(note,{folder:destination},'Moved to '+folderName(destination));}
  catch(e){toast(e.message||'Could not move note.');}finally{navigating=false;}
@@ -475,7 +475,7 @@ function previewInlineResize(width){
 bindResizeHandle(inlineResizeHandle,()=>inlineResizeImage,()=>inlineResizeImage?.parentElement||editor,()=>imageWidth(Number(inlineResizeImage?.dataset.width)),previewInlineResize,()=>{readDraft();commitDraft();});
 editor.addEventListener('click',e=>{if(draft&&!draft.trashed&&e.target instanceof HTMLImageElement){inlineResizeImage=e.target;positionInlineResize();}else hideInlineResize();});
 $('noteScroll').addEventListener('scroll',positionInlineResize,{passive:true,capture:true});
-window.addEventListener('resize',positionInlineResize);
+let resizeHandleFrame=0;window.addEventListener('resize',()=>{if(inlineResizeImage&&!resizeHandleFrame)resizeHandleFrame=requestAnimationFrame(()=>{resizeHandleFrame=0;positionInlineResize();});});
 editor.addEventListener('input',hideInlineResize);
 $('title').addEventListener('focus',hideInlineResize);
 document.addEventListener('pointerdown',e=>{if(inlineResizeImage&&e.target!==inlineResizeImage&&!inlineResizeHandle.contains(e.target))hideInlineResize();});
@@ -1077,27 +1077,35 @@ let toolbarOrder=defaultTools.slice();
 try{const saved=JSON.parse(localStorage.getItem(TOOL_KEY));if(Array.isArray(saved))toolbarOrder=[...new Set(saved.filter(id=>toolDefs.has(id)))];}catch{}
 const mobileKeyboard=(nativeAvailable()&&!!nativeConfig().packageName)||matchMedia('(pointer:coarse) and (max-width:850px)').matches;
 const reliableIme=!!nativeConfig().imeInsets;
-let viewportBaseline=0,toolbarTipTimer=0,activeToolFrame=0;
+let viewportBaseline=0,toolbarTipTimer=0,activeToolFrame=0,toolPressRange=null;
 const measuredViewport=()=>Math.min(window.innerHeight,window.visualViewport?.height||window.innerHeight);
-let viewportWidth=window.innerWidth;
+let viewportWidth=window.innerWidth,photoViewportHeight=window.innerHeight,viewportFrame=0;
+function setPhotoHeightLimit(){if(androidHost)document.body.style.setProperty('--photo-height-limit',Math.round(photoViewportHeight*.66)+'px');}
 function updateToolbarVisibility(){
  const on=!!(draft&&!draft.trashed&&$('main').dataset.view==='editor'&&(!mobileKeyboard||keyboardShown)&&!document.querySelector('dialog[open]'));
  $('tools').classList.toggle('keyboard-visible',on);
  $('tools').classList.toggle('keyboard-only',mobileKeyboard);$('tools').inert=mobileKeyboard&&!on;
  $('editing').classList.toggle('keyboard-open',mobileKeyboard&&keyboardShown);
- if(mobileKeyboard&&keyboardShown)resetDatePull();
+ if(mobileKeyboard&&keyboardShown&&dateDistance)resetDatePull();
  if(!on)$('toolbarTip').hidden=true;
  syncDrawerGesture();
 }
 function keyboardViewport(){
- const h=measuredViewport();if(Math.abs(window.innerWidth-viewportWidth)>40){viewportWidth=window.innerWidth;viewportBaseline=h;}
+ const h=measuredViewport(),widthChanged=Math.abs(window.innerWidth-viewportWidth)>40;
+ if(widthChanged){viewportWidth=window.innerWidth;viewportBaseline=h;photoViewportHeight=h;}
  viewportBaseline=Math.max(viewportBaseline,h);
+ const before=keyboardShown;
  if(!reliableIme)keyboardShown=viewportBaseline-h>100;
- updateToolbarVisibility();
+ // Keep photo size fixed during IME animation; update the baseline only
+ // when the full viewport is restored or the device rotates.
+ if(!keyboardShown&&h>=photoViewportHeight){photoViewportHeight=h;setPhotoHeightLimit();}
+ else if(widthChanged)setPhotoHeightLimit();
+ if(before!==keyboardShown||widthChanged||!reliableIme)updateToolbarVisibility();
 }
-window.mementoKeyboardChanged=visible=>{keyboardShown=!!visible;updateToolbarVisibility();};
-window.addEventListener('resize',keyboardViewport);
-window.visualViewport?.addEventListener('resize',keyboardViewport);
+window.mementoKeyboardChanged=visible=>{const next=!!visible;if(next!==keyboardShown){keyboardShown=next;updateToolbarVisibility();}};
+function queueKeyboardViewport(){if(!viewportFrame)viewportFrame=requestAnimationFrame(()=>{viewportFrame=0;keyboardViewport();});}
+window.addEventListener('resize',queueKeyboardViewport);
+window.visualViewport?.addEventListener('resize',queueKeyboardViewport);
 const toolDialogsObserver=new MutationObserver(updateToolbarVisibility);
 for(const dialog of document.querySelectorAll('dialog'))toolDialogsObserver.observe(dialog,{attributes:true,attributeFilter:['open']});
 function tooltip(label){
@@ -1106,19 +1114,21 @@ function tooltip(label){
  clearTimeout(toolbarTipTimer);toolbarTipTimer=setTimeout(()=>tip.hidden=true,1200);
 }
 function wireTool(button,label,action){
- let timer=0,start=null,held=false;
+ let timer=0,start=null,held=false,pressedRange=null;
  const cancel=()=>{clearTimeout(timer);timer=0;start=null;};
  button.addEventListener('pointerdown',e=>{
   if(!e.isPrimary||e.button!==0)return;cancel();held=false;start=[e.clientX,e.clientY];
+  pressedRange=captureEditorSelection()?range.cloneRange():null;
   // Retain the editor's selection and IME while allowing horizontal touch panning.
   e.preventDefault();timer=setTimeout(()=>{held=true;cancel();tooltip(label);},450);
  });
  button.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])>8)cancel();});
  for(const event of ['pointerup','pointercancel','pointerleave','lostpointercapture','dragend'])button.addEventListener(event,cancel);
- button.addEventListener('dragstart',()=>{cancel();held=true;});
+ button.addEventListener('pointercancel',()=>{pressedRange=null;});
+ button.addEventListener('dragstart',()=>{cancel();held=true;pressedRange=null;});
  button.addEventListener('contextmenu',e=>{e.preventDefault();held=true;cancel();tooltip(label);});
  button.addEventListener('mousedown',e=>e.preventDefault());
- button.onclick=e=>{if(held&&e.detail!==0){held=false;return;}held=false;$('toolbarTip').hidden=true;action();updateToolbarActive();};
+ button.onclick=e=>{if(held&&e.detail!==0){held=false;pressedRange=null;return;}held=false;$('toolbarTip').hidden=true;toolPressRange=e.detail===0?null:pressedRange;pressedRange=null;try{action();}finally{toolPressRange=null;}updateToolbarActive();};
 }
 function renderToolbar(){
  const strip=$('toolScroll'),scroll=strip.scrollLeft;strip.replaceChildren();
@@ -1168,8 +1178,11 @@ function restoreEditorSelection(){
  if(!draft||draft.trashed)return false;
  // Resetting a live collapsed selection clears the browser's pending typing
  // marks (e.g. tapping Bold and then Italic before typing).
- if(document.activeElement===editor&&captureEditorSelection())return true;
- const saved=range?.cloneRange();editor.focus();const sel=getSelection();
+ const touchRange=toolPressRange&&!toolPressRange.collapsed&&editor.contains(toolPressRange.commonAncestorContainer)?toolPressRange:null;
+ if(document.activeElement===editor&&captureEditorSelection()&&(!touchRange||range.compareBoundaryPoints(Range.START_TO_START,touchRange)===0&&range.compareBoundaryPoints(Range.END_TO_END,touchRange)===0))return true;
+ // Some mobile WebViews collapse a selected range between pointerdown and
+ // the toolbar click. Restore the selection captured before focus changed.
+ const saved=(touchRange||range)?.cloneRange();editor.focus();const sel=getSelection();
  if(saved&&editor.contains(saved.commonAncestorContainer)){sel.removeAllRanges();sel.addRange(saved);}
  else{const r=document.createRange();r.selectNodeContents(editor);r.collapse(false);sel.removeAllRanges();sel.addRange(r);}
  captureEditorSelection();return true;
@@ -1318,6 +1331,7 @@ function scheduleNativeBarScrim(){
  if(!barScrimFrame)barScrimFrame=requestAnimationFrame(sampleNativeBarScrim);
 }
 function syncNativeAppearance(){
+ if(!state||!document.body.dataset?.font)return;
  const page=$('main').dataset.view,styles=getComputedStyle(document.body),dark=document.body.classList.contains('dark');
  const fullSettings=smallScreen.matches&&settings.open,fullToolbar=smallScreen.matches&&$('toolbarConfig').open;
  const key=fullToolbar?'paper':fullSettings?'bg':!smallScreen.matches?'bg':page==='list'||(androidHost&&page==='folders')?'panel':page==='editor'?'paper':'bg';
@@ -1337,6 +1351,7 @@ function applyTheme(){
  else for(const k of ['accent','tint','on-tint'])document.body.style.removeProperty('--'+k);
  document.body.classList.toggle('dark',dark);document.body.classList.toggle('amoled',dark&&state.prefs.amoled===true);
  $('amoledOption').hidden=!dark;$('amoledToggle').checked=state.prefs.amoled===true;
+ if(nativeAvailable())window.MementoNative?.cacheStartupAppearance?.(mode,state.prefs.amoled===true);
  syncNativeAppearance();publishNativeList();
 }
 window.mementoSystemThemeChanged=dark=>{nativeSystemDark=!!dark;if(state?.prefs.mode==='system')applyTheme();};
@@ -1376,7 +1391,16 @@ function maybeShowWhatsNew(){
 }
 $('whatsNewButton').onclick=showWhatsNew;
 for(const d of document.querySelectorAll('dialog:not(#whatsNewDialog)'))d.addEventListener('close',()=>queueMicrotask(maybeShowWhatsNew));
-window.mementoUpdateStatus=(message,busy)=>{$('updateStatus').textContent=message;$('checkUpdate').disabled=!!busy;};
+window.mementoUpdateStatus=(message,busy)=>{
+ const bar=$('updateProgress'),match=String(message).match(/\s*[·]\s*(\d{1,3})%$/),downloading=!!busy&&/^(Downloading|Retrying download)/i.test(message);
+ bar.hidden=!downloading;
+ if(downloading){
+  const progress=match?Math.min(100,Number(match[1])):0;
+  $('updateProgressFill').setAttribute('width',String(320*progress/100));bar.setAttribute('aria-valuenow',String(progress));
+ }else bar.removeAttribute('aria-valuenow');
+ $('updateStatus').textContent=match?String(message).slice(0,match.index)+'…':message;
+ $('checkUpdate').disabled=!!busy;
+};
 // A launch check only fetches release metadata. Download requires the Update action.
 let updateCheckStarted=false,pendingUpdateVersion='';
 function maybeOfferUpdate(){
@@ -1557,6 +1581,39 @@ function scheduleSync(){
  if(!state?.prefs.autoSync||!foreground()||!canSync()){cancelSyncTimers();return;}
  syncTimer=setTimeout(()=>{syncTimer=null;if(foreground()&&state?.prefs.autoSync)sync();},2500);schedulePoll();
 }
+// Start only at the top of the Android list; preserve the current folder,
+ // scroll position and search query. Automatic and manual calls share busy.
+let pullSyncGesture=null,pullSyncRunning=false;
+const pullSyncThreshold=76,pullSyncList=$('notes'),pullSyncIndicator=$('syncPull');
+function showPullSync(distance,running=false){
+ pullSyncIndicator.hidden=!running&&distance<12;
+ pullSyncIndicator.classList.toggle('syncing',running);
+ pullSyncIndicator.style.setProperty('--pull-turn',Math.min(1,distance/pullSyncThreshold)*300+'deg');
+ $('syncPullLabel').textContent=running?'Syncing…':distance>=pullSyncThreshold?'Release to sync':'Pull to sync';
+}
+function canPullSync(){
+ return androidHost&&!nativeListPreview&&!!state&&$('main').dataset.view==='list'&&!selectionMode&&!navigating&&!document.querySelector('dialog[open]')&&!pullSyncRunning;
+}
+pullSyncList.addEventListener('touchstart',e=>{
+ if(!canPullSync()||e.touches.length!==1||pullSyncList.scrollTop>2)return;
+ const t=e.touches[0];pullSyncGesture={id:t.identifier,x:t.clientX,y:t.clientY,distance:0};
+},{passive:true});
+pullSyncList.addEventListener('touchmove',e=>{
+ const g=pullSyncGesture;if(!g)return;
+ const t=e.touches[0];if(!canPullSync()||e.touches.length!==1||t.identifier!==g.id||pullSyncList.scrollTop>2||Math.abs(t.clientX-g.x)>Math.abs(t.clientY-g.y)+8){pullSyncGesture=null;showPullSync(0);return;}
+ g.distance=Math.max(0,t.clientY-g.y);showPullSync(g.distance);
+},{passive:true});
+async function runPullSync(){
+ if(pullSyncRunning||busy){showPullSync(0);toast('Sync is already running.');return;}
+ if(!navigator.onLine){showPullSync(0);toast('Offline. Your local notes are safe.');return;}
+ if(!canSync()){showPullSync(0);toast('Connect your cloud account in Settings to sync.');return;}
+ const p=state.prefs.provider,previous=state.lastSync[p];
+ pullSyncRunning=true;showPullSync(0,true);
+ try{await sync();if(state.prefs.provider===p&&state.lastSync[p]!==previous&&!syncFailed)toast('Synced successfully.');}
+ finally{pullSyncRunning=false;showPullSync(0);}
+}
+pullSyncList.addEventListener('touchend',()=>{const g=pullSyncGesture;pullSyncGesture=null;if(g&&g.distance>=pullSyncThreshold&&canPullSync())void runPullSync();else if(!pullSyncRunning)showPullSync(0);},{passive:true});
+pullSyncList.addEventListener('touchcancel',()=>{pullSyncGesture=null;if(!pullSyncRunning)showPullSync(0);},{passive:true});
 async function sync(){
  if(!state||busy||!navigator.onLine||!foreground())return;
  const p=state.prefs.provider,key=state.prefs[p],accountEpoch=cloudSessionEpoch;
@@ -1635,7 +1692,16 @@ $('import').onclick=()=>$('importFile').click();
 $('importFile').onchange=async()=>{const f=$('importFile').files[0];$('importFile').value='';if(!f)return;try{const isZip=f.name.toLowerCase().endsWith('.zip');if(!isZip&&f.size>60_000_000)throw Error('Backup exceeds 60 MB');let raw,markdownImport=false;if(isZip){const entries=await readZip(f);if(entries.has('memento-backup.json'))raw=JSON.parse(new TextDecoder().decode(entries.get('memento-backup.json')));else{const {importMarkdownVault}=await import('./markdown-import.js');raw=importMarkdownVault(entries);markdownImport=true;}}else raw=JSON.parse(await f.text());let records;if(raw.schema===1||raw.schema===2){records=safeRecords(raw);}else if(Array.isArray(raw.notes)&&Array.isArray(raw.folders)){const temp=emptyState(),folders=new Map();for(const name of raw.folders){if(typeof name!=='string')continue;const id=uid();folders.set(name,id);edit(temp,'folder',id,{name:name.slice(0,80),deleted:false});}for(const n of raw.notes){if(typeof n.title!=='string'||typeof n.body!=='string')throw Error('Invalid legacy backup');edit(temp,'note',uid(),{title:n.title,body:sanitize(n.body),folder:folders.get(n.folder)||'',pinned:!!n.pinned,trashed:!!n.deleted,deleted:false,attachments:[]});}records=temp.records;}else throw Error('Unsupported backup');if(!confirm(markdownImport?'Import '+raw.noteCount+' Markdown notes? Existing notes will be preserved.':'Merge these notes into your notebook? Existing notes will be preserved.'))return;if(!await flushDraft())return;state.records=mergeRecords(state.records,records);migrateFolderLocks(state);folderGrant=null;clearEditor();await persist();settings.close();chooseFolder('all');toast(markdownImport?'Imported '+raw.noteCount+' Markdown notes'+(raw.skipped?' · '+raw.skipped+' empty/oversized files skipped':''):'Backup imported');scheduleSync();}catch(e){toast('Import failed: '+e.message);}};
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});
 $('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else{toast('Use your browser menu to install Notepad.');}};
-async function init(){try{db=await openDb();state=await readDb();if(!state){state=emptyState();state.prefs.whatsNewVersion=installedVersion();await putState(state);}state.prefs={...emptyState().prefs,...state.prefs};state.prefs.preview=state.prefs.preview==='none'?'none':'first-line';if(migrateFolderLocks(state))await persist();if(nativeConfig().lightPalette&&!state.prefs.accountChosen)state.prefs.color='dynamic';applyTheme();renderFolders();renderList();clearEditor();view('list');restoreAuth(state.prefs.provider,state.prefs[state.prefs.provider]);syncUI();if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});if(!nativeAvailable()&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{console.warn('Offline installation unavailable');});try{if(await handleRedirect()){showSettings();openSettingsPage('account');syncUI();await sync();}else scheduleSync();if(!state.prefs.accountChosen&&Object.keys(state.records).length===0){$('account').showModal();}}catch(e){showSettings();openSettingsPage('account');syncUI(e.message);toast(e.message);}startupReady=true;maybeShowWhatsNew();maybeOfferUpdate();startAutomaticUpdateCheck();importPendingShare();}catch(e){toast('Local storage unavailable. Please allow browser storage and reload.');document.querySelectorAll('main button').forEach(b=>b.disabled=true);}}
+// Uncover the notebook only once both the stored appearance and note list are
+// committed to the DOM. Font loading is local and bounded so a broken font
+// cannot make startup hang. Cloud authorization/sync is deliberately not awaited.
+async function revealNotebook(){
+ if(document.fonts?.ready)await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,700))]);
+ document.documentElement.classList.remove('startup-pending');
+ if(nativeAvailable())window.MementoNative?.startupReady?.();
+}
+$('startupRetry').onclick=()=>location.reload();
+async function init(){try{db=await openDb();state=await readDb();if(!state){state=emptyState();state.prefs.whatsNewVersion=installedVersion();if(nativeConfig().lightPalette)state.prefs.color='dynamic';await putState(state);}state.prefs={...emptyState().prefs,...state.prefs};state.prefs.preview=state.prefs.preview==='none'?'none':'first-line';if(migrateFolderLocks(state))await persist();applyTheme();renderFolders();renderList();clearEditor();view('list');await revealNotebook();restoreAuth(state.prefs.provider,state.prefs[state.prefs.provider]);syncUI();if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});if(!nativeAvailable()&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{console.warn('Offline installation unavailable');});try{if(await handleRedirect()){showSettings();openSettingsPage('account');syncUI();await sync();}else scheduleSync();if(!state.prefs.accountChosen&&Object.keys(state.records).length===0){$('account').showModal();}}catch(e){showSettings();openSettingsPage('account');syncUI(e.message);toast(e.message);}startupReady=true;maybeShowWhatsNew();maybeOfferUpdate();startAutomaticUpdateCheck();importPendingShare();}catch(e){if(document.documentElement.classList.contains('startup-pending')){ $('startupError').hidden=false;if(nativeAvailable())window.MementoNative?.startupReady?.(); }else toast('Local storage unavailable. Please allow browser storage and reload.');document.querySelectorAll('main button').forEach(b=>b.disabled=true);}}
 window.mementoBack=()=>{if(dismissNativeMenu())return true;for(const d of [...document.querySelectorAll('dialog[open]')].reverse()){if(d===menu)closeMenu();else if(d===photoViewer)closePhoto();else if(d===settings&&settingsPage)openSettingsPage('');else d.close();return true;}const v=$('main').dataset.view;if(v==='editor'&&mobileKeyboard&&keyboardShown){document.activeElement?.blur();return true;}if(v==='editor'){leaveEditor('list');return true;}if(v==='list'){if(selectionMode){clearSelection();renderList();return true;}return false;}if(v==='folders'){view('list');return true;}return false;};
 init();
 

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="startup-pending">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f8f4"><meta name="description" content="Your private, offline-first notebook">
@@ -11,6 +11,7 @@
 <!-- Lucide Icons v1.8.0 (ISC); see LUCIDE-LICENSE.txt -->
 <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M5.6 8a7 7 0 0 1 11.6-2L20 12M4 12l2.8 6A7 7 0 0 0 18.4 16"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
 <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
 <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
@@ -73,9 +74,10 @@
 </aside>
 <button id="drawerScrim" aria-label="Close folders"></button>
 <section id="list" class="pane">
-<header class="topbar"><button id="foldersBack" class="back action" aria-label="Show folders"><svg class="sidebar-glyph sidebar-show" aria-hidden="true"></svg></button><span id="noteCount" aria-live="polite">0 notes</span><span id="selectionCount" aria-live="polite" hidden></span><div class="spacer"></div><button id="selectNotes" class="icon-btn" aria-label="Select notes"><svg><use href="#i-select"/></svg></button><button id="selectAllNotes" class="icon-btn" aria-label="Select all notes" hidden><svg><use href="#i-check"/></svg></button><button id="bulkMove" class="icon-btn" aria-label="Move selected notes" hidden><svg><use href="#i-move"/></svg></button><button id="bulkRestore" class="icon-btn" aria-label="Restore selected notes" hidden><svg><use href="#i-restore"/></svg></button><button id="bulkDelete" class="icon-btn danger" aria-label="Delete selected notes" hidden><svg><use href="#i-trash"/></svg></button><button id="emptyTrash" class="icon-btn danger" aria-label="Empty trash" hidden><svg><use href="#i-trash"/></svg></button><button id="listMenu" class="icon-btn" aria-label="Folder options"><svg><use href="#i-more"/></svg></button></header>
+<header class="topbar"><button id="foldersBack" class="back action" aria-label="Show folders"><svg class="sidebar-glyph sidebar-show" aria-hidden="true"></svg></button><span id="noteCount" aria-live="polite"></span><span id="selectionCount" aria-live="polite" hidden></span><div class="spacer"></div><button id="selectNotes" class="icon-btn" aria-label="Select notes"><svg><use href="#i-select"/></svg></button><button id="selectAllNotes" class="icon-btn" aria-label="Select all notes" hidden><svg><use href="#i-check"/></svg></button><button id="bulkMove" class="icon-btn" aria-label="Move selected notes" hidden><svg><use href="#i-move"/></svg></button><button id="bulkRestore" class="icon-btn" aria-label="Restore selected notes" hidden><svg><use href="#i-restore"/></svg></button><button id="bulkDelete" class="icon-btn danger" aria-label="Delete selected notes" hidden><svg><use href="#i-trash"/></svg></button><button id="emptyTrash" class="icon-btn danger" aria-label="Empty trash" hidden><svg><use href="#i-trash"/></svg></button><button id="listMenu" class="icon-btn" aria-label="Folder options"><svg><use href="#i-more"/></svg></button></header>
 <h1 id="heading">All Notes</h1>
 <div class="search"><svg><use href="#i-search"/></svg><input type="search" id="search" placeholder="Search notes" aria-label="Search notes"></div>
+<div id="syncPull" role="status" hidden><span id="syncPullIcon"><svg aria-hidden="true"><use href="#i-refresh"/></svg></span><span id="syncPullLabel">Pull to sync</span></div>
 <div id="notes" class="notes-list"></div>
 <button id="newNote" class="compose" aria-label="Create note"><svg><use href="#i-plus"/></svg></button>
 </section>
@@ -168,7 +170,9 @@
 <h3><svg aria-hidden="true"><use href="#i-refresh"/></svg>Updates</h3>
 <button id="checkUpdate" class="settings-pill settings-primary">Check for updates</button>
 <button id="whatsNewButton" class="settings-pill">What’s new</button>
-<p id="updateStatus" class="muted" role="status"></p>
+<div id="updateProgress" role="progressbar" aria-label="Update download progress" aria-valuemin="0" aria-valuemax="100" hidden>
+<svg viewBox="0 0 320 16" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="updateProgressClip"><rect id="updateProgressFill" width="0" height="16"/></clipPath></defs><path class="update-progress-track" d="M3 8H317"/><g clip-path="url(#updateProgressClip)"><path class="update-progress-wave" d="M-24 8 Q-18 1 -12 8 T0 8 T12 8 T24 8 T36 8 T48 8 T60 8 T72 8 T84 8 T96 8 T108 8 T120 8 T132 8 T144 8 T156 8 T168 8 T180 8 T192 8 T204 8 T216 8 T228 8 T240 8 T252 8 T264 8 T276 8 T288 8 T300 8 T312 8 T324 8 T336 8 T348 8"/></g></svg>
+</div><p id="updateStatus" class="muted" role="status"></p>
 </section>
 <section class="settings-section" id="aboutSettings" data-settings="about">
 <h3><svg aria-hidden="true"><use href="#i-info"/></svg>About</h3>
@@ -200,6 +204,7 @@
 <dialog id="toolbarConfig" aria-labelledby="toolbarConfigTitle"><div class="dialog-head"><h2 id="toolbarConfigTitle">Editing toolbar</h2><button data-close class="action">Done</button></div><div id="toolbarConfigBody"><h3>Visible tools</h3><div id="enabledTools"></div><p class="muted">Undo and Redo stay fixed on the right.</p><h3>Available tools</h3><div id="availableTools"></div><button id="resetToolbar" class="secondary">Reset to default</button></div></dialog>
 <dialog id="toolPrompt" aria-labelledby="toolPromptTitle"><form id="toolPromptForm"><div class="dialog-head"><h2 id="toolPromptTitle"></h2><button data-close type="button" class="action">Cancel</button></div><label id="toolValueLabel"><span id="toolValueName"></span><input id="toolValue" autocomplete="off" maxlength="2048"></label><label id="toolNoteLabel" hidden>Note<select id="toolNote"></select></label><label id="toolLabelRow" hidden>Link text<input id="toolLabel" maxlength="240" autocomplete="off"></label><p id="toolPromptError" class="muted" role="alert"></p><button class="primary" type="submit">Insert</button></form></dialog>
 <div id="updateBanner" role="status" hidden><div class="update-message"><strong>Update available</strong><span id="updateBannerVersion"></span></div><button id="updateBannerAction" type="button">Update</button><button id="dismissUpdateBanner" type="button" aria-label="Dismiss update notice"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+<div id="startupError" role="alert" hidden><p>Local storage could not be opened. Your notes have not been reset.</p><button id="startupRetry" class="primary" type="button">Try again</button></div>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="./app.js"></script>
 </body>

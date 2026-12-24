@@ -79,6 +79,7 @@ body.dark.amoled{--bg:#000;--panel:#000;--paper:#000;--line:#303030;--hover:#151
 .photo-attachment{margin:0 0 10px;min-width:0}
 .photo-open{display:grid;place-items:center;width:100%;padding:0;border-radius:14px;overflow:hidden;background:transparent}
 .photo-open:hover:not(:disabled){background:transparent}
+body[data-android=true] .photo-open img{max-height:var(--photo-height-limit,66dvh)}
 .photo-open img{display:block;max-width:100%;width:auto;height:auto;max-height:66dvh;object-fit:contain;border-radius:12px}
 .photo-controls{display:flex;justify-content:flex-end;align-items:center;gap:2px;padding-top:3px}
 .attachment-action{display:grid;place-items:center;width:40px;height:40px;color:var(--accent);border-radius:10px}
@@ -225,6 +226,8 @@ button,[role="button"],#settings .settings-website{-webkit-user-select:none;user
 .photo-frame.resized-image .photo-open img{width:100%;height:auto;max-height:none}
 .photo-frame .photo-open{width:100%}
 #body img{height:auto}
+#body{font-synthesis:weight style}
+#body b,#body strong{font-weight:700}
 .image-resize-handle{position:absolute;right:0;bottom:0;display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:10px 0 10px 0;color:var(--accent);background:var(--paper);box-shadow:0 1px 4px #0003;touch-action:none;cursor:nwse-resize;z-index:2}
 .image-resize-handle svg{width:18px;height:18px}
 .image-resize-handle:active{background:var(--tint)}
@@ -295,6 +298,21 @@ html,body,button,[role="button"],a,input,select,label,summary{-webkit-tap-highli
 #settings #amoledOption{width:100%;margin:0}
 
 
+/* Keep placeholder content out of the first paint while local data loads. */
+html.startup-pending main{visibility:hidden;pointer-events:none}
+#startupError{position:fixed;inset:0;display:grid;align-content:center;justify-items:center;text-align:center;padding:32px;background:var(--bg);z-index:20}
+#startupError p{max-width:360px;margin:0 0 16px}
+
+/* The pull indicator overlays the list and never moves note rows. */
+#syncPull{position:relative;height:0;z-index:5;pointer-events:none}
+#syncPullIcon{position:absolute;left:50%;top:3px;transform:translate(-50%,-4px);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--paper);color:var(--accent);box-shadow:0 2px 10px #0003}
+#syncPullIcon svg{transform:rotate(var(--pull-turn,0deg))}
+#syncPull.syncing svg{animation:sync-pull-spin .85s linear infinite}
+#syncPullLabel{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@keyframes sync-pull-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#syncPull.syncing svg{animation:none}}
+body[data-android=true] #notes{overscroll-behavior-y:contain}
+
 /* Drawer and category navigation use the notebook palette. */
 #drawerScrim{display:none}
 .folder-section-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;padding:8px 12px;color:var(--muted);font-size:13px;font-weight:650;text-align:left;border-radius:10px}
@@ -316,6 +334,13 @@ body[data-density=compact] .note-row{min-height:54px;padding-block:0}
 body[data-density=compact] .note-open{padding-block:7px}
 
 @media(max-width:850px){
+ /* Prepare the Android drawer's layout before its first animation, without
+    changing the underlying list geometry or accepting input while closed. */
+ body[data-android=true] main[data-view=list]:not(.drawer-closing) #folders{
+  display:flex;position:fixed;inset:0 auto 0 0;width:min(82vw,390px);z-index:8;height:100dvh;
+  box-shadow:var(--shadow);border-radius:0 22px 22px 0;transform:translateX(-110%);visibility:hidden;pointer-events:none
+ }
+ body[data-android=true] main:is([data-view=list],[data-view=folders]) #folders{will-change:transform}
  main[data-view=folders] #list{display:flex}
  main[data-view=folders] #folders,main.drawer-closing #folders{display:flex;position:fixed;inset:0 auto 0 0;width:min(82vw,390px);z-index:8;height:100dvh;box-shadow:var(--shadow);border-radius:0 22px 22px 0}
  main[data-view=folders] #drawerScrim,main.drawer-closing #drawerScrim{display:block;position:fixed;inset:0;z-index:7;background:#10151088;border-radius:0}
@@ -359,6 +384,12 @@ body[data-font=dm-mono]{font-family:'Notepad DM Mono',ui-monospace,monospace}
 #updateBanner .update-message{min-width:0;flex:1}
 #updateBanner .update-message strong,#updateBanner .update-message span{display:block}
 #updateBanner .update-message span{color:var(--muted);font-size:11px}
+#updateProgress{height:20px;width:100%;color:var(--accent);margin:12px 0 4px}
+#updateProgress svg{width:100%;height:100%;overflow:hidden}
+.update-progress-track{stroke:var(--line);stroke-width:5;stroke-linecap:round}
+.update-progress-wave{stroke:currentColor;stroke-width:4;stroke-linecap:round;animation:update-wave .7s linear infinite}
+@keyframes update-wave{to{transform:translateX(-24px)}}
+@media(prefers-reduced-motion:reduce){.update-progress-wave{animation:none}}
 #updateBannerAction{background:var(--tint);color:var(--on-tint);border-radius:9px;font-weight:600;padding:8px 12px;flex-shrink:0}
 #dismissUpdateBanner{padding:6px;min-width:28px;color:var(--muted);border-radius:8px;flex-shrink:0}
 #dismissUpdateBanner svg{width:17px;height:17px}

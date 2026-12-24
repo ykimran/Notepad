@@ -39,7 +39,7 @@ console.log('PASS drawer opens and closes above the same native list; no rendere
 
 const appearance=s.slice(s.indexOf("let lastAppearance=''"),s.indexOf('function applyTheme()'));
 const appearanceCalls=[],meta={},theme={bg:'#f5f6f3',panel:'#fcfcfa',paper:'#fff'};
-const a=vm.createContext({androidHost:true,$:id=>id==='main'?nodes.main:{open:false},smallScreen:{matches:true},settings:{open:false},document:{body:{classList:{contains:()=>false}},querySelector:()=>meta},getComputedStyle:()=>({getPropertyValue:key=>theme[key.slice(2)]}),nativeAvailable:()=>true,window:{MementoNative:{setAppearance:(...args)=>appearanceCalls.push(args)}}});
+const a=vm.createContext({state:{},androidHost:true,$:id=>id==='main'?nodes.main:{open:false},smallScreen:{matches:true},settings:{open:false},document:{body:{dataset:{font:"system"},classList:{contains:()=>false}},querySelector:()=>meta},getComputedStyle:()=>({getPropertyValue:key=>theme[key.slice(2)]}),nativeAvailable:()=>true,window:{MementoNative:{setAppearance:(...args)=>appearanceCalls.push(args)}}});
 vm.runInContext(appearance,a);
 for(const page of ['folders','list','editor','editor','folders']){nodes.main.dataset.view=page;a.syncNativeAppearance();}
 assert.deepEqual(appearanceCalls.map(c=>c[0]),['#fcfcfa','#fff','#fcfcfa']);

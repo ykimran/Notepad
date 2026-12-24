@@ -44,6 +44,8 @@ jobs:
           Set-Location desktop
           npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.52.0
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/test-android-startup.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/test-editor-formatting.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/test-sidebar-layout.cjs
@@ -86,3 +88,4 @@ jobs:
           path: release-desktop/
           if-no-files-found: error
           retention-days: 3
+

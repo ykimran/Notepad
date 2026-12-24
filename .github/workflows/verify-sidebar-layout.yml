@@ -5,6 +5,11 @@ on:
     paths:
       - '.github/workflows/verify-sidebar-layout.yml'
       - 'desktop/scripts/test-sidebar-layout.cjs'
+      - 'desktop/scripts/test-android-startup.cjs'
+      - 'desktop/scripts/test-editor-formatting.cjs'
+      - 'dist/**'
+      - 'android/app/src/**'
+      - 'tests/**'
 permissions:
   contents: read
 jobs:
@@ -44,4 +49,10 @@ jobs:
         shell: pwsh
         env:
           CHROMIUM_CHANNEL: msedge
-        run: node desktop/scripts/test-sidebar-layout.cjs
+        run: |
+          node desktop/scripts/test-android-startup.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node desktop/scripts/test-editor-formatting.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node desktop/scripts/test-sidebar-layout.cjs
+

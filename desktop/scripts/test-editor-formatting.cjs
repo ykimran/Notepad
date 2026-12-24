@@ -14,7 +14,7 @@ const server=http.createServer((req,res)=>{
  res.end(fs.readFileSync(file));
 });
 async function exercise(browser,platform){
- const mobile=platform==='android',context=await browser.newContext({viewport:mobile?{width:390,height:780}:{width:1200,height:800},reducedMotion:'reduce'});
+ const mobile=platform==='android',context=await browser.newContext({viewport:mobile?{width:390,height:780}:{width:1200,height:800},reducedMotion:'reduce',hasTouch:mobile,isMobile:mobile});
  const page=await context.newPage(),errors=[];
  page.on('pageerror',error=>errors.push(error.message));
  page.setDefaultTimeout(10000);
@@ -49,7 +49,7 @@ async function exercise(browser,platform){
     const offset=node.data.indexOf(text),r=document.createRange();r.setStart(node,offset+start);r.setEnd(node,offset+end);getSelection().removeAllRanges();getSelection().addRange(r);return;
    }throw Error('Text missing: '+text);
   },{text,start,end});
-  const press=async id=>page.locator('#tools #'+id).click();
+  const press=async id=>mobile?page.locator('#tools #'+id).tap():page.locator('#tools #'+id).click();
   const active=async(id,on)=>page.waitForFunction(({id,on})=>document.getElementById(id)?.getAttribute('aria-pressed')===String(on),{id,on});
   const marks=async text=>body.evaluate((e,text)=>{
    const walker=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let n;
@@ -115,3 +115,4 @@ async function exercise(browser,platform){
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,channel:process.env.CHROMIUM_CHANNEL||undefined,args:['--no-sandbox']});
  for(const platform of ['windows','android'])await exercise(browser,platform);
 }finally{await browser?.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+

@@ -17,12 +17,13 @@ for(const source of [android,windows]){
  assert.ok(source.includes('Notepad/releases/download/'),'exact official asset URL');
 }
 assert.match(android,/!update\.digest\.equalsIgnoreCase\("sha256:"\+hex\(sha\.digest\(\)\)\)/);
-assert.match(android,/verify\(part,update\)/);
+assert.match(android,/retry\(\(\)->\{downloadOnce\(update,partial\);return null;\},[^;]*\);[\s\S]*?verify\(part,update\)/);
+assert.match(android,/MAX_ATTEMPTS=3/);assert.match(android,/number>=MAX_ATTEMPTS/);assert.match(windows,/MAX_ATTEMPTS:u32=3/);assert.match(windows,/attempt==MAX_ATTEMPTS/);
 assert.match(android,/installedSigners\.equals\(candidateSigners\)/);
 assert.match(android,/code<=installedCode/);
 assert.match(windows,/number<=current/);
 assert.match(windows,/!sha256_valid\(&asset.digest\)/);
-assert.match(windows,/verify\(&path,&update\)\?/);
+assert.match(windows,/verify\(path,update\)/);
 assert.match(workflow,/gh release create "\$TAG"[^\n]*SHA256SUMS\.txt updates\.json/);
 const script=workflow.match(/# BEGIN UPDATE MANIFEST GENERATOR[^\n]*\n\s*python3 - <<'PY'\n([\s\S]*?)\n\s*PY\n\s*# END UPDATE MANIFEST GENERATOR/)[1].split('\n').map(line=>line.slice(10)).join('\n');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'notepad-manifest-'));

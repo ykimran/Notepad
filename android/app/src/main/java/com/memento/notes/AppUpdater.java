@@ -25,6 +25,8 @@ final class AppUpdater {
     private static final int MAX_MANIFEST=64_000;
     private static final String DOWNLOAD="https://github.com/ykimran/Notepad/releases/download/";
     private static final long MAX_APK=100L*1024*1024;
+    private static final int MAX_ATTEMPTS=3;
+    private static final class PermanentDownloadError extends IOException{PermanentDownloadError(String message){super(message);}}
     private final NotesHostActivity activity;
     private volatile Thread worker;
     private volatile HttpsURLConnection connection;
@@ -74,20 +76,25 @@ final class AppUpdater {
                 !("github.com".equals(host)&&url.getPath().startsWith("/ykimran/Notepad/releases/")||
                  "release-assets.githubusercontent.com".equals(host)||"objects.githubusercontent.com".equals(host)||
                  "github-releases.githubusercontent.com".equals(host)))
-                throw new IOException("Unexpected download host");
+                throw new PermanentDownloadError("Unexpected download host");
             HttpsURLConnection c=(HttpsURLConnection)url.openConnection();connection=c;
             c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(20000);
             c.setRequestProperty("User-Agent","Notepad-Android/"+BuildConfig.VERSION_NAME);
-            if(manifest){c.setRequestProperty("Accept","application/json, application/octet-stream");c.setRequestProperty("Cache-Control","no-cache");}
+            c.setUseCaches(false);c.setRequestProperty("Cache-Control","no-cache");
+            if(manifest)c.setRequestProperty("Accept","application/json, application/octet-stream");
             int code=c.getResponseCode();
             if(code>=300&&code<400){
                 String location=c.getHeaderField("Location");c.disconnect();
-                if(location==null)throw new IOException("Invalid redirect");url=new URL(url,location);continue;
+                if(location==null)throw new PermanentDownloadError("Invalid redirect");url=new URL(url,location);continue;
             }
-            if(code!=200){c.disconnect();throw new IOException((manifest?"Update manifest unavailable (":"Update download failed (")+code+")");}
+            if(code!=200){
+                c.disconnect();String message=(manifest?"Update manifest unavailable (":"Update download failed (")+code+")";
+                if(code==403||code==408||code==429||code>=500)throw new IOException(message);
+                throw new PermanentDownloadError(message);
+            }
             return c;
         }
-        throw new IOException("Too many redirects");
+        throw new PermanentDownloadError("Too many redirects");
     }
     private static final class Release{
         final String version,url,digest;final long bytes,versionCode;
@@ -101,12 +108,28 @@ final class AppUpdater {
         }
         return 0;
     }
+    // Only transient transfer/integrity errors are retried; cancellation,
+    // invalid redirect/metadata and APK identity/signature checks are terminal.
+    private interface Attempt<T>{T run()throws Exception;}
+    private <T>T retry(Attempt<T> attempt,String label)throws Exception{
+        for(int number=1;;number++){
+            active();
+            try{return attempt.run();}
+            catch(IOException e){
+                HttpsURLConnection c=connection;if(c!=null)c.disconnect();connection=null;
+                active();
+                if(number>=MAX_ATTEMPTS||e instanceof PermanentDownloadError||e instanceof javax.net.ssl.SSLException)throw e;
+                status(label+" (attempt "+(number+1)+"/"+MAX_ATTEMPTS+")",true);
+                Thread.sleep(number*1000L);
+            }
+        }
+    }
     private Release latest() throws Exception{
         HttpsURLConnection c=get(new URL(MANIFEST),true);
         ByteArrayOutputStream out=new ByteArrayOutputStream();
         try(InputStream in=c.getInputStream()){
             byte[] buffer=new byte[8192];int n;
-            while((n=in.read(buffer))!=-1){active();if(out.size()+n>MAX_MANIFEST)throw new IOException("Update manifest too large");out.write(buffer,0,n);}
+            while((n=in.read(buffer))!=-1){active();if(out.size()+n>MAX_MANIFEST)throw new PermanentDownloadError("Update manifest too large");out.write(buffer,0,n);}
         }finally{c.disconnect();connection=null;}
         return selectManifest(new JSONObject(out.toString("UTF-8")),BuildConfig.VERSION_NAME,BuildConfig.VERSION_CODE);
     }
@@ -114,21 +137,21 @@ final class AppUpdater {
         String tag=manifest.optString("tag_name","");
         long code=manifest.optLong("version_code",-1);
         if(manifest.optInt("schema",-1)!=1||!tag.matches("v[0-9]{1,5}\\.[0-9]{1,5}\\.[0-9]{1,5}")||code<=0||code>Integer.MAX_VALUE)
-            throw new IOException("Invalid update manifest");
+            throw new PermanentDownloadError("Invalid update manifest");
         String v=tag.substring(1),name="Notepad-"+tag+".apk",url=DOWNLOAD+tag+"/"+name;
         JSONArray assets=manifest.getJSONArray("assets");Release selected=null;
-        if(assets.length()!=3)throw new IOException("Invalid update asset list");
+        if(assets.length()!=3)throw new PermanentDownloadError("Invalid update asset list");
         for(int i=0;i<assets.length();i++){
             JSONObject a=assets.getJSONObject(i);
             if(!name.equals(a.optString("name")))continue;
             long size=a.optLong("size",-1);String digest=a.optString("digest","");
             if(selected!=null||!url.equals(a.optString("browser_download_url"))||size<=0||size>MAX_APK||
-                !digest.matches("sha256:[a-fA-F0-9]{64}"))throw new IOException("Invalid APK update metadata");
+                !digest.matches("sha256:[a-fA-F0-9]{64}"))throw new PermanentDownloadError("Invalid APK update metadata");
             selected=new Release(v,url,digest.toLowerCase(Locale.ROOT),size,code);
         }
-        if(selected==null)throw new IOException("APK missing from update manifest");
+        if(selected==null)throw new PermanentDownloadError("APK missing from update manifest");
         if(compareVersion(v,installed)<=0)return null;
-        if(code<=installedCode)throw new IOException("Update version code is not newer");
+        if(code<=installedCode)throw new PermanentDownloadError("Update version code is not newer");
         return selected;
     }
     private void run(){
@@ -138,30 +161,38 @@ final class AppUpdater {
             if(verified.isFile()){
                 try{verify(verified,null);finishDownload(verified);return;}catch(Exception e){verified.delete();verified=null;}
             }
-            Release update=latest();active();
+            Release update=retry(this::latest,"Retrying update check…");active();
             if(update==null){status("You're up to date (v"+BuildConfig.VERSION_NAME+").",false);return;}
             status("Downloading v"+update.version+"…",true);
             File dir=new File(activity.getCacheDir(),"updates");if(!dir.exists()&&!dir.mkdirs())throw new IOException("Could not create update folder");
             // Retain only one staged package, and never use a user-controlled path.
             part=new File(dir,"update-part.apk");if(part.exists())part.delete();
+            final File partial=part;
+            retry(()->{downloadOnce(update,partial);return null;},"Retrying download…");
+            status("Verifying APK…",true);verify(part,update);active();
+            File apk=new File(dir,"Notepad-update.apk");if(apk.exists()&&!apk.delete())throw new IOException("Could not replace old update");
+            if(!part.renameTo(apk))throw new IOException("Could not prepare update");part=null;verified=apk;finishDownload(apk);
+        }catch(Exception e){
+            status(cancelled?"Update canceled. Tap to retry.":"Update failed: "+(e.getMessage()==null?"Try again.":e.getMessage())+" Tap to retry.",false);
+        }finally{if(part!=null)part.delete();connection=null;worker=null;}
+    }
+    private void downloadOnce(Release update,File part)throws Exception{
+        // Reopen the original official asset URL; never reuse an expiring
+        // redirect or append data from a previous failed download.
+        if(part.exists()&&!part.delete())throw new PermanentDownloadError("Could not remove incomplete update");
+        status("Downloading v"+update.version+" · 0%",true);
             MessageDigest sha=MessageDigest.getInstance("SHA-256");long bytes=0;
             HttpsURLConnection c=get(new URL(update.url),false);
             try(InputStream in=c.getInputStream();OutputStream out=new FileOutputStream(part)){
                 byte[] buffer=new byte[65536];int n,last=-1;
                 while((n=in.read(buffer))!=-1){
-                    active();bytes+=n;if(bytes>MAX_APK||bytes>update.bytes)throw new IOException("Unexpected APK size");
+                    active();bytes+=n;if(bytes>MAX_APK||bytes>update.bytes)throw new PermanentDownloadError("Unexpected APK size");
                     sha.update(buffer,0,n);out.write(buffer,0,n);
                     int progress=(int)(bytes*100/update.bytes);if(progress/10!=last){last=progress/10;status("Downloading v"+update.version+" · "+progress+"%",true);}
                 }
             }finally{c.disconnect();connection=null;}
             active();if(bytes!=update.bytes)throw new IOException("Incomplete APK download");
             if(!update.digest.equalsIgnoreCase("sha256:"+hex(sha.digest())))throw new IOException("APK checksum mismatch");
-            status("Verifying APK…",true);verify(part,update);active();
-            File apk=new File(dir,"Notepad-update.apk");if(apk.exists()&&!apk.delete())throw new IOException("Could not replace old update");
-            if(!part.renameTo(apk))throw new IOException("Could not prepare update");part=null;verified=apk;finishDownload(apk);
-        }catch(Exception e){
-            status(cancelled?"Update canceled. Tap to retry.":"Update failed: "+(e.getMessage()==null?"Try again.":e.getMessage()),false);
-        }finally{if(part!=null)part.delete();connection=null;worker=null;}
     }
     private void finishDownload(File apk){
         activity.runOnUiThread(()->{
@@ -214,4 +245,5 @@ final class AppUpdater {
         else status("Installation permission not granted. Tap to retry.",false);
     }
 }
+
 
