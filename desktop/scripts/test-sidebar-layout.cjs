@@ -45,6 +45,8 @@ const server=http.createServer((req,res)=>{
   await page.goto('http://127.0.0.1:'+server.address().port);
   await page.waitForLoadState('networkidle');
   await page.waitForFunction(()=>document.body.dataset.desktop==='true'&&document.querySelector('#main').style.getPropertyValue('--notes-width')!=='');
+  await page.locator('#desktopRefresh').click();
+  assert.match(await page.locator('#toast').textContent(),/Connect your cloud account/,'Windows Sync button gives disconnected feedback');
   await page.locator('#newNote').click();
   await page.locator('#title').fill('Sidebar layout test');
   // Load compact and wide tables through the actual input/save pipeline.

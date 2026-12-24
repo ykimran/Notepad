@@ -30,6 +30,9 @@ body[data-desktop=true] .pane-heading{display:flex;align-items:center;justify-co
 body[data-desktop=true] #folders .pane-heading h1,body[data-desktop=true] #list .pane-heading h1{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 5px}
 body[data-desktop=true] .pane-heading .icon-btn{width:34px;min-width:34px;height:34px;min-height:34px;flex-shrink:0;border-radius:8px;padding:7px;color:var(--accent)}
 body[data-desktop=true] .pane-heading .icon-btn svg{width:19px;height:19px}
+body[data-desktop=true] #list.selecting-view #desktopRefresh{display:none}
+body[data-desktop=true] #desktopRefresh.syncing svg{animation:sync-pull-spin .85s linear infinite}
+@media(prefers-reduced-motion:reduce){body[data-desktop=true] #desktopRefresh.syncing svg{animation:none}}
 body[data-desktop=true] #list:not(.trash-view):not(.selecting-view) #notes{padding-bottom:12px}
 #showFolders{display:none}
 @media(max-width:850px){#desktopFoldersFrame{display:contents}}

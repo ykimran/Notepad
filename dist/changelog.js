@@ -2,6 +2,18 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.21.2",
+  "date": "2026-12-24",
+  "notes": [
+    "Android: defer the first notebook frame until saved theme, font and local notes are ready; prevent the brief default light-mode interface and false zero-note count on cold startup.",
+    "Android: prepare the drawer before its first opening and keep photo dimensions stable as the keyboard opens or closes.",
+    "Android: pull down at the top of the notes list to sync, with refresh feedback, duplicate-request prevention and offline messaging.",
+    "Windows: add a Sync now button to the notes heading. Dropping a note onto All Notes removes its folder assignment without deleting or duplicating the note.",
+    "Android and Windows: preserve the selection when applying bold and other formatting from the toolbar.",
+    "Android and Windows: retry interrupted or corrupt update downloads up to three attempts, keep integrity verification, and display a themed animated wavy download progress bar."
+  ]
+},
+{
   "tag": "v0.21.1",
   "date": "2026-12-24",
   "notes": [
@@ -292,6 +304,12 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.21.2':[
+  {icon:'palette',title:'Smoother Android startup',description:'Your saved theme and notes appear together. The sidebar and keyboard feel more consistent.'},
+  {icon:'refresh',title:'Sync when you need it',description:'Pull down on Android or tap Sync now on Windows to refresh your notes.'},
+  {icon:'move',title:'Move notes to the library',description:'Drop a note onto All Notes to remove its folder assignment on Windows.'},
+  {icon:'download',title:'More reliable updates',description:'A wavy progress bar and bounded automatic download retries.'}
+ ],
  '0.21.1':[
   {icon:'lock',title:'Lock protection sync',description:'Remote locks hide private note contents while preserving conflicting edits for recovery.'},
   {icon:'bold',title:'Clear formatting controls',description:'Only active tools are filled; combined styles and typing selections are preserved.'},

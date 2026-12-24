@@ -204,7 +204,7 @@ assert.deepEqual(resizePaneWidth(900,[325,400],1,999,true),[325,580]);
 showFolders.listeners.click();assert.equal(frame.inert,false);assert.equal(toggleClasses.has('folders-collapsed'),false);assert.equal(toggleStyle['--folder-track'],'var(--folders-width,225px)');assert.equal(showFolders.hidden,true);
 toggleMain.clientWidth=700;hideFolders.listeners.click();assert.equal(drawerClosed,true);
 assert.match(html,/<div class="pane-heading"><h1>Folders<\/h1><button id="folderAdd"/);
-assert.match(html,/<div class="pane-heading"><h1 id="heading">All Notes<\/h1><button id="newNote" class="icon-btn"/);
+assert.match(html,/<div class="pane-heading"><h1 id="heading">All Notes<\/h1><button id="desktopRefresh"[^>]*aria-label="Sync now"[^>]*>[\s\S]*?<button id="newNote" class="icon-btn"/);
 assert.doesNotMatch(html,/<summary>Advanced settings<\/summary>/);
 assert.match(app,/syncAdvanced'\)\.hidden=!manual/);
 assert.match(css,/main\.folders-collapsed #desktopFoldersFrame #folders/);

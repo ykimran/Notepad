@@ -1380,7 +1380,7 @@ function renderChangelog(){
  renderedChangelogVersion=version;
 }
 let startupReady=false;
-function installedVersion(){return nativeConfig().version||'0.21.1';}
+function installedVersion(){return nativeConfig().version||'0.21.2';}
 function showWhatsNew(){
  if(!state||$('whatsNewDialog').open)return;
  $('whatsNewVersion').textContent='Version '+installedVersion();renderWhatsNew(installedVersion());$('whatsNewDialog').showModal();
@@ -1464,7 +1464,7 @@ $('noteStatsToggle').onchange=()=>{state.prefs.showNoteStats=$('noteStatsToggle'
 $('font').onchange=()=>{state.prefs.font=normalizeFont($('font').value);applyTheme();save();};
 $('density').onchange=()=>{state.prefs.density=$('density').value;document.body.dataset.density=state.prefs.density;save();renderList();};
 $('privacyWebsite').onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink(e.currentTarget.href);}};
-function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.21.1');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('noteStatsToggle').checked=p.showNoteStats!==false;$('notePreview').value=p.preview==='none'?'none':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').querySelector('option[value=dropbox]').disabled=p.provider!=='dropbox';$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();openSettingsPage('');}}
+function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.21.2');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('noteStatsToggle').checked=p.showNoteStats!==false;$('notePreview').value=p.preview==='none'?'none':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').querySelector('option[value=dropbox]').disabled=p.provider!=='dropbox';$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;$('settings').querySelector('.settings-content').scrollTop=0;settings.showModal();openSettingsPage('');}}
 window.mementoAppLockStatus=(enabled,message)=>{$('appLockToggle').checked=!!enabled;$('appLockToggle').disabled=false;$('appLockTiming').hidden=!enabled;$('appLockDelay').disabled=false;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';$('appLockStatus').textContent=message||'Require device authentication when opening Notepad.';renderSettingsChoices();};
 $('appLockToggle').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLock)return;$('appLockToggle').disabled=true;window.MementoNative.setAppLock($('appLockToggle').checked);};
 $('appLockDelay').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLockDelay)return;$('appLockDelay').disabled=true;window.MementoNative.setAppLockDelay($('appLockDelay').value);};
@@ -1558,7 +1558,7 @@ function updateFolderSync(){
  const [value,success]=syncBadgeState(available&&!dirty&&!pendingSecureEdits&&receiptMatches(receipt,state.prefs[p],state.records),p,available);
  renderCloudBadge('folderSyncBadge','syncMini',value,success);
 }
-function syncUI(message){if(!state)return;const p=state.prefs.provider,ok=connected(p),saved=hasStoredAuth(p),reconnect=reauthorizationRequired(),linked=ok||saved&&!reconnect;$('dropboxCode').hidden=p!=='dropbox'||!pendingDropboxCode()||ok;$('connect').hidden=linked;$('connect').textContent=saved?'Reconnect':'Connect';$('disconnect').hidden=!ok&&!saved;$('syncNow').hidden=!ok&&!saved;$('syncNow').disabled=busy;$('accountBtn').hidden=ok||saved;$('syncStatus').textContent=message||(busy?'Syncing…':p==='none'?'Local storage only':linked?'Connected'+(state.lastSync[p]?' · last sync '+new Date(state.lastSync[p]).toLocaleString():' · ready to sync'):saved?'Reconnect to restore cloud access.':'Not connected. Your notes are still on this device.');$('accountLabel').textContent=p==='none'?'Local account · notes stay on this device.':(p==='google'?'Google Drive':'Dropbox')+(linked?' · connected':saved?' · reconnect required':' · not connected');updateGoogleAccountEmail();updateEditorSync();updateFolderSync();}
+function syncUI(message){if(!state)return;const p=state.prefs.provider,ok=connected(p),saved=hasStoredAuth(p),reconnect=reauthorizationRequired(),linked=ok||saved&&!reconnect;$('dropboxCode').hidden=p!=='dropbox'||!pendingDropboxCode()||ok;$('connect').hidden=linked;$('connect').textContent=saved?'Reconnect':'Connect';$('disconnect').hidden=!ok&&!saved;$('syncNow').hidden=!ok&&!saved;$('syncNow').disabled=busy;$('accountBtn').hidden=ok||saved;$('syncStatus').textContent=message||(busy?'Syncing…':p==='none'?'Local storage only':linked?'Connected'+(state.lastSync[p]?' · last sync '+new Date(state.lastSync[p]).toLocaleString():' · ready to sync'):saved?'Reconnect to restore cloud access.':'Not connected. Your notes are still on this device.');$('accountLabel').textContent=p==='none'?'Local account · notes stay on this device.':(p==='google'?'Google Drive':'Dropbox')+(linked?' · connected':saved?' · reconnect required':' · not connected');updateGoogleAccountEmail();updateEditorSync();updateFolderSync();updateDesktopRefresh();}
 async function connectProvider(){const p=state.prefs.provider,cfg=nativeConfig(),key=nativeAvailable()&&p==='google'?'native-google':nativeAvailable()&&p==='dropbox'&&cfg.dropboxKey?cfg.dropboxKey:$('clientKey').value.trim();if(!key){$('syncAdvanced').hidden=false;$('syncAdvanced').open=true;toast('Complete the account setup below.');return;}try{resetCloudReceipts();state.prefs[p]=key;const saving=persist();if(p==='dropbox')await saving;await authorize(p,key);await saving;syncUI();await sync();}catch(e){syncUI(e.message);toast(e.message);}}
 $('connect').onclick=connectProvider;
 $('accountBtn').onclick=()=>{settings.close();$('account').showModal();};
@@ -1604,14 +1604,19 @@ pullSyncList.addEventListener('touchmove',e=>{
  const t=e.touches[0];if(!canPullSync()||e.touches.length!==1||t.identifier!==g.id||pullSyncList.scrollTop>2||Math.abs(t.clientX-g.x)>Math.abs(t.clientY-g.y)+8){pullSyncGesture=null;showPullSync(0);return;}
  g.distance=Math.max(0,t.clientY-g.y);showPullSync(g.distance);
 },{passive:true});
-async function runPullSync(){
+function updateDesktopRefresh(){
+ const button=$('desktopRefresh');if(!button)return;
+ const running=busy||pullSyncRunning;button.disabled=running;button.classList.toggle('syncing',running);button.setAttribute('aria-busy',String(running));
+}
+const desktopRefreshButton=$('desktopRefresh');if(desktopRefreshButton)desktopRefreshButton.onclick=()=>{if(state)void runPullSync(false);};
+async function runPullSync(showIndicator=true){
  if(pullSyncRunning||busy){showPullSync(0);toast('Sync is already running.');return;}
  if(!navigator.onLine){showPullSync(0);toast('Offline. Your local notes are safe.');return;}
  if(!canSync()){showPullSync(0);toast('Connect your cloud account in Settings to sync.');return;}
  const p=state.prefs.provider,previous=state.lastSync[p];
- pullSyncRunning=true;showPullSync(0,true);publishNativeList();
+ pullSyncRunning=true;if(showIndicator)showPullSync(0,true);updateDesktopRefresh();publishNativeList();
  try{await sync();if(state.prefs.provider===p&&state.lastSync[p]!==previous&&!syncFailed)toast('Synced successfully.');}
- finally{pullSyncRunning=false;showPullSync(0);publishNativeList();}
+ finally{pullSyncRunning=false;showPullSync(0);updateDesktopRefresh();publishNativeList();}
 }
 pullSyncList.addEventListener('touchend',()=>{const g=pullSyncGesture;pullSyncGesture=null;if(g&&g.distance>=pullSyncThreshold&&canPullSync())void runPullSync();else if(!pullSyncRunning)showPullSync(0);},{passive:true});
 pullSyncList.addEventListener('touchcancel',()=>{pullSyncGesture=null;if(!pullSyncRunning)showPullSync(0);},{passive:true});

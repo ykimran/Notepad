@@ -40,7 +40,7 @@ s = replacement(s, '<main id="main" data-view="list">', """<header id="desktopTi
 sidebar_icon='<svg class="sidebar-glyph sidebar-show" aria-hidden="true"></svg>'
 sidebar_button=lambda id,label,expanded:f'<button id="{id}" class="icon-btn sidebar-toggle" aria-label="{label}" title="{label}" aria-controls="folders" aria-expanded="{expanded}">{sidebar_icon}</button>'
 s=replacement(s,'<header class="topbar"><button id="foldersBack"', '<header class="topbar">'+sidebar_button("showFolders","Show folders","false")+'<button id="foldersBack"')
-s=replacement(s,'<h1 id="heading">All Notes</h1>','<div class="pane-heading"><h1 id="heading">All Notes</h1><button id="newNote" class="icon-btn" aria-label="Create note" title="New note"><svg aria-hidden="true"><use href="#i-plus"/></svg></button></div>')
+s=replacement(s,'<h1 id="heading">All Notes</h1>','<div class="pane-heading"><h1 id="heading">All Notes</h1><button id="desktopRefresh" type="button" class="icon-btn" aria-label="Sync now" title="Sync now"><svg aria-hidden="true"><use href="#i-refresh"/></svg></button><button id="newNote" class="icon-btn" aria-label="Create note" title="New note"><svg aria-hidden="true"><use href="#i-plus"/></svg></button></div>')
 s=replacement(s,'<button id="newNote" class="compose" aria-label="Create note"><svg><use href="#i-plus"/></svg></button>','')
 # Desktop-only Settings category; shortcut data is rendered from desktop.js.
 s=replacement(s,'<button type="button" data-page="updates">','<button type="button" data-page="shortcuts"><svg aria-hidden="true"><use href="#i-keyboard"/></svg><span>Keyboard shortcuts</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="updates">')
