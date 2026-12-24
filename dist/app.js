@@ -417,13 +417,59 @@ function removeAttachment(id){
  if(!draft||draft.trashed)return;rememberEdit();draft.attachments=draft.attachments.filter(x=>x.id!==id);
  dirty=true;commitDraft();renderAttachments();
 }
-const photoViewer=$('photoViewer'),previewPhoto=$('previewPhoto');
-function closePhoto(){
- if(photoViewer.open)photoViewer.close();previewPhoto.removeAttribute('src');previewPhoto.alt='';
+const photoViewer=$('photoViewer'),previewPhoto=$('previewPhoto'),photoStage=$('photoStage');
+// Preview-only transform: do not resize the image's layout box or persist the zoom.
+function bindPhotoZoom(stage,img,dialog){
+ const pointers=new Map();let scale=1,x=0,y=0;
+ const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+ function paint(){
+  const maxX=Math.max(0,(img.offsetWidth*scale-stage.clientWidth)/2),maxY=Math.max(0,(img.offsetHeight*scale-stage.clientHeight)/2);
+  x=clamp(x,-maxX,maxX);y=clamp(y,-maxY,maxY);
+  img.style.setProperty('--photo-x',x+'px');img.style.setProperty('--photo-y',y+'px');img.style.setProperty('--photo-zoom',String(scale));
+  stage.classList.toggle('zoomed',scale>1);stage.classList.toggle('panning',scale>1&&pointers.size>0);
+ }
+ function reset(){
+  for(const id of [...pointers.keys()])if(stage.hasPointerCapture?.(id))stage.releasePointerCapture(id);
+  pointers.clear();scale=1;x=0;y=0;paint();
+ }
+ function zoom(next,from,to=from){
+  const value=clamp(next,1,5),rect=stage.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2,ratio=value/scale;
+  x=to.x-cx-(from.x-cx-x)*ratio;y=to.y-cy-(from.y-cy-y)*ratio;scale=value;paint();
+ }
+ const point=e=>({x:e.clientX,y:e.clientY});
+ const midpoint=pts=>({x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2});
+ const distance=pts=>Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+ dialog.addEventListener('wheel',e=>{
+  if(!dialog.open||!e.deltaY)return;
+  e.preventDefault();const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1);
+  zoom(scale*Math.exp(-delta*.0025),point(e));
+ },{passive:false});
+ stage.addEventListener('pointerdown',e=>{
+  if(e.button!==0||pointers.has(e.pointerId)||pointers.size>=2)return;
+  e.preventDefault();pointers.set(e.pointerId,point(e));
+  try{stage.setPointerCapture(e.pointerId);}catch{}paint();
+ });
+ stage.addEventListener('pointermove',e=>{
+  if(!pointers.has(e.pointerId))return;
+  e.preventDefault();const before=[...pointers.values()],old=pointers.get(e.pointerId),next=point(e);
+  pointers.set(e.pointerId,next);const after=[...pointers.values()];
+  if(after.length===2){const d=distance(before);if(d>0)zoom(scale*distance(after)/d,midpoint(before),midpoint(after));}
+  else if(scale>1){x+=next.x-old.x;y+=next.y-old.y;paint();}
+ });
+ const end=e=>{if(!pointers.delete(e.pointerId))return;if(stage.hasPointerCapture?.(e.pointerId))stage.releasePointerCapture(e.pointerId);paint();};
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(type,end);
+ stage.addEventListener('dragstart',e=>e.preventDefault());
+ img.addEventListener('load',paint);
+ if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(dialog.open)paint();}).observe(stage);
+ return {reset};
 }
-photoViewer.addEventListener('close',()=>{previewPhoto.removeAttribute('src');previewPhoto.alt='';});
+const photoZoom=bindPhotoZoom(photoStage,previewPhoto,photoViewer);
+function closePhoto(){
+ photoZoom.reset();if(photoViewer.open)photoViewer.close();previewPhoto.removeAttribute('src');previewPhoto.alt='';
+}
+photoViewer.addEventListener('close',()=>{photoZoom.reset();previewPhoto.removeAttribute('src');previewPhoto.alt='';});
 function showPhoto(a){
- previewPhoto.src=a.data;previewPhoto.alt=a.name;
+ photoZoom.reset();previewPhoto.src=a.data;previewPhoto.alt=a.name;
  if(!photoViewer.open)photoViewer.showModal();
 }
 // Preview a proportional resize during the gesture; commit one undoable, persisted edit on release.

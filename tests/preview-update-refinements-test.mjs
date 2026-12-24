@@ -28,7 +28,7 @@ assert.doesNotMatch(app,/note-thumbnail/);
 
 assert.match(css,/\.cloud-status\{user-select:none/);
 assert.match(css,/#photoViewer\{width:max-content/);
-assert.match(html,/<dialog id="photoViewer"[^>]*><img id="previewPhoto"/);
+assert.match(html,/<dialog id="photoViewer"[^>]*><div id="photoStage"><img id="previewPhoto"/);
 assert.doesNotMatch(html,/photo-viewer-bar/);
 assert.match(html,/<select id="notePreview"><option value="first-line">First line<\/option><option value="none">None<\/option><\/select>/);
 assert.doesNotMatch(html,/Full excerpt/);

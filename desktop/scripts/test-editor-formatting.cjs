@@ -150,6 +150,31 @@ async function exercise(browser,platform){
   await page.locator('#notes .note-open').filter({hasText:'Formatting regression'}).click();
   assert.ok((await body.innerText()).includes('First task'),'restart retains checklist note');
   assert.ok(await body.locator('input[type=checkbox]').count()>=2);
+  // Open a real attached image, then zoom/pan without changing saved attachment dimensions.
+  const photoData=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=300;c.height=220;const ctx=c.getContext('2d');ctx.fillStyle='#245';ctx.fillRect(0,0,300,220);ctx.fillStyle='#fb8';ctx.fillRect(45,35,130,100);return c.toDataURL('image/png').split(',')[1];});
+  await page.locator('#attachment').setInputFiles({name:'preview-zoom.png',mimeType:'image/png',buffer:Buffer.from(photoData,'base64')});
+  await page.locator('.photo-open').click();
+  await page.locator('#photoViewer').waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.querySelector('#previewPhoto').naturalWidth===300);
+  const stage=page.locator('#photoStage'),box=await stage.boundingBox(),cx=box.x+box.width/2,cy=box.y+box.height/2;
+  if(mobile){
+   const session=await context.newCDPSession(page),d=Math.min(40,box.width/5);
+   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:cx-d,y:cy,id:1},{x:cx+d,y:cy,id:2}]});
+   await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:cx-d*1.8,y:cy,id:1},{x:cx+d*1.8,y:cy,id:2}]});
+   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await session.detach();
+  }else{
+   await page.mouse.move(cx,cy);await page.mouse.wheel(0,-360);
+  }
+  const photoScale=()=>page.locator('#previewPhoto').evaluate(e=>Number(e.style.getPropertyValue('--photo-zoom')));
+  await page.waitForFunction(()=>Number(document.querySelector('#previewPhoto').style.getPropertyValue('--photo-zoom'))>1.2);
+  assert.ok(await photoScale()>1.2);
+  if(!mobile){await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx+25,cy+15);await page.mouse.up();assert.ok(await page.locator('#previewPhoto').evaluate(e=>parseFloat(e.style.getPropertyValue('--photo-x'))>0));}
+  await page.keyboard.press('Escape');await page.locator('#photoViewer').waitFor({state:'hidden'});
+  await page.locator('.photo-open').click();await page.locator('#photoViewer').waitFor({state:'visible'});
+  assert.equal(await photoScale(),1,'reopening resets preview zoom');
+  await page.keyboard.press('Escape');
+  console.log('PASS '+platform+' photo preview zoom, pan/reset without resizing attachment');
   assert.deepEqual(errors,[]);
   console.log('PASS '+platform+' real browser: clear toolbar states, combined marks, cursor changes, typing, rich paste, undo/redo, reopen, lists, indent, headings, checklists and restart');
  }finally{await context.close();}

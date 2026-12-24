@@ -93,7 +93,10 @@ body[data-android=true] .photo-open img{max-height:var(--photo-height-limit,66dv
 .attachment-action.danger{color:var(--danger)}
 .attachment-action svg{width:19px;height:19px}
 #photoViewer{width:max-content;height:fit-content;min-width:52px;min-height:52px;max-width:calc(100vw - 28px);padding:8px;overflow:hidden;max-height:90dvh;position:fixed;inset:0;margin:auto;border-radius:16px}
-#previewPhoto{display:block;width:auto;height:auto;max-width:min(878px,calc(100vw - 46px));max-height:calc(90dvh - 20px);object-fit:contain;margin:auto;border-radius:9px}
+#photoStage{position:relative;overflow:hidden;border-radius:9px;touch-action:none;overscroll-behavior:contain;line-height:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:zoom-in}
+#photoStage.zoomed{cursor:grab}
+#photoStage.panning{cursor:grabbing}
+#previewPhoto{display:block;width:auto;height:auto;max-width:min(878px,calc(100vw - 46px));max-height:calc(90dvh - 20px);object-fit:contain;margin:auto;border-radius:9px;transform-origin:center;transform:translate3d(var(--photo-x,0px),var(--photo-y,0px),0) scale(var(--photo-zoom,1));-webkit-user-drag:none}
 #tools{gap:2px}
 #tools>button{min-width:40px;flex:1;padding:4px}
 #tools .history-actions{display:flex;gap:1px;margin-left:auto;flex-shrink:0}
