@@ -593,7 +593,7 @@ function reconcileNoteProtection(){
  if(selected)refreshEmbeds();
 }
 function updateDate(time,created){
- const format=t=>new Date(t).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+ const format=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
  const modified=$('date');modified.textContent=format(time);modified.dateTime=new Date(time).toISOString();
  const headerDate=$('editorModifiedDate');headerDate.textContent=modified.textContent;headerDate.dateTime=modified.dateTime;$('editorModified').title='Modified '+modified.textContent;$('editorModified').hidden=false;
  if(created!==undefined){
