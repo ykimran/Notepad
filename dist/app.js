@@ -1496,20 +1496,21 @@ function saveGoogleEmailCache(key,email){
  try{localStorage.setItem(GOOGLE_EMAIL_CACHE,JSON.stringify({key,email}));}catch{}
 }
 function updateGoogleAccountEmail(force=false){
- const label=$('accountEmail'),retry=$('accountEmailRetry');
+ const label=$('accountEmail'),text=$('accountEmailText'),check=$('accountEmailCheck'),retry=$('accountEmailRetry');
  if(!state||state.prefs.provider!=='google'||reauthorizationRequired()||!(connected('google')||hasStoredAuth('google'))){
   // On desktop, credential restoration is asynchronous; don't erase the cache merely
   // because the stored authorization hasn't been restored yet.
   if(state&&(state.prefs.provider!=='google'||reauthorizationRequired()))clearGoogleEmailCache();
   else googleEmailLookup=null;
-  label.textContent='';label.hidden=true;retry.hidden=true;return;
+  text.textContent='';check.hidden=true;label.hidden=true;retry.hidden=true;return;
  }
  const key=state.prefs.google,epoch=cloudSessionEpoch;
  if(!googleEmailLookup||googleEmailLookup.key!==key||googleEmailLookup.epoch!==epoch)googleEmailLookup={key,epoch,email:readGoogleEmailCache(key),pending:false,lastAttempt:0,failed:false};
  const lookup=googleEmailLookup,visible=settings.open&&settingsPage==='account';
  const render=()=>{
   label.hidden=false;
-  label.textContent=lookup.email||(lookup.pending?'Finding connected account…':!navigator.onLine?'Account email unavailable offline':lookup.failed?'Could not retrieve account email.':'Finding connected account…');
+  check.hidden=!lookup.email;
+  text.textContent=lookup.email||(lookup.pending?'Finding connected account…':!navigator.onLine?'Account email unavailable offline':lookup.failed?'Could not retrieve account email.':'Finding connected account…');
   retry.hidden=!!lookup.email||lookup.pending||!lookup.failed||!navigator.onLine;
  };
  render();
@@ -1528,7 +1529,7 @@ function updateGoogleAccountEmail(force=false){
   }catch{lookup.failed=true;}finally{
    lookup.pending=false;
    if(current())render();
-   else if(lookup===googleEmailLookup){label.textContent='';label.hidden=true;retry.hidden=true;}
+   else if(lookup===googleEmailLookup){text.textContent='';check.hidden=true;label.hidden=true;retry.hidden=true;}
   }
  })();
 }
