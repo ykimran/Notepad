@@ -52,7 +52,13 @@ assert.match(html,/<svg id="accountEmailCheck" class="sync-ok"[^>]*hidden><circl
 assert.match(css,/\.cloud-status \.sync-ok,#accountEmail \.sync-ok\{[^}]*fill:#228343/);
 console.log('PASS shared green checkmark only for known connected email');
 
-assert.match(css,/#settings,#settings \*\{-webkit-user-select:none;user-select:none/);
+const settingsSelectionRule=css.match(/([^{}]+)\{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none\}/g).find(rule=>rule.includes('#settings,#settings *'));
+assert.ok(settingsSelectionRule,'settings selection rule exists');
+for(const id of ['settings','account','toolbarConfig','whatsNewDialog']){
+ assert.ok(settingsSelectionRule.includes('#'+id+',#'+id+' *'),id+' and descendants have selection disabled');
+ assert.ok(html.includes('id="'+id+'"'),id+' is present');
+}
+assert.match(css,/:is\(#settings,#account,#toolbarConfig,#whatsNewDialog\) :is\(input:not\(\[type=checkbox\]\):not\(\[type=radio\]\),textarea,\[contenteditable=true\]\)/);
 assert.match(css,/#settings #accountEmailCheck:not\(\[hidden\]\) \+ #accountEmailText\{-webkit-user-select:text;user-select:text/);
 assert.match(app,/linked\?' · Connected'/);
 console.log('PASS settings text selection scope, known email exception and Connected capitalization');

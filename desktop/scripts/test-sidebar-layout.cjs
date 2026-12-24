@@ -215,8 +215,15 @@ const server=http.createServer((req,res)=>{
   assert.ok(Math.abs(await width()-expanded)<1);
   await page.locator('#notes .note-row').first().click();
   await verifyTables();
-  // Change the actual setting and ensure note previews disappear immediately.
+  // All settings sections and the standalone settings dialogs must behave as UI, not document content.
   await page.locator('#settingsBtn').click();
+  const settingsLabels=await page.locator('#settingsTitle,#settingsMenu button span,#settings [data-settings] h3,#settings .settings-description,#settings .font-preview,#settings .settings-changelog h4,#account h2,#account .muted,#toolbarConfig h2,#toolbarConfig h3,#toolbarConfig .muted,#whatsNewDialog h2,#whatsNewVersion').evaluateAll(elements=>elements.map(el=>[el.textContent.trim(),getComputedStyle(el).userSelect]));
+  assert.ok(settingsLabels.length>=20,'all settings categories and secondary dialogs covered');
+  for(const [label,selection] of settingsLabels)assert.equal(selection,'none',label);
+  assert.equal(await page.locator('#clientKey').evaluate(el=>getComputedStyle(el).userSelect),'text','settings text fields remain editable');
+  assert.notEqual(await page.locator('#title').evaluate(el=>getComputedStyle(el).userSelect),'none','note titles remain selectable');
+  assert.notEqual(await page.locator('#body').evaluate(el=>getComputedStyle(el).userSelect),'none','note content remains selectable');
+  // Change the actual setting and ensure note previews disappear immediately.
   await page.locator('#settingsMenu [data-page="appearance"]').click();
   await page.locator('#notePreview').selectOption('none');
   await page.waitForFunction(()=>document.querySelector('#notes .note-row')?.classList.contains('title-only'));
