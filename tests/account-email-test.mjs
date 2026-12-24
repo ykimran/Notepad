@@ -51,3 +51,8 @@ const css=readFileSync(new URL('../dist/style.css',import.meta.url),'utf8');
 assert.match(html,/<svg id="accountEmailCheck" class="sync-ok"[^>]*hidden><circle cx="12" cy="12" r="11"\/><path d="m7 12 3\.5 3\.5 6\.5-7"\/><\/svg><span id="accountEmailText">/);
 assert.match(css,/\.cloud-status \.sync-ok,#accountEmail \.sync-ok\{[^}]*fill:#228343/);
 console.log('PASS shared green checkmark only for known connected email');
+
+assert.match(css,/#settings,#settings \*\{-webkit-user-select:none;user-select:none/);
+assert.match(css,/#settings #accountEmailCheck:not\(\[hidden\]\) \+ #accountEmailText\{-webkit-user-select:text;user-select:text/);
+assert.match(app,/linked\?' · Connected'/);
+console.log('PASS settings text selection scope, known email exception and Connected capitalization');

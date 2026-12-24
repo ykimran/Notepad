@@ -293,6 +293,13 @@ const server=http.createServer((req,res)=>{
   await account.locator('#accountEmailRetry').click();
   await account.waitForFunction(()=>document.querySelector('#accountEmail').textContent==='connected@example.com');
   assert.ok(await account.locator('#accountEmail').isVisible());
+  assert.equal(await account.locator('#accountLabel').innerText(),'Google Drive · Connected');
+  assert.ok(await account.locator('#accountEmailCheck').isVisible());
+  for(const selector of ['#settingsTitle','#accountLabel','#syncStatus','label:has(#autoSync)','#disconnect']){
+   assert.equal(await account.locator(selector).evaluate(el=>getComputedStyle(el).userSelect),'none',selector);
+  }
+  assert.equal(await account.locator('#accountEmailText').evaluate(el=>getComputedStyle(el).userSelect),'text');
+  assert.equal(await account.locator('#clientKey').evaluate(el=>getComputedStyle(el).userSelect),'text');
   assert.equal(emailRequests,2,'one failed request and one successful retry');
   await account.reload();
   await account.waitForLoadState('networkidle');

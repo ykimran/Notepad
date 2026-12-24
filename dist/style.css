@@ -167,6 +167,9 @@ body.dark #body span:is([style*="background-color: rgb(255, 226, 154)"],[style*=
   background:var(--bg);color:var(--ink)
 }
 #settings[open]{display:flex;flex-direction:column}
+/* Settings labels are interface text, not selectable document content. */
+#settings,#settings *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#settings input:not([type=checkbox]):not([type=radio]),#settings textarea,#settings [contenteditable=true],#settings #accountEmailCheck:not([hidden]) + #accountEmailText{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .settings-header{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 18px;flex-shrink:0;background:var(--bg)}
 .settings-header h2{font-size:23px;font-weight:650;letter-spacing:-.5px;margin:0;line-height:1.25}
 #settings .settings-back{color:var(--accent);width:48px;min-width:48px;min-height:44px;padding:5px;border-radius:12px}
