@@ -1,4 +1,4 @@
-# Notepad — Free offline notes for Android & Windows
+# Notepad - Free offline notes for Android & Windows
 
 Notepad by Imran Yakub ([ykimran](https://github.com/ykimran)) is a free, open-source, offline-first note-taking app for Android and Windows. Write and organize personal notes, checklists and ideas with rich-text editing, folders, note locking and optional Google Drive or Dropbox synchronization. No separate Notepad account is required.
 
