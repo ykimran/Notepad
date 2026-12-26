@@ -149,11 +149,11 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>{window.layoutEvents=[];for(const name of ['pointerdown','pointerup','click'])document.addEventListener(name,e=>window.layoutEvents.push(name+':'+e.target.closest('button')?.id),true);});
   console.log('Real pointer click/timer regression check:',JSON.stringify(await layoutState()));
   await page.locator('#hideFolders').click();
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(460);
   console.log('After collapse:',JSON.stringify(await layoutState()));
   if(await width()>=.5){
    await page.evaluate(()=>document.querySelector('#hideFolders').click());
-   await page.waitForTimeout(400);
+   await page.waitForTimeout(460);
    console.log('After diagnostic DOM click:',JSON.stringify(await layoutState()));
    throw Error('Pointer click did not collapse the sidebar');
   }

@@ -109,6 +109,22 @@ async function exercise(browser,platform){
   await select('Align me',3,3);
   await page.locator('#tableTools').waitFor({state:'visible'});
   const first=body.locator('td').first(),other=body.locator('td').nth(1);
+  const switches=await body.evaluate(async e=>{
+   const [a,b]=e.querySelectorAll('td'),tools=document.querySelector('#tableTools'),mutations=[];
+   const observer=new MutationObserver(records=>mutations.push(...records.map(r=>r.oldValue)));
+   observer.observe(tools,{attributes:true,attributeFilter:['hidden'],attributeOldValue:true});
+   const caret=node=>{const r=document.createRange();r.selectNodeContents(node);r.collapse(true);getSelection().removeAllRanges();getSelection().addRange(r);document.dispatchEvent(new Event('selectionchange'));};
+   const frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:19,isPrimary:true,button:0}));
+   caret(e);await frame(); // old/intermediate selection must not hide table actions
+   caret(b);document.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:19,isPrimary:true,button:0}));
+   b.dispatchEvent(new MouseEvent('click',{bubbles:true}));await frame();
+   const selected=b.classList.contains('table-active');observer.disconnect();caret(a);await frame();
+   return {mutations,selected};
+  });
+  assert.deepEqual(switches,{mutations:[],selected:true},'cell-to-cell pointer events never hide and re-show the formatting controls');
+  await select('Align me',3,3);
+
   await page.locator('#cellAlignCenter').click();
   assert.equal(await first.evaluate(e=>e.style.textAlign),'center');
   assert.equal(await page.locator('#cellAlignCenter').getAttribute('aria-pressed'),'true');

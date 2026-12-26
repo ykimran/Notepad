@@ -58,6 +58,27 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>document.querySelector('#main').dataset.view==='folders');
   await page.waitForTimeout(300);
   const after=await page.locator('#notes').boundingBox();assert.deepEqual(after,before,'first drawer opening does not shift note list');
+  if(cfg.mode==='dark'&&!cfg.amoled){
+   await page.locator('#settingsBtn').tap();
+   await page.waitForFunction(()=>document.querySelector('#settings').open);
+   const settingsMotion=await page.locator('#settings').evaluate(e=>({duration:getComputedStyle(e).transitionDuration,easing:getComputedStyle(e).transitionTimingFunction,backdrop:getComputedStyle(e,'::backdrop').backgroundColor}));
+   assert.match(settingsMotion.duration,/0\.4s/);assert.match(settingsMotion.easing,/cubic-bezier\(0\.16, 1, 0\.3, 1\)/);
+   assert.equal(settingsMotion.backdrop,'rgba(0, 0, 0, 0)');
+   await page.waitForFunction(()=>Math.abs(document.querySelector('#settings').getBoundingClientRect().left)<1);
+   await page.locator('#settingsMenu [data-page="about"]').tap();
+   await page.waitForFunction(()=>document.querySelector('#settings').dataset.detailOpen==='true');
+   assert.equal(await page.locator('#settings .settings-home-page').evaluate(e=>e.inert),true);
+   await page.waitForFunction(()=>Math.abs(document.querySelector('.settings-detail-page').getBoundingClientRect().left)<1);
+   assert.equal(await page.locator('#developerWebsite').getAttribute('href'),'https://ykimran.github.io/');
+   assert.equal(await page.locator('#notepadWebsite').getAttribute('href'),'https://ykimran.github.io/notepad/');
+   await page.locator('#settings .settings-back').tap();
+   await page.waitForFunction(()=>document.querySelector('#settings').dataset.detailOpen==='false'&&document.querySelector('.settings-detail-page').getBoundingClientRect().left>innerWidth-1);
+   await page.locator('#settings .settings-back').tap();
+   await page.waitForFunction(()=>!document.querySelector('#settings').open&&getComputedStyle(document.querySelector('#settings')).display==='none');
+   assert.equal(await page.locator('#main').getAttribute('data-view'),'folders','Settings reveals the original folder drawer');
+   console.log('PASS Android horizontal Settings entry, subpage stack, back animation and About links');
+  }
+
   await page.touchscreen.tap(380,400);await page.waitForFunction(()=>document.querySelector('#main').dataset.view==='list'&&!document.querySelector('#main').classList.contains('drawer-closing'));
   const frames=await page.evaluate(()=>window.frames);assert.ok(frames.length);
   for(const frame of frames)assert.deepEqual(frame,{count:'133 notes',dark:cfg.dark,font:'lora',color:'green'});

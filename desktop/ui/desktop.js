@@ -81,7 +81,7 @@ export function bindFolderToggle(doc,storage=globalThis.localStorage,timers={set
   if(focus){
    main.classList.add('folders-transitioning');
    if(animationTimer!==null)timers.clearTimeout(animationTimer);
-   animationTimer=timers.setTimeout(()=>{main.classList.remove('folders-transitioning');animationTimer=null;},220);
+   animationTimer=timers.setTimeout(()=>{main.classList.remove('folders-transitioning');animationTimer=null;},440);
   }
   main.classList.toggle('folders-collapsed',collapsed);
   hide.setAttribute('aria-expanded',String(!collapsed));show.setAttribute('aria-expanded',String(!collapsed));

@@ -44,8 +44,8 @@ body[data-desktop=true] #foldersBack svg{width:19px;height:19px}
  body[data-desktop=true] main.folders-collapsed #desktopFoldersFrame #folders{transform:translateX(-100%)}
  body[data-desktop=true] main.folders-collapsed #foldersDivider{display:none}
  @media(prefers-reduced-motion:no-preference){
-  body[data-desktop=true] main.folders-transitioning{transition:grid-template-columns 180ms cubic-bezier(.2,.8,.2,1)}
-  body[data-desktop=true] main.folders-transitioning #desktopFoldersFrame #folders{transition:transform 180ms cubic-bezier(.2,.8,.2,1)}
+  body[data-desktop=true] main.folders-transitioning{transition:grid-template-columns var(--motion-page) var(--motion-soft)}
+  body[data-desktop=true] main.folders-transitioning #desktopFoldersFrame #folders{transition:transform var(--motion-page) var(--motion-soft)}
  }
  body[data-desktop=true] main.folders-collapsed #showFolders{display:inline-flex}
  body[data-desktop=true] main.folders-collapsed #list.selecting-view #showFolders{display:none}
@@ -133,7 +133,7 @@ body[data-desktop=true] #tools{order:1;border-top:0;border-bottom:1px solid var(
 /* Keep table actions below the document so selecting a cell never shifts the note down. */
 body[data-desktop=true] #tableTools{order:4}
 body[data-desktop=true] #emptyEditor,body[data-desktop=true] #editing{order:3}
-@media(max-width:850px){body[data-desktop=true] .pane{height:calc(100dvh - var(--desktop-titlebar-height))}body[data-desktop=true] main[data-view=folders] #folders,body[data-desktop=true] main.drawer-closing #folders,body[data-desktop=true] #drawerScrim{top:var(--desktop-titlebar-height);height:calc(100dvh - var(--desktop-titlebar-height))}}
+@media(max-width:850px){body[data-desktop=true] .pane{height:calc(100dvh - var(--desktop-titlebar-height))}body[data-desktop=true] main:is([data-view=list],[data-view=folders]) #folders,body[data-desktop=true] main.drawer-closing #folders,body[data-desktop=true] #drawerScrim{top:var(--desktop-titlebar-height);height:calc(100dvh - var(--desktop-titlebar-height))}}
 
 #settings:not([data-page="shortcuts"]) [data-settings="shortcuts"]{display:none}
 #desktopShortcutList{width:100%;margin:0}

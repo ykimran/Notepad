@@ -56,7 +56,7 @@ vm.runInContext(motion,m);
 const transition=()=>vm.runInContext('nativePageTransition',m);
 m.view('folders');assert.equal(views.list.inert,true);
 m.view('list');assert.equal(views.main.names.has('drawer-closing'),true);assert.equal(views.list.inert,true);assert.equal(transition(),'');assert.equal(views.list.names.size,0);
-views.folders.listeners.animationend.forEach(fn=>fn({target:views.folders,animationName:'drawer-out'}));assert.equal(views.main.names.size,0);assert.equal(views.list.inert,false);assert.equal(timers.size,0);
+views.folders.listeners.transitionend.forEach(fn=>fn({target:views.folders,propertyName:'transform'}));assert.equal(views.main.names.size,0);assert.equal(views.list.inert,false);assert.equal(timers.size,0);
 nativeEligible=false;m.view('folders');m.view('list');assert.equal(views.list.names.size,0);
 const fallback=[...timers.values()][0];fallback();assert.equal(views.main.names.size,0);
 m.view('editor');assert.equal(views.editor.names.has('page-forward'),true);
@@ -64,7 +64,7 @@ m.view('list');assert.equal(views.list.names.has('page-back'),true);
 m.view('folders');assert.equal(views.list.names.size,0);
 m.view('list');m.view('folders');assert.equal(timers.size,0);assert.equal(views.main.names.size,0);assert.equal(views.list.inert,true);
 m.reducedMotion.matches=true;m.view('list');assert.equal(views.list.inert,false);assert.equal(views.main.names.size,0);
-assert.match(css,/@keyframes drawer-out\{from\{transform:translateX\(0\)\}to\{transform:translateX\(-100%\)\}\}/);
+assert.match(css,/main\[data-view=list\] #folders\{transform:translateX\(-100%\)/);
 console.log('PASS reversed drawer close, stationary notes, native handoff, rapid reopen, and reduced motion');
 
 // Android system back exits the main note list and closes, rather than opens, the drawer.
@@ -79,12 +79,12 @@ backNodes.main.dataset.view='editor';assert.equal(back.window.mementoBack(),true
 assert.match(html,/id="foldersBack"[^>]+aria-label="Show folders"><svg class="sidebar-glyph sidebar-show"/);
 console.log('PASS Android Back exits notes, dismisses drawer, cancels selection and leaves editor');
 
-assert.match(css,/main\[data-view=folders\] #drawerScrim\{animation:backdrop-in 250ms ease-out both\}/);
-assert.match(css,/body:not\(\[data-desktop=true\]\) dialog\[open\]::backdrop\{animation:backdrop-in 250ms ease-out both\}/);
+assert.match(css,/#drawerScrim\{transition:opacity var\(--motion-page\) var\(--motion-soft\)\}/);
+assert.match(css,/#menu\[open\]::backdrop\{animation:backdrop-in var\(--motion-popup\) var\(--motion-soft\) both\}/);
 const nativeSource=readFileSync(new URL('../android/app/src/nativePreview/java/com/memento/notes/MainActivity.kt',import.meta.url),'utf8');
 assert.match(nativeSource,/Color\.Black\.copy\(alpha=scrimOpacity\)/);
-assert.match(nativeSource,/progress\.animateTo\(target,tween\(if\(index==null\)160 else 130/);
-assert.match(nativeSource,/scrimProgress\.animateTo\(target,tween\(if\(index==null\)250 else 130/);
+assert.match(nativeSource,/progress\.animateTo\(target,tween\(if\(index==null\)220 else 180/);
+assert.match(nativeSource,/scrimProgress\.animateTo\(target,tween\(if\(index==null\)220 else 180/);
 assert.match(s,/id==='trash'\?'Trash'/);
 assert.match(s,/Moved to Trash/);
 assert.match(nativeSource,/"Trash" to model.rows/);

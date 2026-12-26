@@ -1,4 +1,4 @@
-:root{color-scheme:light;--bg:#f5f6f3;--panel:#fcfcfa;--paper:#fff;--ink:#202421;--muted:#6a716b;--line:#e0e4de;--accent:#7e5d15;--tint:#fae6b0;--on-tint:#332600;--hover:#eef0ec;--danger:#b3261e;--shadow:0 10px 36px #18231a14}
+:root{--motion-page:400ms;--motion-popup:220ms;--motion-popup-close:180ms;--motion-soft:cubic-bezier(.16,1,.3,1);color-scheme:light;--bg:#f5f6f3;--panel:#fcfcfa;--paper:#fff;--ink:#202421;--muted:#6a716b;--line:#e0e4de;--accent:#7e5d15;--tint:#fae6b0;--on-tint:#332600;--hover:#eef0ec;--danger:#b3261e;--shadow:0 10px 36px #18231a14}
 body[data-color=green]{--accent:#48683b;--tint:#dbebce;--on-tint:#163010}
 body[data-color=purple]{--accent:#6e528f;--tint:#eaddf9;--on-tint:#2b1540}
 body[data-color=blue]{--accent:#325e97;--tint:#d6e4fd;--on-tint:#123660}
@@ -70,14 +70,14 @@ body.dark.amoled{--bg:#000;--panel:#000;--paper:#000;--line:#303030;--hover:#151
 #menu.icon-menu #menuItems button:active{background:var(--tint)}
 #menuTip{position:absolute;left:50%;top:calc(100% + 12px);transform:translateX(-50%);white-space:nowrap;padding:8px 14px;border-radius:12px;background:var(--ink);color:var(--paper);font-size:13px;box-shadow:var(--shadow);pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
- #menu[open].menu-ready:not(.context-menu){animation:menu-in 160ms cubic-bezier(.2,.8,.2,1) both}
- #menu[open].menu-ready.closing:not(.context-menu){animation:menu-out 130ms ease-in both}
+ #menu[open].menu-ready:not(.context-menu){animation:menu-in var(--motion-popup) var(--motion-soft) both}
+ #menu[open].menu-ready.closing:not(.context-menu){animation:menu-out var(--motion-popup-close) var(--motion-soft) both}
  #menuTip:not([hidden]){animation:tip-in 120ms ease-out both}
  @keyframes menu-in{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
  @keyframes menu-out{to{opacity:0;transform:translateY(4px) scale(.99)}}
  /* Android dimming follows the entrance of the popup instead of flashing. */
- body:not([data-desktop=true]) dialog[open]::backdrop{animation:backdrop-in 250ms ease-out both}
- body:not([data-desktop=true]) #menu[open].closing::backdrop{animation:backdrop-out 130ms ease-in both}
+ #menu[open]::backdrop{animation:backdrop-in var(--motion-popup) var(--motion-soft) both}
+ #menu[open].closing::backdrop{animation:backdrop-out var(--motion-popup-close) var(--motion-soft) both}
  @keyframes backdrop-in{from{opacity:0}to{opacity:1}}
  @keyframes backdrop-out{to{opacity:0}}
  @keyframes tip-in{from{opacity:0}to{opacity:1}}
@@ -111,8 +111,8 @@ body[data-android=true] .photo-open img{max-height:var(--photo-height-limit,66dv
 #menu.context-menu #menuSurface.tip-above #menuTip{top:auto;bottom:calc(100% + 12px)}
 @media(prefers-reduced-motion:no-preference){
  #menu.context-menu[open],#menu.context-menu[open].closing{animation:none}
- #menu.context-menu[open].menu-ready #menuSurface{animation:menu-in 160ms cubic-bezier(.2,.8,.2,1) both;transform-origin:top right}
- #menu.context-menu[open].menu-ready.closing #menuSurface{animation:menu-out 130ms ease-in both}
+ #menu.context-menu[open].menu-ready #menuSurface{animation:menu-in var(--motion-popup) var(--motion-soft) both;transform-origin:top right}
+ #menu.context-menu[open].menu-ready.closing #menuSurface{animation:menu-out var(--motion-popup-close) var(--motion-soft) both}
 }
 
 /* Keyboard editing: scroll only the tool strip, never the pinned history controls. */
@@ -218,7 +218,7 @@ body.dark #body span:is([style*="background-color: rgb(255, 226, 154)"],[style*=
  #settings .settings-content{padding:0 18px calc(24px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:no-preference){
- #settings[open]{animation:settings-in 150ms ease-out both}
+ body:not([data-android=true]) #settings[open]{animation:settings-in 150ms ease-out both}
  #settings .settings-chip,#settings .settings-pill{transition:background-color 100ms ease,color 100ms ease,border-color 100ms ease}
  #settings .switch-label input[type=checkbox]::after{transition:transform 120ms ease}
  @keyframes settings-in{from{transform:translateY(8px)}to{transform:translateY(0)}}
@@ -348,26 +348,26 @@ body[data-density=compact] .note-row{min-height:54px;padding-block:0}
 body[data-density=compact] .note-open{padding-block:7px}
 
 @media(max-width:850px){
- /* Prepare the Android drawer's layout before its first animation, without
-    changing the underlying list geometry or accepting input while closed. */
- body[data-android=true] main[data-view=list]:not(.drawer-closing) #folders{
+ /* Keep both drawer surfaces mounted so a fast reversal continues from the current
+    transform, while the closed surface is invisible and cannot intercept taps. */
+ main:is([data-view=list],[data-view=folders]) #folders,main.drawer-closing #folders{
   display:flex;position:fixed;inset:0 auto 0 0;width:min(82vw,390px);z-index:8;height:100dvh;
-  box-shadow:var(--shadow);border-radius:0 22px 22px 0;transform:translateX(-110%);visibility:hidden;pointer-events:none
+  box-shadow:var(--shadow);border-radius:0 22px 22px 0;will-change:transform
  }
- body[data-android=true] main:is([data-view=list],[data-view=folders]) #folders{will-change:transform}
+ main[data-view=list] #folders{transform:translateX(-100%);visibility:hidden;pointer-events:none}
  main[data-view=folders] #list{display:flex}
- main[data-view=folders] #folders,main.drawer-closing #folders{display:flex;position:fixed;inset:0 auto 0 0;width:min(82vw,390px);z-index:8;height:100dvh;box-shadow:var(--shadow);border-radius:0 22px 22px 0}
- main[data-view=folders] #drawerScrim,main.drawer-closing #drawerScrim{display:block;position:fixed;inset:0;z-index:7;background:#10151088;border-radius:0}
- main[data-view=folders] #drawerScrim:hover,main.drawer-closing #drawerScrim:hover{background:#10151088}
- main.drawer-closing #folders,main.drawer-closing #drawerScrim{pointer-events:none}
+ main[data-view=folders] #folders{transform:translateX(0);visibility:visible;pointer-events:auto}
+ main.drawer-closing #folders{visibility:visible}
+ main:is([data-view=list],[data-view=folders]) #drawerScrim,main.drawer-closing #drawerScrim{
+  display:block;position:fixed;inset:0;z-index:7;background:#10151088;border-radius:0;
+  opacity:0;visibility:hidden;pointer-events:none
+ }
+ main[data-view=folders] #drawerScrim{opacity:1;visibility:visible;pointer-events:auto}
+ main:is([data-view=list],[data-view=folders]) #drawerScrim:hover{background:#10151088}
+ main.drawer-closing #drawerScrim{visibility:visible}
  @media(prefers-reduced-motion:no-preference){
-  main[data-view=folders] #folders{animation:drawer-in 180ms ease-out both}
-  main[data-view=folders] #drawerScrim{animation:backdrop-in 250ms ease-out both}
-  main.drawer-closing #folders{animation:drawer-out 180ms ease-in both}
-  main.drawer-closing #drawerScrim{animation:drawer-scrim-out 180ms ease-in both}
-  @keyframes drawer-in{from{transform:translateX(-100%)}to{transform:translateX(0)}}
-  @keyframes drawer-out{from{transform:translateX(0)}to{transform:translateX(-100%)}}
-  @keyframes drawer-scrim-out{from{opacity:1}to{opacity:0}}
+  main:is([data-view=list],[data-view=folders]) #folders{transition:transform var(--motion-page) var(--motion-soft)}
+  main:is([data-view=list],[data-view=folders]) #drawerScrim{transition:opacity var(--motion-page) var(--motion-soft)}
  }
 }
 @media(hover:none),(pointer:coarse){#foldersBack:hover:not(:disabled),#back:hover:not(:disabled),#settings .settings-back:hover:not(:disabled){background:transparent}#foldersBack:active:not(:disabled),#back:active:not(:disabled),#settings .settings-back:active:not(:disabled){background:var(--hover)}}
@@ -468,3 +468,49 @@ body[data-density=compact] #notes .note-row.title-only .note-open{padding-block:
 #tools button.format-active,#tools button.format-active:hover:not(:disabled){background:var(--tint);color:var(--on-tint)}
 #tools button:active:not(:disabled){background:radial-gradient(circle,var(--tint) 0%,transparent 75%)}
 #tools button.format-active:active:not(:disabled){background:var(--tint)}
+
+
+/* Android Settings is a full horizontal page stack. The home stays stationary
+   underneath each subpage; a back action slides only the subpage out. */
+body[data-android=true] #settings{position:fixed;inset:0;width:100%;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;box-shadow:none}
+body[data-android=true] #settings::backdrop{background:transparent}
+body[data-android=true] #settings .settings-page{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
+body[data-android=true] #settings .settings-content{padding:0 18px calc(24px + env(safe-area-inset-bottom))}
+body[data-android=true] #settings .settings-detail-page{transform:translateX(100%);z-index:1}
+body[data-android=true] #settings[data-detail-open=true] .settings-detail-page{transform:translateX(0)}
+body[data-android=true] #settings :is(.settings-home-back,.settings-detail-back){color:var(--accent);width:48px;min-width:48px;min-height:44px;padding:5px;border-radius:12px}
+body[data-android=true] #settings :is(.settings-home-back,.settings-detail-back) svg{width:28px;height:28px}
+@media(prefers-reduced-motion:no-preference){
+ /* Discrete display/overlay transitions retain a closing native dialog in the
+    top layer until its exit completes. On older engines, the opening
+    keyframe fallback still works and close is immediate. */
+ dialog:not(#menu,#settings){animation:popup-soft-in var(--motion-popup) var(--motion-soft) both}
+ body[data-android=true] #settings[open]{animation:settings-slide-in var(--motion-page) var(--motion-soft) both}
+ body[data-android=true] #settings .settings-detail-page{transition:transform var(--motion-page) var(--motion-soft)}
+ @keyframes popup-soft-in{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+ @keyframes settings-slide-in{from{transform:translateX(100%)}to{transform:translateX(0)}}
+ @supports (transition-behavior:allow-discrete){
+  dialog:not(#menu,#settings){
+   animation:none;opacity:0;transform:translateY(8px) scale(.985);pointer-events:none;
+   transition:opacity var(--motion-popup-close) var(--motion-soft),transform var(--motion-popup-close) var(--motion-soft),display var(--motion-popup-close) allow-discrete,overlay var(--motion-popup-close) allow-discrete
+  }
+  dialog:not(#menu,#settings)[open]{
+   opacity:1;transform:none;pointer-events:auto;
+   transition-duration:var(--motion-popup)
+  }
+  @starting-style{dialog:not(#menu,#settings)[open]{opacity:0;transform:translateY(8px) scale(.985)}}
+  dialog:not(#menu,#settings)::backdrop{opacity:0;transition:opacity var(--motion-popup-close) var(--motion-soft),display var(--motion-popup-close) allow-discrete,overlay var(--motion-popup-close) allow-discrete}
+  dialog:not(#menu,#settings)[open]::backdrop{opacity:1;transition-duration:var(--motion-popup)}
+  @starting-style{dialog:not(#menu,#settings)[open]::backdrop{opacity:0}}
+  body[data-android=true] #settings{
+   transform:translateX(100%);pointer-events:none;
+   transition:transform var(--motion-page) var(--motion-soft),display var(--motion-page) allow-discrete,overlay var(--motion-page) allow-discrete
+  }
+  body[data-android=true] #settings[open]{animation:none;transform:translateX(0);pointer-events:auto}
+  @starting-style{body[data-android=true] #settings[open]{transform:translateX(100%)}}
+ }
+}
+
+#settings .developer-link{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+
+@media(prefers-reduced-motion:no-preference){#photoViewer:not([open]){transition:none}}

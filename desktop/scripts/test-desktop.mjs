@@ -208,7 +208,7 @@ assert.match(html,/<div class="pane-heading"><h1 id="heading">All Notes<\/h1><bu
 assert.doesNotMatch(html,/<summary>Advanced settings<\/summary>/);
 assert.match(app,/syncAdvanced'\)\.hidden=!manual/);
 assert.match(css,/main\.folders-collapsed #desktopFoldersFrame #folders/);
-assert.match(css,/main\.folders-transitioning\{transition:grid-template-columns 180ms/);
+assert.match(css,/main\.folders-transitioning\{transition:grid-template-columns var\(--motion-page\)/);
 assert.match(css,/main\.folders-collapsed #desktopFoldersFrame\{pointer-events:none\}/);
 assert.match(css,/grid-template-columns:var\(--folder-track,var\(--folders-width,225px\)\) var\(--notes-width,300px\)/);
 assert.equal(wideSidebar({clientWidth:850.5}),true);

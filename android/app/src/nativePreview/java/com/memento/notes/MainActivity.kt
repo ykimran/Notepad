@@ -6,7 +6,7 @@ import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -455,8 +455,8 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
             progress.snapTo(target)
             scrimProgress.snapTo(target)
         }else coroutineScope{
-            launch{progress.animateTo(target,tween(if(index==null)160 else 130,easing=FastOutSlowInEasing))}
-            launch{scrimProgress.animateTo(target,tween(if(index==null)250 else 130,easing=FastOutSlowInEasing))}
+            launch{progress.animateTo(target,tween(if(index==null)220 else 180,easing=CubicBezierEasing(.16f,1f,.3f,1f)))}
+            launch{scrimProgress.animateTo(target,tween(if(index==null)220 else 180,easing=CubicBezierEasing(.16f,1f,.3f,1f)))}
         }
         // Keep the overlay mounted until both exit animations are complete.
         if(index!=null)finish(index)

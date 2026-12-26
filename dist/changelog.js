@@ -2,6 +2,19 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.23",
+  "date": "2026-12-26",
+  "notes": [
+    "Android and Windows: the folder sidebar uses a 400 ms horizontal, gradually decelerating soft-stop transition, including reverse motion and quick reversals.",
+    "Android and Windows: dialogs, popups and context menus use responsive soft-stop animations; Android system-bar tint follows the actual drawer and menu fades.",
+    "Android only: Settings and its subpages slide horizontally from the right and reverse on Back. Windows Settings navigation is unchanged.",
+    "Android and Windows: coalesce intermediate editor selection events to reduce formatting toolbar stutter when switching table cells.",
+    "Android and Windows: show the green checkmark before a known connected Google Drive email, including cached emails after restarting.",
+    "Android and Windows: let an in-progress sync finish after switching apps or minimizing, while account-change checks remain enforced. New automatic syncs start only while open.",
+    "Android and Windows: About links to the Notepad website, and Imran Yakub links to the developer portfolio."
+  ]
+},
+{
   "tag": "v0.22",
   "date": "2026-12-24",
   "notes": [
@@ -317,6 +330,12 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.23.0':[
+  {icon:'folder',title:'Softer transitions',description:'The folder sidebar and popups settle smoothly. Android Settings slides in from the right.'},
+  {icon:'table',title:'Steadier editing',description:'Table selection no longer repeatedly refreshes the formatting toolbar.'},
+  {icon:'cloud',title:'Sync continues',description:'An ongoing sync can finish when you switch apps, and your connected email shows its green checkmark.'},
+  {icon:'info',title:'Find Notepad online',description:'The About page links to the app website and developer portfolio.'}
+ ],
  '0.22.0':[
   {icon:'table',title:'Better table editing',description:'Align text and insert rows or columns directly from the table toolbar.'},
   {icon:'image',title:'Zoom image previews',description:'Pinch on Android or scroll the mouse wheel on Windows to inspect photos.'},
