@@ -86,6 +86,7 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>window.mementoUpdateStatus('Downloading v0.21.2 · 40%',true));
   assert.equal(await page.locator('#updateProgress').getAttribute('aria-valuenow'),'40');
   assert.equal(await page.locator('#updateProgressFill').getAttribute('width'),'128');
+  assert.equal(await page.locator('#updateProgressTrack').getAttribute('d'),'M135 8H317');
   assert.doesNotMatch(await page.locator('#updateStatus').textContent(),/%/);
   await page.evaluate(()=>window.mementoUpdateStatus('Update verified.',false));assert.equal(await page.locator('#updateProgress').getAttribute('hidden'),'');
   assert.deepEqual(errors,[]);await context.close();

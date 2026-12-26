@@ -144,3 +144,72 @@ export function migrateFolderLocks(state){
  }
  state.prefs.lockedFolders=remaining;return changed;
 }
+
+// Only ordinary, live notes in one folder are eligible for the unified resolver.
+// Lock/delete/move conflicts remain independently visible and fail closed.
+export function resolvableHeads(state,id){
+ const r=state.records[id],hs=r?.heads||[];
+ return r?.kind==='note'&&hs.length>1&&hs.every(h=>!h.value.lock&&!h.value.deleted&&!h.value.trashed&&h.value.folder===hs[0].value.folder)&&!folderIsLocked(state,hs[0].value.folder)?hs:[];
+}
+const equalValue=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const conflict=Symbol('conflict');
+function mergeField(base,a,b){
+ if(equalValue(a,b))return a;
+ if(equalValue(a,base))return b;
+ if(equalValue(b,base))return a;
+ return conflict;
+}
+export function mergeNoteValues(base,a,b,mergeBody){
+ if(equalValue(a,b))return structuredClone(a);
+ if(!base||[base,a,b].some(v=>v.lock||v.deleted||v.trashed))return null;
+ const result={};
+ for(const key of new Set([...Object.keys(base),...Object.keys(a),...Object.keys(b)])){
+  let value=mergeField(base[key],a[key],b[key]);
+  if(value===conflict&&key==='body')value=mergeBody(base.body,a.body,b.body)??conflict;
+  if(value===conflict)return null;
+  if(value!==undefined)result[key]=structuredClone(value);
+ }
+ return result;
+}
+// A resolution explicitly observes every competing revision. An unseen edit
+// from another device remains concurrent and can never be silently discarded.
+export function resolveHeads(state,id,heads,value){
+ const current=resolvableHeads(state,id);
+ if(!current.length||current.length!==heads.length||current.some(h=>!heads.some(p=>p.rev===h.rev)))throw Error('Note changed. Reopen the conflict.');
+ const clock={};
+ for(const h of current)for(const [device,sequence] of Object.entries(h.clock))clock[device]=Math.max(clock[device]||0,sequence);
+ state.seq=Math.max(state.seq,clock[state.device]||0)+1;clock[state.device]=state.seq;
+ const created=current.map(h=>h.created).filter(Number.isFinite);
+ const head={rev:uid(),clock,updated:Date.now(),...(created.length?{created:Math.min(...created)}:{}),value:structuredClone(value)};
+ // Device-local recovery, not uploaded or included in ordinary backups.
+ state.conflictRecovery??={};state.conflictRecovery[id]=structuredClone(current);
+ state.records[id]={kind:'note',heads:[head]};return head;
+}
+export function autoResolveNotes(state,mergeBody,skipId){
+ let count=0;
+ for(const id of Object.keys(state.records)){
+  if(id===skipId)continue;
+  const hs=resolvableHeads(state,id);
+  if(hs.length!==2)continue;
+  const common=state.syncBases?.[id];
+  const base=common&&hs.every(h=>dominates(h.clock,common.clock))?common.value:null;
+  const value=mergeNoteValues(base,hs[0].value,hs[1].value,mergeBody);
+  if(value){resolveHeads(state,id,hs,value);count++;}
+ }
+ return count;
+}
+function safeHistory(state,id){
+ const r=state.records[id];
+ return r?.kind==='note'&&r.heads.every(h=>!h.value.lock&&!h.value.deleted&&!h.value.trashed&&!folderIsLocked(state,h.value.folder));
+}
+export function pruneSyncHistory(state){
+ for(const store of [state.syncBases,state.conflictRecovery])if(store)for(const id of Object.keys(store))if(!safeHistory(state,id)||[store[id]].flat().some(h=>h.value?.lock||folderIsLocked(state,h.value?.folder)))delete store[id];
+}
+export function rememberSyncBases(state,records){
+ state.syncBases??={};
+ for(const [id,r] of Object.entries(records)){
+  if(!safeHistory(state,id)){delete state.syncBases[id];continue;}
+  if(r.kind==='note'&&r.heads.length===1&&!r.heads[0].value.lock&&!r.heads[0].value.deleted&&!r.heads[0].value.trashed&&!folderIsLocked(state,r.heads[0].value.folder))state.syncBases[id]=structuredClone(r.heads[0]);
+ }
+ pruneSyncHistory(state);
+}

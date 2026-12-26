@@ -36,9 +36,13 @@ assert.match(app,/if\(summary\)w.append\(el\('small','',summary\)\)/);
 assert.match(app,/JSON.stringify\(\[folder,search,selectionMode,state.prefs.preview==='none'/);
 const nodes=Object.fromEntries(['updateBanner','updateBannerVersion','updateBannerAction','dismissUpdateBanner','checkUpdate'].map(k=>[k,{}]));
 let dialog=false,foreground=true,checks=0,save=true,opens=0,pressed=0;
+let timerId=0;const timers=new Map();
+nodes.updateBanner.classList={remove(){},add(){}};
+nodes.updateBanner.style={removeProperty(){},setProperty(){}};
+
 nodes.checkUpdate.click=()=>pressed++;
 const context=vm.createContext({
- $:id=>nodes[id],startupReady:true,foreground:()=>foreground,document:{querySelector:()=>dialog?{}:null,querySelectorAll:()=>[]},
+ $:id=>nodes[id],androidHost:false,nativeListEligible:()=>false,reducedMotion:{matches:false},setTimeout:(f,ms)=>{timers.set(++timerId,{f,ms});return timerId;},clearTimeout:id=>timers.delete(id),startupReady:true,foreground:()=>foreground,document:{querySelector:()=>dialog?{}:null,querySelectorAll:()=>[]},
  window:{MementoNative:{checkUpdateAvailability(){checks++;}}},nativeAvailable:()=>true,publishNativeList(){},
  flushDraft:async()=>save,showSettings:()=>opens++,openSettingsPage:p=>assert.equal(p,'updates'),queueMicrotask
 });
@@ -51,6 +55,9 @@ save=false;await context.acceptUpdateOffer();assert.equal(pressed,0);assert.equa
 save=true;await context.acceptUpdateOffer();assert.equal(pressed,1);assert.equal(opens,1);assert.equal(nodes.updateBanner.hidden,true);
 context.window.mementoUpdateAvailable('0.22.0');context.dismissUpdateOffer();assert.equal(nodes.updateBanner.hidden,true);
 context.window.mementoUpdateAvailable('<invalid>');assert.equal(nodes.updateBanner.hidden,true);
+context.window.mementoUpdateAvailable('0.24.0');
+const auto=[...timers.values()].find(t=>t.ms===3000);assert.ok(auto);auto.f();
+const fade=[...timers.values()].find(t=>t.ms===220);assert.ok(fade);fade.f();assert.equal(nodes.updateBanner.hidden,true);
 const java=read('android/app/src/main/java/com/memento/notes/AppUpdater.java');
 assert.match(java,/void checkAvailability\(\)/);assert.match(java,/if\(manualRequested\)\{manualRequested=false;check\(\);\}/);
 assert.match(read('android/app/src/nativePreview/java/com/memento/notes/MainActivity.kt'),/action\("update","","",null\)/);

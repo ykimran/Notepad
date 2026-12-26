@@ -4,6 +4,9 @@ import android.animation.ValueAnimator
 import android.view.animation.DecelerateInterpolator
 import android.view.View
 import android.widget.FrameLayout
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -15,6 +18,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -385,14 +390,46 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
         }
         }
     }
-    if(model.updateVersion.isNotEmpty()&&!model.selecting&&focused==null){
-        Row(Modifier.align(Alignment.BottomCenter).padding(start=14.dp,end=14.dp,bottom=if(trash)16.dp else 86.dp)
+    val showUpdate=model.updateVersion.isNotEmpty()&&!model.selecting&&focused==null
+    var displayedVersion by remember { mutableStateOf(model.updateVersion) }
+    if(model.updateVersion.isNotEmpty()) SideEffect { displayedVersion=model.updateVersion }
+    AnimatedVisibility(visible=showUpdate,modifier=Modifier.align(Alignment.BottomCenter),
+        enter=fadeIn(tween(150)),exit=fadeOut(tween(220))){
+        var swipeOffset by remember { mutableFloatStateOf(0f) }
+        var dragging by remember { mutableStateOf(false) }
+        var swipingAway by remember { mutableStateOf(false) }
+        val scope=rememberCoroutineScope()
+        val swipeThreshold=with(density){90.dp.toPx()}
+        val swipeExit=with(density){600.dp.toPx()}
+        val swipePosition by animateFloatAsState(
+            targetValue=swipeOffset,
+            animationSpec=if(dragging)snap() else if(swipingAway)tween(180) else spring(),
+            label="updateSwipe"
+        )
+        LaunchedEffect(displayedVersion){swipeOffset=0f;dragging=false;swipingAway=false}
+        Row(Modifier.padding(start=14.dp,end=14.dp,bottom=if(trash)16.dp else 86.dp)
+            .graphicsLayer { translationX=swipePosition }
+            .pointerInput(displayedVersion){
+                detectHorizontalDragGestures(
+                    onDragStart={if(!swipingAway)dragging=true},
+                    onDragCancel={dragging=false;if(!swipingAway)swipeOffset=0f},
+                    onDragEnd={
+                        dragging=false
+                        if(!swipingAway&&kotlin.math.abs(swipeOffset)>swipeThreshold){
+                            swipingAway=true
+                            swipeOffset=if(swipeOffset>0)swipeExit else -swipeExit
+                            scope.launch{kotlinx.coroutines.delay(180);action("dismissUpdate","","",null)}
+                        }else if(!swipingAway)swipeOffset=0f
+                    },
+                    onHorizontalDrag={change,amount->if(!swipingAway){change.consume();swipeOffset+=amount}}
+                )
+            }
             .shadow(4.dp,RoundedCornerShape(13.dp)).background(model.paper,RoundedCornerShape(13.dp))
             .border(1.dp,model.line,RoundedCornerShape(13.dp)).padding(start=13.dp,end=5.dp,top=6.dp,bottom=6.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
             Column(Modifier.weight(1f)){
                 Label("Update available",model.ink,13,weight=FontWeight.SemiBold)
-                Label("Version "+model.updateVersion,model.muted,11)
+                Label("Version "+displayedVersion,model.muted,11)
             }
             Box(Modifier.clip(RoundedCornerShape(9.dp)).background(model.tint).clickable(role=Role.Button){action("update","","",null)}
                 .padding(horizontal=13.dp,vertical=10.dp),contentAlignment=Alignment.Center){Label("Update",model.onTint,13,weight=FontWeight.SemiBold)}

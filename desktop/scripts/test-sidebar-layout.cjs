@@ -86,32 +86,33 @@ const server=http.createServer((req,res)=>{
   }
   await verifyTables();
   await page.locator('#body .note-table-scroll').nth(1).evaluate(el=>el.scrollLeft=0);
-  // Opening and closing contextual table controls must not move the note or selected cell.
+  // Table actions belong directly below main formatting, above the document.
   await page.locator('#title').click();
   const tableGeometry=()=>page.evaluate(()=>{
    const rect=s=>document.querySelector(s).getBoundingClientRect();
    return {title:rect('#title').top,table:rect('#body table').top,cell:rect('#body td').top,
     cellLeft:rect('#body td').left,cellWidth:rect('#body td').width,
     scroll:document.querySelector('#noteScroll').scrollTop,editingBottom:rect('#editing').bottom,
-    toolsTop:rect('#tableTools').top,hidden:document.querySelector('#tableTools').hidden};
+    toolsTop:rect('#tableTools').top,toolsBottom:rect('#tableTools').bottom,formatBottom:rect('#tools').bottom,editingTop:rect('#editing').top,hidden:document.querySelector('#tableTools').hidden};
   });
   const original=await tableGeometry();assert.equal(original.hidden,true);
   await page.locator('#body td').first().click();
   await page.locator('#tableTools').waitFor({state:'visible'});
-  const selectedCell=await tableGeometry();
-  for(const key of ['title','table','cell','cellLeft','cellWidth','scroll'])
-   assert.ok(Math.abs(selectedCell[key]-original[key])<1,'table selection keeps '+key+' stable');
-  assert.ok(selectedCell.toolsTop>=selectedCell.editingBottom-.5,'table actions are below the document');
+  await page.waitForTimeout(200);
+  const settled=await tableGeometry();
+  for(const key of ['cellLeft','cellWidth'])assert.ok(Math.abs(settled[key]-original[key])<1,'table selection keeps '+key+' stable');
+  assert.ok(settled.toolsTop>=settled.formatBottom-.5&&settled.toolsBottom<=settled.editingTop+.5,'table actions are below formatting and above the document');
   assert.equal(await page.locator('#body td.table-active').count(),1);
   await page.locator('#body td').nth(1).click();
   assert.ok(await page.locator('#body td').nth(1).evaluate(cell=>cell.classList.contains('table-active')));
   assert.equal(await page.locator('#body td.table-active').count(),1);
   await page.locator('#title').click();
   await page.locator('#tableTools').waitFor({state:'hidden'});
+  await page.waitForTimeout(200);
   const deselected=await tableGeometry();
   for(const key of ['title','table','cell','cellLeft','cellWidth','scroll'])
    assert.ok(Math.abs(deselected[key]-original[key])<1,'deselection keeps '+key+' stable');
-  console.log('PASS table cell selection, switch and deselection without editor reflow');
+  console.log('PASS table actions directly below formatting and stable cell switching');
 
   // Scrollbars sit closer to the pane edges; row content retains its inset.
   const gutters=await page.evaluate(()=>['folderRows','notes'].map(id=>{

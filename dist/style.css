@@ -514,3 +514,25 @@ body[data-android=true] #settings :is(.settings-home-back,.settings-detail-back)
 #settings .developer-link{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
 
 @media(prefers-reduced-motion:no-preference){#photoViewer:not([open]){transition:none}}
+
+/* Prevent WebView's sticky touch :hover from highlighting a visited category. */
+body[data-android=true] #settingsMenu>button:hover:not(:active){background:transparent}
+body[data-android=true] #settingsMenu>button:active{background:radial-gradient(circle,var(--tint),transparent 85%)}
+body[data-android=true] #settingsMenu>button:focus:not(:focus-visible){outline:none}
+/* The table row enters with the settled keyboard toolbar, never earlier. */
+body[data-android=true] #editor:has(#tools.keyboard-only):not(:has(#editing.toolbar-ready)) #tableTools{display:none!important}
+#updateBanner{transform:translateX(calc(-50% + var(--offer-x,0px)));transition:opacity 220ms ease,transform 220ms var(--motion-soft)}
+#updateBanner.dismissing{opacity:0;pointer-events:none}
+#updateBanner.dragging{transition:none}
+body[data-android=true] #updateBanner{touch-action:pan-y}
+@media(prefers-reduced-motion:reduce){#updateBanner{transition:none}}
+#conflict{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#conflict>span{flex:1;min-width:160px}
+#conflict button{margin:0;padding:6px 10px}
+#conflictVersions{display:grid;gap:8px}
+#conflictVersions label{align-items:flex-start;justify-content:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px;margin:0}
+#conflictVersions label>div{flex:1;min-width:0;overflow-wrap:anywhere}
+#conflictVersions small{display:block;color:var(--muted)}
+#conflictVersions p{white-space:pre-wrap;max-height:160px;overflow:auto;margin:6px 0}
+#conflictManualBody{min-height:90px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px}
+#conflictManualBody img{max-width:100%}

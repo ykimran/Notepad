@@ -10,10 +10,10 @@ const advance=ms=>{const end=now+ms;for(;;){const item=[...timers].sort((a,b)=>a
 vm.runInContext(app.slice(app.indexOf('let toolbarKeyboardShown='),app.indexOf('function tooltip(')),ctx);
 ctx.updateToolbarVisibility();assert.equal(classes.has('keyboard-visible'),false);
 ctx.window.mementoKeyboardChanged(true);advance(20);ctx.window.mementoKeyboardChanged(false);advance(200);assert.equal(classes.has('keyboard-visible'),false,'transient target visibility never flashes');
-ctx.window.mementoKeyboardChanged(true);advance(59);assert.equal(classes.has('keyboard-visible'),false);assert.equal(editing.has('keyboard-open'),true,'raw IME still updates editor immediately');advance(1);assert.ok(classes.has('keyboard-visible'));
+ctx.window.mementoKeyboardChanged(true);advance(139);assert.equal(classes.has('keyboard-visible'),false);assert.equal(editing.has('keyboard-open'),true,'raw IME still updates editor immediately');advance(1);assert.ok(classes.has('keyboard-visible'));
 ctx.window.mementoKeyboardChanged(false);advance(30);assert.ok(classes.has('keyboard-visible'));ctx.window.mementoKeyboardChanged(true);advance(180);assert.ok(classes.has('keyboard-visible'),'brief false signal never hides bar');
 modal=true;ctx.updateToolbarVisibility();assert.ok(classes.has('keyboard-visible'));assert.equal(nodes.tools.inert,true);modal=false;ctx.updateToolbarVisibility();assert.equal(nodes.tools.inert,false);
-ctx.window.mementoKeyboardChanged(false);advance(99);assert.ok(classes.has('keyboard-visible'));advance(1);assert.equal(classes.has('keyboard-visible'),false);assert.equal(editing.has('keyboard-open'),false);
+ctx.window.mementoKeyboardChanged(false);advance(179);assert.ok(classes.has('keyboard-visible'));advance(1);assert.equal(classes.has('keyboard-visible'),false);assert.equal(editing.has('keyboard-open'),false);
 ctx.mobileKeyboard=false;ctx.updateToolbarVisibility();assert.ok(classes.has('keyboard-visible'),'desktop remains available');
 assert.match(css,/#tools\.keyboard-only\{[^}]*visibility:hidden/);assert.match(css,/#tools\.keyboard-only\.keyboard-visible\{[^}]*visibility:visible/);
 assert.doesNotMatch(css,/#tools\.keyboard-only\{transition:opacity/);

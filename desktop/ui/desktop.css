@@ -130,8 +130,13 @@ body[data-desktop=true] .scroll-active:not(#toolScroll){scrollbar-color:var(--sc
 /* Formatting stays above the document on Windows. */
 body[data-desktop=true] #editor>.topbar{order:0}
 body[data-desktop=true] #tools{order:1;border-top:0;border-bottom:1px solid var(--line);margin-bottom:10px}
-/* Keep table actions below the document so selecting a cell never shifts the note down. */
-body[data-desktop=true] #tableTools{order:4}
+/* Contextual formatting is directly below the main toolbar. */
+body[data-desktop=true] #tableTools{order:2;width:100%;max-width:870px;margin-inline:auto;border-top:0;border-bottom:1px solid var(--line);margin-top:-10px;margin-bottom:10px;overflow-y:hidden}
+@media(prefers-reduced-motion:no-preference){
+ body[data-desktop=true] #tableTools{opacity:1;max-height:60px;transition:opacity 160ms var(--motion-soft),max-height 160ms var(--motion-soft),padding 160ms var(--motion-soft),margin 160ms var(--motion-soft),display 160ms allow-discrete}
+ body[data-desktop=true] #tableTools[hidden]{opacity:0;max-height:0;padding-block:0;margin-block:0;border-width:0}
+ @starting-style{body[data-desktop=true] #tableTools:not([hidden]){opacity:0;max-height:0;padding-block:0;margin-block:0}}
+}
 body[data-desktop=true] #emptyEditor,body[data-desktop=true] #editing{order:3}
 @media(max-width:850px){body[data-desktop=true] .pane{height:calc(100dvh - var(--desktop-titlebar-height))}body[data-desktop=true] main:is([data-view=list],[data-view=folders]) #folders,body[data-desktop=true] main.drawer-closing #folders,body[data-desktop=true] #drawerScrim{top:var(--desktop-titlebar-height);height:calc(100dvh - var(--desktop-titlebar-height))}}
 

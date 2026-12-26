@@ -13,7 +13,7 @@ function scenario(){
   queue:Promise.resolve(),cloudList:()=>new Promise(r=>{resolveList=r;}),isNoteSnapshot:()=>true,
   cloudRead:async()=>({}),safeRecords:()=>({}),mergeRecords:(a,b)=>({...a,...b}),
   selected:null,folderGrant:null,folderTrash:null,folder:'all',draft:null,folderAccess:()=>true,
-  migrateFolderLocks(){},reconcileNoteProtection(){},renderFolders(){},renderList(){},persist:async()=>{},
+  structuredClone,mergeBodyBlocks(){},pruneSyncHistory(){},autoResolveNotes(){},rememberSyncBases(){},migrateFolderLocks(){},reconcileNoteProtection(){},renderFolders(){},renderList(){},persist:async()=>{},
   nativeAccountRecovery:()=>false,snapshot:s=>({records:s.records}),cloudReceipt:()=>({ok:true}),
   cloudWrite:async(p,device,data)=>writes.push({p,device,data}),
   syncUI:msg=>status.push(msg),toast:msg=>toasts.push(msg),schedulePoll(){},

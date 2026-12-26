@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const app=fs.readFileSync(new URL('../dist/app.js',import.meta.url),'utf8');
 const context=vm.createContext({
- androidHost:true,navigating:false,folderAccess:()=>true,unlocked:null,selected:null,
+ androidHost:true,navigating:false,state:{},resolvableHeads:()=>[],folderAccess:()=>true,unlocked:null,selected:null,
  $:id=>id==='editorMenu'?editorMenu:undefined,showMenu:(title,items,icons)=>{result={labels:Array.from(items,x=>x[0]),icons};},folderLocked:()=>false
 });
 const editorMenu={},note={id:'n',rev:'r',value:{title:'Example',body:'Text',pinned:false,folder:''}};

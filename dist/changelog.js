@@ -2,6 +2,19 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.24",
+  "date": "2026-12-26",
+  "notes": [
+    "Android and Windows: the wavy update progress bar shows the inactive track only beyond the active wave.",
+    "Android: returning from Settings no longer leaves a sticky grey category highlight.",
+    "Android and Windows: startup update notices fade after three seconds; Android also supports horizontal swipe dismissal.",
+    "Windows: table actions are directly below the main formatting toolbar.",
+    "Android: main and table formatting bars share settled keyboard visibility to reduce flicker.",
+    "Android: pull-to-refresh immediately shows a short Syncing… toast.",
+    "Android and Windows: safely merge identical and independent note changes using a known common synced revision. Ambiguous ordinary conflicts use a single entry and a version resolver, with original versions recoverable on the resolving device. Protected, moved, or deleted conflicts remain separate for safety."
+  ]
+},
+{
   "tag": "v0.23",
   "date": "2026-12-26",
   "notes": [
@@ -330,6 +343,12 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.24.0':[
+  {icon:'cloud',title:'Smarter conflict resolution',description:'Independent changes merge safely; choose a version when edits overlap.'},
+  {icon:'table',title:'Smoother formatting',description:'Windows table tools sit beneath formatting, and Android toolbar visibility follows the settled keyboard.'},
+  {icon:'refresh',title:'Sync feedback',description:'Pull to refresh on Android for a brief Syncing notice.'},
+  {icon:'download',title:'Less intrusive updates',description:'The startup notice fades automatically and can be swiped away on Android.'}
+ ],
  '0.23.0':[
   {icon:'folder',title:'Softer transitions',description:'The folder sidebar and popups settle smoothly. Android Settings slides in from the right.'},
   {icon:'table',title:'Steadier editing',description:'Table selection no longer repeatedly refreshes the formatting toolbar.'},

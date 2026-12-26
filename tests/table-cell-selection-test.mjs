@@ -14,10 +14,10 @@ ctx.setActiveCell(b);assert.equal(a.removes,1);assert.equal(b.adds,1);assert.equ
 ctx.setActiveCell(null);assert.equal(b.removes,1);assert.equal(hidden,true);assert.equal(writes,2);
 ctx.setActiveCell(null);assert.equal(writes,2);
 ctx.setActiveCell(a);ctx.draft.trashed=true;ctx.setActiveCell(a);assert.equal(a.removes,2);assert.equal(hidden,true);
-assert.match(desktop,/body\[data-desktop=true\] #tableTools\{order:4\}/);
+assert.match(desktop,/body\[data-desktop=true\] #tableTools\{order:2;/);
 assert.match(desktop,/body\[data-desktop=true\] #emptyEditor,body\[data-desktop=true\] #editing\{order:3\}/);
 assert.match(desktop,/body\[data-desktop=true\] #noteScroll\{[^}]*scrollbar-gutter:stable/);
-console.log('PASS table selection is idempotent, invalid cells clear and desktop table controls follow the editor');
+console.log('PASS table selection is idempotent, invalid cells clear and desktop table controls precede the editor');
 
 ctx.draft.trashed=false;a.style={textAlign:''};b.style={textAlign:''};let saved=0,readCount=0;
 ctx.readDraft=()=>readCount++;ctx.commitDraft=()=>saved++;ctx.currentCell=()=>a;

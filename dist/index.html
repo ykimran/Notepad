@@ -91,7 +91,7 @@
 </div>
 <div id="noteScroll">
 <div id="noteContent">
-<div id="conflict" class="notice" hidden>Another device edited this note too. Both versions were kept.</div>
+<div id="conflict" class="notice" hidden><span id="conflictText"></span><button id="resolveConflict" class="secondary" type="button">Resolve</button><button id="restoreConflict" class="secondary" type="button">Restore originals</button></div>
 <input id="title" aria-label="Note title" placeholder="Title" autocomplete="off">
 <div id="body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note content" data-placeholder="Start writing..."></div>
 <div id="attachments"></div>
@@ -107,6 +107,13 @@
 </main>
 <input type="file" id="attachment" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,application/pdf">
 <input type="file" id="importFile" hidden accept="application/json,.json,application/zip,.zip">
+<dialog id="conflictDialog" aria-labelledby="conflictHeading">
+<div class="dialog-head"><h2 id="conflictHeading">Resolve sync conflict</h2><button type="button" data-close class="icon-btn" aria-label="Cancel"><svg><use href="#i-close"/></svg></button></div>
+<p class="muted">Select a version to keep, edit it manually, or retain every version as a separate note.</p>
+<div id="conflictVersions"></div>
+<div id="conflictManual" hidden><label>Title<input id="conflictManualTitle"></label><div id="conflictManualBody" role="textbox" aria-label="Edit chosen version" aria-multiline="true" contenteditable="true"></div><p class="muted">Attachments from the selected version are retained. Restore the originals if you need the other attachments.</p></div>
+<div class="settings-actions"><button id="conflictEdit" class="secondary" type="button">Edit selected version</button><button id="conflictConfirm" class="primary" type="button">Keep selected version</button><button id="conflictBoth" class="secondary" type="button">Keep all versions</button></div>
+</dialog>
 <dialog id="settings" aria-labelledby="settingsTitle">
 <header class="settings-header"><button type="button" data-close class="settings-back icon-btn" aria-label="Back" autofocus><svg aria-hidden="true"><use href="#i-chevron"/></svg></button><h2 id="settingsTitle">Settings</h2></header>
 <div class="settings-content">
@@ -171,12 +178,12 @@
 <button id="checkUpdate" class="settings-pill settings-primary">Check for updates</button>
 <button id="whatsNewButton" class="settings-pill">What’s new</button>
 <div id="updateProgress" role="progressbar" aria-label="Update download progress" aria-valuemin="0" aria-valuemax="100" hidden>
-<svg viewBox="0 0 320 16" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="updateProgressClip"><rect id="updateProgressFill" width="0" height="16"/></clipPath></defs><path class="update-progress-track" d="M3 8H317"/><g clip-path="url(#updateProgressClip)"><path class="update-progress-wave" d="M-24 8 Q-18 1 -12 8 T0 8 T12 8 T24 8 T36 8 T48 8 T60 8 T72 8 T84 8 T96 8 T108 8 T120 8 T132 8 T144 8 T156 8 T168 8 T180 8 T192 8 T204 8 T216 8 T228 8 T240 8 T252 8 T264 8 T276 8 T288 8 T300 8 T312 8 T324 8 T336 8 T348 8"/></g></svg>
+<svg viewBox="0 0 320 16" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="updateProgressClip"><rect id="updateProgressFill" width="0" height="16"/></clipPath></defs><path id="updateProgressTrack" class="update-progress-track" d="M3 8H317"/><g clip-path="url(#updateProgressClip)"><path class="update-progress-wave" d="M-24 8 Q-18 1 -12 8 T0 8 T12 8 T24 8 T36 8 T48 8 T60 8 T72 8 T84 8 T96 8 T108 8 T120 8 T132 8 T144 8 T156 8 T168 8 T180 8 T192 8 T204 8 T216 8 T228 8 T240 8 T252 8 T264 8 T276 8 T288 8 T300 8 T312 8 T324 8 T336 8 T348 8"/></g></svg>
 </div><p id="updateStatus" class="muted" role="status"></p>
 </section>
 <section class="settings-section" id="aboutSettings" data-settings="about">
 <h3><svg aria-hidden="true"><use href="#i-info"/></svg>About</h3>
-<div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.23.0</p></div></div>
+<div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.24.0</p></div></div>
 <p class="settings-description">Developed by <a id="developerWebsite" class="developer-link" href="https://ykimran.github.io/" rel="noopener noreferrer">Imran Yakub</a></p>
 <a id="notepadWebsite" class="settings-website" href="https://ykimran.github.io/notepad/" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-link"/></svg>ykimran.github.io/notepad/</a>
 <a id="privacyWebsite" class="settings-website" href="https://ykimran.github.io/notepad/privacy.html" rel="noopener noreferrer">Privacy policy</a>
@@ -188,7 +195,7 @@
 <div class="account-options"><button id="localAccount"><span class="account-icon" style="background:var(--tint);color:var(--on-tint)"><svg><use href="#i-notes"/></svg></span><span><strong>Local account</strong><small>No account or internet needed</small></span></button><button id="googleAccount"><span class="account-icon google">G</span><span><strong>Continue with Google</strong><small>Sync with Google Drive</small></span></button><button id="dropboxAccount" disabled><span class="account-icon dropbox">◆</span><span><strong>Dropbox</strong><small>Coming soon</small></span></button></div><p class="muted">Cloud authorization requires a registered developer app and your consent.</p></dialog>
 <dialog id="menu" aria-labelledby="menuTitle"><div id="menuSurface"><div class="dialog-head"><h2 id="menuTitle"></h2><button data-close class="action">Close</button></div><div id="menuItems" class="menu-items"></div><div id="menuTip" role="status" aria-live="polite" hidden></div></div></dialog>
 <dialog id="whatsNewDialog" aria-labelledby="whatsNewTitle"><div class="dialog-head"><h2 id="whatsNewTitle">What’s new</h2><button type="button" data-close class="action" autofocus>Done</button></div>
-<p id="whatsNewVersion" class="muted">Version 0.23.0</p>
+<p id="whatsNewVersion" class="muted">Version 0.24.0</p>
 <ul id="whatsNewList" class="release-notes"></ul></dialog>
 <dialog id="permanentDeleteDialog" aria-labelledby="permanentDeleteTitle"><h2 id="permanentDeleteTitle">Delete permanently?</h2><p id="permanentDeleteText"></p><div class="confirm-actions"><button type="button" data-close class="action" autofocus>Cancel</button><button type="button" id="confirmPermanentDelete" class="danger-confirm">Delete permanently</button></div></dialog>
 <dialog id="photoViewer" aria-label="Photo preview"><div id="photoStage"><img id="previewPhoto" alt="" draggable="false"></div></dialog>
