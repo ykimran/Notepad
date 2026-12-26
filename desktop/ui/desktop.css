@@ -1,0 +1,179 @@
+/* Windows uses a calmer, denser layout than the touch-first Android interface. */
+body[data-desktop=true]{font-size:14px}
+body[data-desktop=true] .pane{padding:10px 12px 0}
+body[data-desktop=true] #folders,body[data-desktop=true] #list{padding-inline:12px}
+body[data-desktop=true] #folders h1,body[data-desktop=true] #list h1{font-size:24px;letter-spacing:-.65px;margin:8px 5px 13px}
+body[data-desktop=true] .topbar{min-height:34px;gap:5px}
+body[data-desktop=true] .topbar .icon-btn,body[data-desktop=true] .topbar .action{min-width:34px;min-height:34px;padding:7px;border-radius:8px}
+body[data-desktop=true] .topbar svg{width:19px;height:19px}
+body[data-desktop=true] .topbar .cloud-status svg{width:14px;height:14px}
+body[data-desktop=true] #noteCount,body[data-desktop=true] #selectionCount{font-size:12px;max-width:calc(100% - 140px)}
+body[data-desktop=true] #list.trash-view #noteCount,body[data-desktop=true] #list.selecting-view #selectionCount{max-width:calc(100% - 210px)}
+body[data-desktop=true] .folder-row{min-height:36px;padding:8px 9px;gap:9px;border-radius:9px}
+body[data-desktop=true] .folder-row svg{width:18px;height:18px}
+body[data-desktop=true] .folder-row .count{font-size:12px}
+body[data-desktop=true] .folder-group{margin-bottom:12px}
+body[data-desktop=true] .library-group{margin-bottom:16px}
+body[data-desktop=true] .folder-section-toggle{font-size:12px;padding:6px 9px}
+body[data-desktop=true] .group-label{font-size:11px;margin-bottom:5px}
+body[data-desktop=true] .search{min-height:36px;margin-bottom:8px;gap:8px;padding:0 10px;border-radius:9px}
+body[data-desktop=true] .search input{padding:7px 0}
+body[data-desktop=true] .search svg{width:16px;height:16px}
+body[data-desktop=true] .note-group h3{font-size:12px;margin:12px 8px 5px}
+body[data-desktop=true] .note-row{min-height:58px;padding:0 4px 0 0;margin-bottom:1px;border-radius:9px}
+body[data-desktop=true] .note-open{padding:9px 8px;gap:7px;border-radius:9px}
+body[data-desktop=true] .note-row strong{font-size:15px}
+body[data-desktop=true] .note-row small{font-size:13px;margin-top:2px}
+body[data-desktop=true][data-density=compact] .note-row{min-height:46px}
+body[data-desktop=true][data-density=compact] .note-open{padding-block:5px}
+body[data-desktop=true] .pane-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-shrink:0;margin:6px 0 10px}
+body[data-desktop=true] #folders .pane-heading h1,body[data-desktop=true] #list .pane-heading h1{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 5px}
+body[data-desktop=true] .pane-heading .icon-btn{width:34px;min-width:34px;height:34px;min-height:34px;flex-shrink:0;border-radius:8px;padding:7px;color:var(--accent)}
+body[data-desktop=true] .pane-heading .icon-btn svg{width:19px;height:19px}
+body[data-desktop=true] #list.selecting-view #desktopRefresh{display:none}
+body[data-desktop=true] #desktopRefresh.syncing svg{animation:sync-pull-spin .85s linear infinite}
+@media(prefers-reduced-motion:reduce){body[data-desktop=true] #desktopRefresh.syncing svg{animation:none}}
+body[data-desktop=true] #list:not(.trash-view):not(.selecting-view) #notes{padding-bottom:12px}
+#showFolders{display:none}
+@media(max-width:850px){#desktopFoldersFrame{display:contents}}
+body[data-desktop=true] #foldersBack svg{width:19px;height:19px}
+@media(min-width:850.01px){
+ body[data-desktop=true] #desktopFoldersFrame{grid-area:1/1;width:100%;min-width:0;min-height:0;overflow:hidden}
+ body[data-desktop=true] main.folders-collapsed #desktopFoldersFrame{pointer-events:none}
+ body[data-desktop=true] #desktopFoldersFrame #folders{width:var(--folders-width,225px);height:100%;transform:translateX(0)}
+ body[data-desktop=true] main.folders-collapsed #desktopFoldersFrame #folders{transform:translateX(-100%)}
+ body[data-desktop=true] main.folders-collapsed #foldersDivider{display:none}
+ @media(prefers-reduced-motion:no-preference){
+  body[data-desktop=true] main.folders-transitioning{transition:grid-template-columns var(--motion-page) var(--motion-soft)}
+  body[data-desktop=true] main.folders-transitioning #desktopFoldersFrame #folders{transition:transform var(--motion-page) var(--motion-soft)}
+ }
+ body[data-desktop=true] main.folders-collapsed #showFolders{display:inline-flex}
+ body[data-desktop=true] main.folders-collapsed #list.selecting-view #showFolders{display:none}
+ body[data-desktop=true] #list.selecting-view #foldersBack{display:inline-flex}
+}
+
+body[data-desktop=true] #editor{padding-inline:20px}
+body[data-desktop=true] #editor>.topbar{margin-bottom:8px}
+/* The folders header is the single desktop cloud status indicator. */
+body[data-desktop=true] #editorSyncBadge{display:none}
+body[data-desktop=true] #editorModified{display:flex;flex:1;min-width:0;justify-content:center;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);white-space:nowrap;user-select:none}
+body[data-desktop=true] #editorModified time{overflow:hidden;text-overflow:ellipsis;min-width:0}
+body[data-desktop=true] #editor:has(#editing[hidden]) #editorModified{display:none}
+body[data-desktop=true] .note-dates{display:none}
+body[data-desktop=true] #noteScroll{transform:none;scrollbar-gutter:stable}
+
+body[data-desktop=true] #noteContent{width:min(100%,840px);margin:0 auto;padding:12px 12px 20px}
+body[data-desktop=true] #title{font-size:26px}
+body[data-desktop=true] #body{font-size:16px;line-height:1.6}
+body[data-desktop=true] #tools{width:100%;max-width:870px;margin-inline:auto;min-height:38px}
+body[data-desktop=true] #tools button{width:33px;min-width:33px;min-height:34px;flex-basis:33px;border-radius:8px}
+body[data-desktop=true] #tools button svg{width:18px;height:18px}
+body[data-desktop=true] .folder-sync{font-size:11px}
+body[data-desktop=true] #settings{max-height:min(85vh,760px)}
+body[data-desktop=true] .settings-header{min-height:52px}
+body[data-desktop=true] .settings-header h2{font-size:20px}
+body[data-desktop=true] #settingsMenu>button{min-height:46px;padding:12px 14px;gap:12px}
+body[data-desktop=true] .settings-section{padding:16px 0 4px;gap:11px;border-bottom:0}
+body[data-desktop=true] #settings h3{font-size:18px}
+body[data-desktop=true] #settings .settings-description{font-size:14px}
+
+/* Thin, stable scrollbar gutters; only the thumb appears during scrolling. */
+body[data-desktop=true]{--scroll-thumb:var(--muted);--scroll-thumb:color-mix(in srgb,var(--muted) 58%,transparent)}
+body[data-desktop=true] *:not(#toolScroll){scrollbar-width:thin;scrollbar-color:transparent transparent}
+body[data-desktop=true] .scroll-active:not(#toolScroll){scrollbar-color:var(--scroll-thumb) transparent}
+@supports selector(::-webkit-scrollbar){
+ body[data-desktop=true] *:not(#toolScroll){scrollbar-width:auto;scrollbar-color:auto}
+ body[data-desktop=true] .scroll-active:not(#toolScroll){scrollbar-color:auto}
+ body[data-desktop=true] ::-webkit-scrollbar{width:5px;height:5px}
+ body[data-desktop=true] ::-webkit-scrollbar-button{display:none;width:0;height:0}
+ body[data-desktop=true] ::-webkit-scrollbar-track,body[data-desktop=true] ::-webkit-scrollbar-corner{background:transparent}
+ body[data-desktop=true] ::-webkit-scrollbar-thumb{background:transparent;border-radius:10px}
+ body[data-desktop=true] .scroll-active::-webkit-scrollbar-thumb{background:var(--scroll-thumb)}
+ body[data-desktop=true] #toolScroll::-webkit-scrollbar{display:none}
+}
+
+/* Resize handles occupy the existing pane boundaries, not separate columns. */
+.pane-divider{display:none}
+@media(min-width:850.01px){
+ /* The first track itself collapses to zero; its clipped child can never reserve layout width. */
+ body[data-desktop=true] main{grid-template-columns:var(--folder-track,var(--folders-width,225px)) var(--notes-width,300px) minmax(0,1fr);position:relative}
+ #list{grid-area:1/2}
+ #editor{grid-area:1/3}
+ .pane-divider{display:block;grid-row:1;position:relative;justify-self:end;align-self:stretch;width:9px;margin-right:-5px;z-index:5;cursor:col-resize;touch-action:none}
+ #foldersDivider{grid-column:1}
+ #notesDivider{grid-column:2}
+ .pane-divider::after{content:"";position:absolute;inset:0 3px;background:transparent;border-radius:2px;pointer-events:none}
+ .pane-divider:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+ .pane-divider:hover::after,.pane-divider:focus-visible::after,.pane-divider.dragging::after{background:var(--accent);opacity:.55}
+ body.resizing-panes,body.resizing-panes *{cursor:col-resize!important;user-select:none!important}
+}
+#desktopGoogleSecret{width:100%;min-width:0}
+#desktopNote{font-size:13px;color:var(--muted)}
+
+/* The window title bar is part of Notepad, sharing its palette, border and type. */
+:root{--desktop-titlebar-height:36px}
+.desktop-titlebar{display:flex;align-items:stretch;height:var(--desktop-titlebar-height);width:100%;background:var(--bg);color:var(--ink);border-bottom:1px solid var(--line);user-select:none;-webkit-user-select:none;flex-shrink:0}
+.desktop-titlebar .desktop-drag{display:flex;align-items:center;gap:9px;flex:1;min-width:0;padding:0 15px;cursor:default;app-region:drag}
+.desktop-drag>*{pointer-events:none}
+.desktop-drag img{width:20px;height:20px;object-fit:contain}
+#desktopWindowName{font-size:12.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desktop-window-controls{display:flex;align-items:stretch;gap:2px;padding:3px 6px 3px 2px;app-region:no-drag}
+.desktop-window-controls .window-control{display:grid;place-items:center;width:40px;height:28px;border-radius:7px;padding:0;color:var(--muted);background:transparent}
+.desktop-window-controls .window-control svg{width:15px;height:15px;stroke-width:1.7}
+.desktop-window-controls .window-control:hover{color:var(--ink);background:var(--hover)}
+.desktop-window-controls .close-window:hover{color:#fff;background:#bb271d}
+.desktop-window-controls .window-control:active{opacity:.78}
+.desktop-titlebar+.pane, .desktop-titlebar+main{min-height:0}
+#main{height:calc(100dvh - var(--desktop-titlebar-height))}
+
+
+/* Formatting stays above the document on Windows. */
+body[data-desktop=true] #editor>.topbar{order:0}
+body[data-desktop=true] #tools{order:1;border-top:0;border-bottom:1px solid var(--line);margin-bottom:10px}
+/* Contextual formatting is directly below the main toolbar. */
+body[data-desktop=true] #tableTools{order:2;width:100%;max-width:870px;margin-inline:auto;border-top:0;border-bottom:1px solid var(--line);margin-top:-10px;margin-bottom:10px;overflow-y:hidden}
+@media(prefers-reduced-motion:no-preference){
+ body[data-desktop=true] #tableTools{opacity:1;max-height:60px;transition:opacity 160ms var(--motion-soft),max-height 160ms var(--motion-soft),padding 160ms var(--motion-soft),margin 160ms var(--motion-soft),display 160ms allow-discrete}
+ body[data-desktop=true] #tableTools[hidden]{opacity:0;max-height:0;padding-block:0;margin-block:0;border-width:0}
+ @starting-style{body[data-desktop=true] #tableTools:not([hidden]){opacity:0;max-height:0;padding-block:0;margin-block:0}}
+}
+body[data-desktop=true] #emptyEditor,body[data-desktop=true] #editing{order:3}
+@media(max-width:850px){body[data-desktop=true] .pane{height:calc(100dvh - var(--desktop-titlebar-height))}body[data-desktop=true] main:is([data-view=list],[data-view=folders]) #folders,body[data-desktop=true] main.drawer-closing #folders,body[data-desktop=true] #drawerScrim{top:var(--desktop-titlebar-height);height:calc(100dvh - var(--desktop-titlebar-height))}}
+
+#settings:not([data-page="shortcuts"]) [data-settings="shortcuts"]{display:none}
+#desktopShortcutList{width:100%;margin:0}
+#desktopShortcutList>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0}
+#desktopShortcutList>div+div{border-top:1px solid var(--line)}
+#desktopShortcutList dt{font-weight:500}
+#desktopShortcutList dd{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:5px;margin:0}
+#desktopShortcutList kbd{font-family:inherit;font-size:12px;font-weight:500;border:1px solid var(--settings-outline);border-radius:6px;padding:5px 7px;background:var(--bg);color:var(--muted);white-space:nowrap}
+
+/* Context actions are pointer-sized on Windows. Android retains touch targets. */
+body[data-desktop=true] #menu.icon-menu #menuItems{gap:2px}
+body[data-desktop=true] #menu.icon-menu #menuItems button{width:42px;height:40px;border-radius:9px}
+body[data-desktop=true] #menu.icon-menu #menuItems button svg{width:19px;height:19px}
+body[data-desktop=true] #menu.icon-menu:not(.context-menu),
+body[data-desktop=true] #menu.icon-menu.context-menu #menuSurface{padding:6px;border-radius:15px}
+body[data-desktop=true] #menuTip{font-size:12px;padding:6px 10px;border-radius:8px}
+
+/* Wide tables retain a discoverable horizontal thumb while hovered or scrolling. */
+body[data-desktop=true] .note-table-scroll:hover{scrollbar-color:var(--scroll-thumb) transparent}
+body[data-desktop=true] .note-table-scroll:hover::-webkit-scrollbar-thumb{background:var(--scroll-thumb)}
+
+/* Local note drag: highlight only a valid folder target. */
+body[data-desktop=true] .note-row.note-dragging{opacity:.5}
+body[data-desktop=true] .folder-row.note-drop-target{background:var(--tint);color:var(--on-tint);outline:2px solid var(--accent);outline-offset:-2px}
+
+/* Labeled editor actions stay compact with mouse-sized rows. */
+body[data-desktop=true] #menu.editor-action-menu #menuSurface{padding:5px;border-radius:15px}
+body[data-desktop=true] #menu.editor-action-menu #menuItems button{min-height:36px;padding:8px 10px;font-size:13px;gap:10px;border-radius:8px}
+body[data-desktop=true] #menu.editor-action-menu #menuItems button svg{width:18px;height:18px}
+
+/* Move list scrollbars toward the pane edge without widening the rows.
+   Leave clearance for the adjacent resizable divider's pointer hit area. */
+body[data-desktop=true] #folderRows,body[data-desktop=true] #notes{margin-inline-end:-7px;padding-inline-end:7px}
+
+/* Render only the icon and title into the OS drag image. */
+.note-drag-preview{position:fixed;top:0;left:0;z-index:9999;display:flex;align-items:center;gap:8px;width:max-content;max-width:240px;padding:8px 12px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:9px;box-shadow:0 3px 9px #0003;font-size:13px;pointer-events:none;white-space:nowrap}
+.note-drag-preview svg{width:16px;height:16px;color:var(--accent)}
+.note-drag-preview span{overflow:hidden;text-overflow:ellipsis;min-width:0}

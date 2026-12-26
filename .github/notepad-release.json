@@ -1,0 +1,7 @@
+{
+  "tag": "v0.24.0",
+  "title": "Notepad v0.24",
+  "version_code": 30,
+  "attempt": 1,
+  "notes": "## What's new\n- Android and Windows: the wavy update progress bar shows the inactive track only beyond the active wave.\n- Android: returning from Settings no longer leaves a sticky grey category highlight.\n- Android and Windows: startup update notices fade after three seconds; Android also supports horizontal swipe dismissal.\n- Windows: table actions are directly below the main formatting toolbar.\n- Android: main and table formatting bars share settled keyboard visibility to reduce flicker.\n- Android: pull-to-refresh immediately shows a short Syncing… toast.\n- Android and Windows: safely merge identical and independent note changes using a known common synced revision. Ambiguous ordinary conflicts use a single entry and a version resolver, with original versions recoverable on the resolving device. Protected, moved, or deleted conflicts remain separate for safety.\n\n## Update safely\nInstall over the existing version without uninstalling or clearing data. Export a private full JSON backup before updating. Recovery of resolved originals is local to the resolving device until restored as notes. Windows builds are unsigned and may show SmartScreen warnings.\n\nAndroid APK, Windows x64 installer and portable executable, checksums and the updater manifest are included."
+}

@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+const css=read('../dist/style.css'),app=read('../dist/app.js'),html=read('../dist/index.html'),desktop=read('../desktop/ui/desktop.css');
+assert.match(css,/--motion-page:400ms;--motion-popup:220ms;--motion-popup-close:180ms;--motion-soft:cubic-bezier\(\.16,1,\.3,1\)/);
+assert.match(css,/body\[data-android=true\] #settings\[open\]\{animation:none;transform:translateX\(0\)/);
+assert.match(css,/body\[data-android=true\] #settings\[data-detail-open=true\] \.settings-detail-page\{transform:translateX\(0\)\}/);
+assert.match(css,/body:not\(\[data-android=true\]\) #settings\[open\]\{animation:settings-in 150ms ease-out both\}/);
+assert.match(app,/settingsHome.inert=!!page;settingsDetail.inert=!page/);
+assert.match(css,/transition:transform var\(--motion-page\) var\(--motion-soft\)/);
+assert.match(desktop,/transition:grid-template-columns var\(--motion-page\) var\(--motion-soft\)/);
+assert.match(html,/Developed by <a id="developerWebsite"[^>]*href="https:\/\/ykimran\.github\.io\/"[^>]*>Imran Yakub<\/a>/);
+assert.match(html,/id="notepadWebsite"[^>]*href="https:\/\/ykimran\.github\.io\/notepad\/"/);
+assert.match(app,/\['notepadWebsite','privacyWebsite'\]/);
+console.log('PASS consistent soft-stop motion, Android-only horizontal Settings stack and About links');

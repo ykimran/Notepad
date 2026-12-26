@@ -1,0 +1,5 @@
+{
+  "version": "0.1.4",
+  "notes": "## What's new\n- More compact, desktop-friendly spacing and controls while maintaining the existing Notepad design. Comfortable and Compact list density are both supported.\n- Drag either pane divider to resize Folders and Notes independently. Preferred widths are remembered locally; double-click a divider to reset.\n- Thin, theme-matched scrollbars appear only while scrolling and disappear shortly after.\n- Click outside in-app popups to dismiss without confirming any pending actions.\n- Built-in Google Drive sign-in from 0.1.3 is retained.\n\nUnsigned Windows preview. Live account authorization and physical Windows UI testing remain to be verified. Keep the existing Notepad-data directory when replacing the portable EXE.",
+  "attempt": 1
+}

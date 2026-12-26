@@ -1,0 +1,209 @@
+/* Browser regression against both actual frontends, using disposable stores.
+ * Windows native IO and Android IME visibility are mocked, not credentials. */
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const {chromium}=require('playwright');
+const roots={windows:path.resolve(__dirname,'../frontend'),android:path.resolve(__dirname,'../../dist')};
+const version=JSON.parse(fs.readFileSync(path.join(__dirname,'../package.json'),'utf8')).version;
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.ttf':'font/ttf','.webmanifest':'application/manifest+json'};
+const server=http.createServer((req,res)=>{
+ const [,platform,...parts]=new URL(req.url,'http://localhost').pathname.split('/');
+ const root=roots[platform],file=root&&path.resolve(root,parts.join('/')||'index.html');
+ if(!root||!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end();}
+ res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');
+ res.end(fs.readFileSync(file));
+});
+async function exercise(browser,platform){
+ const mobile=platform==='android',context=await browser.newContext({viewport:mobile?{width:390,height:780}:{width:1200,height:800},reducedMotion:'reduce',hasTouch:mobile,isMobile:mobile});
+ const page=await context.newPage(),errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ page.setDefaultTimeout(10000);
+ try{
+  await page.addInitScript(({mobile,version})=>{
+   if(mobile){window.MementoNative={configuration:()=>JSON.stringify({version,packageName:'com.memento.notes',imeInsets:true}),setAppearance(){},setSystemBarScrim(){},setDrawerSwipeMode(){}};return;}
+   let store=localStorage.getItem('editor-test-notebook')||JSON.stringify({schema:1,device:'format-test',seq:0,records:{},prefs:{accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
+   window.__TAURI__={core:{invoke:async(name,args)=>{
+    if(name==='desktop_info')return {version,portable:false,googleClientId:null};
+    if(name==='desktop_read')return store;
+    if(name==='desktop_write'){store=args.notebook;localStorage.setItem('editor-test-notebook',store);return null;}
+    if(name==='desktop_check_updates')return null;
+    if(name==='desktop_auth_present')return false;
+    throw Error('Unexpected test command '+name);
+   }}};
+  },{mobile,version});
+  await page.goto('http://127.0.0.1:'+server.address().port+'/'+platform+'/');
+  if(mobile){
+   await page.locator('#account').waitFor({state:'visible'});
+   assert.equal(await page.locator('#dropboxAccount').isDisabled(),true);
+   assert.match(await page.locator('#dropboxAccount').innerText(),/Coming soon/);
+   await page.locator('#localAccount').click();
+  }else await page.waitForFunction(()=>document.body.dataset.desktop==='true');
+  await page.locator('#newNote').click();
+  await page.locator('#title').fill('Formatting regression');
+  await page.locator('#editorMenu').click();
+  await page.locator('#menu.context-menu.editor-action-menu').waitFor({state:'visible'});
+  const menuGap=await page.evaluate(()=>{const right=document.querySelector('#menuSurface').getBoundingClientRect().right;return right-Math.max(...[...document.querySelectorAll('#menuItems button')].map(el=>{const r=document.createRange();r.selectNodeContents(el);return r.getBoundingClientRect().right;}));});
+  assert.ok(menuGap<30,'editor popup fits longest action label without wasted width');
+  await page.keyboard.press('Escape');await page.locator('#menu').waitFor({state:'hidden'});
+
+  if(mobile){
+   await page.evaluate(()=>{window.mementoKeyboardChanged(true);window.mementoKeyboardChanged(false);});
+   await page.waitForTimeout(130);
+   assert.equal(await page.locator('#tools').evaluate(e=>e.classList.contains('keyboard-visible')),false);
+   await page.evaluate(()=>window.mementoKeyboardChanged(true));
+   await page.waitForFunction(()=>document.querySelector('#tools').classList.contains('keyboard-visible'));
+   await page.evaluate(()=>window.mementoKeyboardChanged(false));await page.waitForTimeout(30);
+   assert.ok(await page.locator('#tools').evaluate(e=>e.classList.contains('keyboard-visible')));
+   await page.evaluate(()=>window.mementoKeyboardChanged(true));await page.waitForTimeout(140);
+   assert.ok(await page.locator('#tools').evaluate(e=>e.classList.contains('keyboard-visible')));
+  }
+  const body=page.locator('#body');
+  const setBody=async html=>body.evaluate((e,html)=>{e.focus();e.innerHTML=html;e.dispatchEvent(new InputEvent('input',{bubbles:true}));const r=document.createRange();r.selectNodeContents(e);r.collapse(false);getSelection().removeAllRanges();getSelection().addRange(r);},html);
+  const select=async(text,start=0,end=text.length)=>body.evaluate((e,{text,start,end})=>{
+   e.focus();const walker=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let node;
+   while(node=walker.nextNode())if(node.data.includes(text)){
+    const offset=node.data.indexOf(text),r=document.createRange();r.setStart(node,offset+start);r.setEnd(node,offset+end);getSelection().removeAllRanges();getSelection().addRange(r);return;
+   }throw Error('Text missing: '+text);
+  },{text,start,end});
+  const press=async id=>mobile?page.locator('#tools #'+id).tap():page.locator('#tools #'+id).click();
+  const active=async(id,on)=>page.waitForFunction(({id,on})=>document.getElementById(id)?.getAttribute('aria-pressed')===String(on),{id,on});
+  const marks=async text=>body.evaluate((e,text)=>{
+   const walker=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let n;
+   while(n=walker.nextNode())if(n.data.includes(text)){
+    const style=getComputedStyle(n.parentElement),decorations=[];
+    for(let p=n.parentElement;p&&p!==e;p=p.parentElement)decorations.push(getComputedStyle(p).textDecorationLine);
+    return {bold:Number(style.fontWeight)>=600,italic:style.fontStyle==='italic',underline:decorations.some(d=>d.includes('underline')),strike:decorations.some(d=>d.includes('line-through'))};
+   }return null;
+  },text);
+  await setBody('<div>Alpha Beta</div>');await select('Alpha');
+  await active('bold',false);await page.locator('#bold').hover();
+  assert.equal(await page.locator('#bold').evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)','inactive hover remains transparent');
+  for(const id of ['bold','italic','underline','strike']){await press(id);await active(id,true);}
+  assert.deepEqual(await marks('Alpha'),{bold:true,italic:true,underline:true,strike:true});
+  await press('bold');await active('bold',false);
+  assert.deepEqual(await marks('Alpha'),{bold:false,italic:true,underline:true,strike:true});
+  await select('Beta',1,1);await active('italic',false);await active('underline',false);await active('strike',false);
+  await setBody('<div>Start </div>');await select('Start ',6,6);
+  await press('bold');await active('bold',true);await press('italic');await active('italic',true);
+  await page.keyboard.insertText('Typed combo');
+  assert.deepEqual(await marks('Typed combo'),{bold:true,italic:true,underline:false,strike:false});
+  // Paste combined styles and semantic strikethrough; undo/redo retains markup.
+  await setBody('<div>Paste here </div>');await select('Paste here ',11,11);
+  await body.evaluate(e=>{
+   const data=new DataTransfer();data.setData('text/html','<span style="font-weight:bold;font-style:italic;text-decoration-line:underline line-through">Pasted marks</span><del>Deleted text</del>');
+   e.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  });
+  await page.waitForFunction(()=>document.querySelector('#body').textContent.includes('Pasted marks'));
+  assert.deepEqual(await marks('Pasted marks'),{bold:true,italic:true,underline:true,strike:true});
+  assert.equal((await marks('Deleted text')).strike,true);
+  await press('undo');assert.ok(!(await body.innerText()).includes('Pasted marks'));
+  await press('redo');assert.deepEqual(await marks('Pasted marks'),{bold:true,italic:true,underline:true,strike:true});
+  // Save and reopen through the actual store to catch sanitization regressions.
+  await page.locator('#done').click();
+  await page.locator('#notes .note-open').filter({hasText:'Formatting regression'}).click();
+  if(mobile)await page.evaluate(()=>window.mementoKeyboardChanged(true));
+  assert.deepEqual(await marks('Pasted marks'),{bold:true,italic:true,underline:true,strike:true});
+  assert.equal((await marks('Deleted text')).strike,true);
+  // Table alignment controls preserve caret, apply to the selected cell, and survive sanitization.
+  await setBody('<table><tbody><tr><td>Align me</td><td>Other cell</td></tr></tbody></table>');
+  await select('Align me',3,3);
+  await page.locator('#tableTools').waitFor({state:'visible'});
+  const first=body.locator('td').first(),other=body.locator('td').nth(1);
+  const switches=await body.evaluate(async e=>{
+   const [a,b]=e.querySelectorAll('td'),tools=document.querySelector('#tableTools'),mutations=[];
+   const observer=new MutationObserver(records=>mutations.push(...records.map(r=>r.oldValue)));
+   observer.observe(tools,{attributes:true,attributeFilter:['hidden'],attributeOldValue:true});
+   const caret=node=>{const r=document.createRange();r.selectNodeContents(node);r.collapse(true);getSelection().removeAllRanges();getSelection().addRange(r);document.dispatchEvent(new Event('selectionchange'));};
+   const frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:19,isPrimary:true,button:0}));
+   caret(e);await frame(); // old/intermediate selection must not hide table actions
+   caret(b);document.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:19,isPrimary:true,button:0}));
+   b.dispatchEvent(new MouseEvent('click',{bubbles:true}));await frame();
+   const selected=b.classList.contains('table-active');observer.disconnect();caret(a);await frame();
+   return {mutations,selected};
+  });
+  assert.deepEqual(switches,{mutations:[],selected:true},'cell-to-cell pointer events never hide and re-show the formatting controls');
+  await select('Align me',3,3);
+
+  await page.locator('#cellAlignCenter').click();
+  assert.equal(await first.evaluate(e=>e.style.textAlign),'center');
+  assert.equal(await page.locator('#cellAlignCenter').getAttribute('aria-pressed'),'true');
+  if(!mobile)await page.keyboard.press('Control+r');else await page.locator('#cellAlignRight').tap();
+  assert.equal(await first.evaluate(e=>e.style.textAlign),'right');
+  if(!mobile)await page.keyboard.press('Control+l');else await page.locator('#cellAlignLeft').tap();
+  assert.equal(await first.evaluate(e=>e.style.textAlign),'left');assert.equal(await other.evaluate(e=>e.style.textAlign),'');
+  if(!mobile){await page.keyboard.press('Control+e');assert.equal(await first.evaluate(e=>e.style.textAlign),'center');}
+  else await page.locator('#cellAlignCenter').tap();
+  await page.locator('#done').click();
+  await page.locator('#notes .note-open').filter({hasText:'Formatting regression'}).click();
+  assert.equal(await body.locator('td').first().evaluate(e=>e.style.textAlign),'center','alignment persists after save/reopen');
+  if(mobile)await page.evaluate(()=>window.mementoKeyboardChanged(true));
+  // Each insert icon works directly, without opening the overflow menu.
+  const tablePress=async id=>mobile?page.locator('#'+id).tap():page.locator('#'+id).click();
+  const originalCell=body.locator('td').filter({hasText:'Align me'});
+  const position=()=>originalCell.evaluate(cell=>({row:cell.parentElement.rowIndex,col:cell.cellIndex,rows:cell.closest('table').rows.length,cols:cell.parentElement.cells.length}));
+  await select('Align me');await tablePress('rowAddAbove');
+  assert.deepEqual(await position(),{row:1,col:0,rows:2,cols:2});
+  await select('Align me');await tablePress('rowAdd');
+  assert.deepEqual(await position(),{row:1,col:0,rows:3,cols:2});
+  await select('Align me');await tablePress('columnAddLeft');
+  assert.deepEqual(await position(),{row:1,col:1,rows:3,cols:3});
+  await select('Align me');await tablePress('columnAdd');
+  assert.deepEqual(await position(),{row:1,col:1,rows:3,cols:4});
+  await select('Align me');await tablePress('tableMore');
+  assert.deepEqual(await page.locator('#menuItems button').allTextContents(),['Delete row','Delete column','Delete table']);
+  await page.locator('#menu [data-close]').click();
+  await page.locator('#menu').waitFor({state:'hidden'});
+  await setBody('<div>List item</div>');await select('List item');await press('bullets');
+  await page.waitForSelector('#body ul li');await active('bullets',true);
+  await press('numbered');await page.waitForSelector('#body ol li');await active('numbered',true);
+  await setBody('<div>Indent me</div>');await select('Indent me');await press('indent');
+  await page.waitForSelector('#body [data-indent="1"]');await press('outdent');
+  assert.equal(await body.locator('[data-indent]').count(),0);
+  await setBody('<div>Heading text</div>');await select('Heading text');await press('heading');
+  await page.getByRole('button',{name:'Heading 2',exact:true}).click();
+  await page.waitForSelector('#body h2');
+  await setBody('<div>Task</div>');await select('Task',4,4);await press('check');
+  await page.waitForSelector('#body input[type=checkbox]');
+  await page.keyboard.insertText('First task');await page.keyboard.press('Enter');
+  assert.ok(await body.locator('input[type=checkbox]').count()>=2,'Enter continues checklist');
+  await page.locator('#done').click();
+  await page.reload();
+  await page.locator('#notes .note-open').filter({hasText:'Formatting regression'}).click();
+  assert.ok((await body.innerText()).includes('First task'),'restart retains checklist note');
+  assert.ok(await body.locator('input[type=checkbox]').count()>=2);
+  // Open a real attached image, then zoom/pan without changing saved attachment dimensions.
+  const photoData=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=300;c.height=220;const ctx=c.getContext('2d');ctx.fillStyle='#245';ctx.fillRect(0,0,300,220);ctx.fillStyle='#fb8';ctx.fillRect(45,35,130,100);return c.toDataURL('image/png').split(',')[1];});
+  await page.locator('#attachment').setInputFiles({name:'preview-zoom.png',mimeType:'image/png',buffer:Buffer.from(photoData,'base64')});
+  await page.locator('.photo-open').click();
+  await page.locator('#photoViewer').waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.querySelector('#previewPhoto').naturalWidth===300);
+  const stage=page.locator('#photoStage'),box=await stage.boundingBox(),cx=box.x+box.width/2,cy=box.y+box.height/2;
+  if(mobile){
+   const session=await context.newCDPSession(page),d=Math.min(40,box.width/5);
+   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:cx-d,y:cy,id:1},{x:cx+d,y:cy,id:2}]});
+   await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:cx-d*1.8,y:cy,id:1},{x:cx+d*1.8,y:cy,id:2}]});
+   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await session.detach();
+  }else{
+   await page.mouse.move(cx,cy);await page.mouse.wheel(0,-360);
+  }
+  const photoScale=()=>page.locator('#previewPhoto').evaluate(e=>Number(e.style.getPropertyValue('--photo-zoom')));
+  await page.waitForFunction(()=>Number(document.querySelector('#previewPhoto').style.getPropertyValue('--photo-zoom'))>1.2);
+  assert.ok(await photoScale()>1.2);
+  if(!mobile){await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx+25,cy+15);await page.mouse.up();assert.ok(await page.locator('#previewPhoto').evaluate(e=>parseFloat(e.style.getPropertyValue('--photo-x'))>0));}
+  await page.keyboard.press('Escape');await page.locator('#photoViewer').waitFor({state:'hidden'});
+  await page.locator('.photo-open').click();await page.locator('#photoViewer').waitFor({state:'visible'});
+  assert.equal(await photoScale(),1,'reopening resets preview zoom');
+  await page.keyboard.press('Escape');
+  console.log('PASS '+platform+' photo preview zoom, pan/reset without resizing attachment');
+  assert.deepEqual(errors,[]);
+  console.log('PASS '+platform+' real browser: clear toolbar states, combined marks, cursor changes, typing, rich paste, undo/redo, reopen, lists, indent, headings, checklists and restart');
+ }finally{await context.close();}
+}
+(async()=>{let browser;try{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,channel:process.env.CHROMIUM_CHANNEL||undefined,args:['--no-sandbox']});
+ for(const platform of ['windows','android'])await exercise(browser,platform);
+}finally{await browser?.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+

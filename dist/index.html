@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="startup-pending">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f8f4"><meta name="description" content="Your private, offline-first notebook">
@@ -8,66 +8,197 @@
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none"><defs>
-<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
-<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+<!-- Lucide Icons v1.8.0 (ISC); see LUCIDE-LICENSE.txt -->
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M5.6 8a7 7 0 0 1 11.6-2L20 12M4 12l2.8 6A7 7 0 0 0 18.4 16"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
 <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
-<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
-<symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M16 3l5 5M10 14l1-5 7-7 5 5-7 7-6 1Z"/></symbol>
-<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
-<symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0M12 14v3"/></symbol>
-<symbol id="i-pin" viewBox="0 0 24 24"><path d="m15 3 6 6-3 1-2 4v3H7v-3l4-4 1-4zM7 17l-4 4"/></symbol>
-<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></symbol>
-<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="17" r="2" fill="currentColor"/></symbol>
-<symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
-<symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/></symbol>
-<symbol id="i-attachment" viewBox="0 0 24 24"><path d="m8 14 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7L14 2"/></symbol>
-<symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 6 6v3"/></symbol>
-<symbol id="i-notes" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
-<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8Z"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></symbol>
+<symbol id="i-unlock" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"/><rect width="18" height="12" x="3" y="10" rx="2"/><path d="M7 10V7a5 5 0 0 1 9.33-2.5"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-table" viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></symbol>
+<symbol id="i-attachment" viewBox="0 0 24 24"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
+<symbol id="i-notes" viewBox="0 0 24 24"><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M16 2v20"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></symbol>
+<symbol id="i-pin-off" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89"/><path d="m2 2 20 20"/><path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11"/></symbol>
+<symbol id="i-move" viewBox="0 0 24 24"><path d="M2 7.5V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-1.5"/><path d="M2 13h10"/><path d="m5 10-3 3 3 3"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="i-restore" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+<symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></symbol>
+<symbol id="i-italic" viewBox="0 0 24 24"><line x1="19" x2="10" y1="4" y2="4"/><line x1="14" x2="5" y1="20" y2="20"/><line x1="15" x2="9" y1="4" y2="20"/></symbol>
+<symbol id="i-underline" viewBox="0 0 24 24"><path d="M6 4v6a6 6 0 0 0 12 0V4"/><line x1="4" x2="20" y1="20" y2="20"/></symbol>
+<symbol id="i-strike" viewBox="0 0 24 24"><path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" x2="20" y1="12" y2="12"/></symbol>
+<symbol id="i-heading" viewBox="0 0 24 24"><path d="M6 12h12"/><path d="M6 20V4"/><path d="M18 20V4"/></symbol>
+<symbol id="i-highlight" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
+<symbol id="i-bullets" viewBox="0 0 24 24"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol>
+<symbol id="i-numbered" viewBox="0 0 24 24"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></symbol>
+<symbol id="i-quote" viewBox="0 0 24 24"><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></symbol>
+<symbol id="i-internal" viewBox="0 0 24 24"><path d="M16 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-3"/><path d="M8 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h3"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+<symbol id="i-embed" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+<symbol id="i-indent" viewBox="0 0 24 24"><path d="M21 5H11"/><path d="M21 12H11"/><path d="M21 19H11"/><path d="m3 8 4 4-4 4"/></symbol>
+<symbol id="i-outdent" viewBox="0 0 24 24"><path d="M21 5H11"/><path d="M21 12H11"/><path d="M21 19H11"/><path d="m7 8-4 4 4 4"/></symbol>
+<symbol id="i-divider" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/></symbol>
+<symbol id="i-handle" viewBox="0 0 24 24"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-arrow-down-a-z" viewBox="0 0 24 24"><path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M20 8h-5"/><path d="M15 10V6.5a2.5 2.5 0 0 1 5 0V10"/><path d="M15 14h5l-5 6h5"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+<symbol id="i-resize-image" viewBox="0 0 24 24"><path d="M11 19H5v-6"/><path d="M13 5h6v6"/><path d="M19 5 5 19"/></symbol>
+<symbol id="i-select" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
+<symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/></symbol>
 </defs></svg>
 <main id="main" data-view="list">
 <aside id="folders" class="pane">
-<header class="topbar"><button id="settingsBtn" class="action"><svg><use href="#i-settings"/></svg><span>Settings</span></button><button id="folderAdd" class="icon-btn" aria-label="New folder"><svg><use href="#i-plus"/></svg></button></header>
-<h1>Folders</h1>
+<header class="topbar"><button id="hideFolders" class="icon-btn sidebar-toggle" aria-label="Hide folders" title="Hide folders" aria-controls="folders" aria-expanded="true"><svg class="sidebar-glyph sidebar-hide" aria-hidden="true"></svg></button><div id="folderSyncBadge" class="folder-sync cloud-status" role="status" hidden><svg class="sync-ok" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="11"/><path d="m7 12 3.5 3.5 6.5-7"/></svg><span id="syncMini"></span></div><button id="settingsBtn" class="icon-btn" aria-label="Settings"><svg aria-hidden="true"><use href="#i-settings"/></svg></button></header>
+<div class="pane-heading"><h1>Folders</h1><button id="folderAdd" class="icon-btn" aria-label="New folder" title="New folder"><svg aria-hidden="true"><use href="#i-plus"/></svg></button></div>
 <nav id="folderRows" aria-label="Folders"></nav>
-<div class="bottom-status"><svg><use href="#i-cloud"/></svg><span id="syncMini">Saved on this device</span></div>
+
 </aside>
+<button id="drawerScrim" aria-label="Close folders"></button>
 <section id="list" class="pane">
-<header class="topbar"><button id="foldersBack" class="back action"><svg><use href="#i-chevron"/></svg> Folders</button><div class="spacer"></div><button id="listMenu" class="icon-btn" aria-label="Folder options"><svg><use href="#i-more"/></svg></button></header>
+<header class="topbar"><button id="foldersBack" class="back action" aria-label="Show folders"><svg class="sidebar-glyph sidebar-show" aria-hidden="true"></svg></button><span id="noteCount" aria-live="polite"></span><span id="selectionCount" aria-live="polite" hidden></span><div class="spacer"></div><button id="selectNotes" class="icon-btn" aria-label="Select notes"><svg><use href="#i-select"/></svg></button><button id="selectAllNotes" class="icon-btn" aria-label="Select all notes" hidden><svg><use href="#i-check"/></svg></button><button id="bulkMove" class="icon-btn" aria-label="Move selected notes" hidden><svg><use href="#i-move"/></svg></button><button id="bulkRestore" class="icon-btn" aria-label="Restore selected notes" hidden><svg><use href="#i-restore"/></svg></button><button id="bulkDelete" class="icon-btn danger" aria-label="Delete selected notes" hidden><svg><use href="#i-trash"/></svg></button><button id="emptyTrash" class="icon-btn danger" aria-label="Empty trash" hidden><svg><use href="#i-trash"/></svg></button><button id="listMenu" class="icon-btn" aria-label="Folder options"><svg><use href="#i-more"/></svg></button></header>
 <h1 id="heading">All Notes</h1>
 <div class="search"><svg><use href="#i-search"/></svg><input type="search" id="search" placeholder="Search notes" aria-label="Search notes"></div>
+<div id="syncPull" role="status" hidden><span id="syncPullIcon"><svg aria-hidden="true"><use href="#i-refresh"/></svg></span><span id="syncPullLabel">Pull to sync</span></div>
 <div id="notes" class="notes-list"></div>
-<div class="list-footer"><span id="noteCount">0 notes</span><button id="newNote" class="compose" aria-label="Create note"><svg><use href="#i-edit"/></svg></button></div>
+<button id="newNote" class="compose" aria-label="Create note"><svg><use href="#i-plus"/></svg></button>
 </section>
 <section id="editor" class="pane">
-<header class="topbar"><button id="back" class="back action"><svg><use href="#i-chevron"/></svg> Notes</button><time id="date" class="toolbar-date" hidden></time><button id="editorMenu" class="icon-btn" aria-label="Note options"><svg><use href="#i-more"/></svg></button><button id="done" class="action">Done</button></header>
+<header class="topbar"><button id="back" class="back action" aria-label="Back to notes"><svg><use href="#i-chevron"/></svg></button><div id="editorSyncBadge" class="editor-sync cloud-status" role="status" hidden><svg class="sync-ok" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="11"/><path d="m7 12 3.5 3.5 6.5-7"/></svg><span id="saveState"></span></div><div id="editorModified" hidden>Modified <time id="editorModifiedDate"></time></div><button id="editorMenu" class="icon-btn" aria-label="Note options"><svg><use href="#i-more"/></svg></button><button id="done" class="action">Done</button></header>
 <div id="emptyEditor"><svg><use href="#i-notes"/></svg><h2>Make a note.</h2><p>Select a note or create a new one.</p></div>
 <div id="editing" hidden>
-<div id="conflict" class="notice" hidden>Another device edited this note too. Both versions were kept.</div>
+<div id="noteDates" class="note-dates" hidden>
+ <span id="createdDateRow" hidden>Created <time id="createdDate"></time></span>
+ <span>Modified <time id="date"></time></span>
+</div>
+<div id="noteScroll">
+<div id="noteContent">
+<div id="conflict" class="notice" hidden><span id="conflictText"></span><button id="resolveConflict" class="secondary" type="button">Resolve</button><button id="restoreConflict" class="secondary" type="button">Restore originals</button></div>
 <input id="title" aria-label="Note title" placeholder="Title" autocomplete="off">
 <div id="body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note content" data-placeholder="Start writing..."></div>
 <div id="attachments"></div>
-<div class="editor-status" id="saveState" aria-live="polite">Saved</div>
 </div>
-<div id="tableTools" role="toolbar" aria-label="Table actions" hidden><span>Table</span><button id="rowAdd" aria-label="Add row below">+ Row</button><button id="columnAdd" aria-label="Add column to the right">+ Column</button><button id="tableMore" aria-label="More table actions"><svg><use href="#i-more"/></svg></button></div>
+</div>
+<div id="noteStats" class="note-stats"><span id="wordCount">0 words</span><span id="characterCount">0 characters</span></div>
+</div>
+<div id="tableTools" role="toolbar" aria-label="Table actions" hidden><span>Table</span><div class="table-align" role="group" aria-label="Cell alignment"><button id="cellAlignLeft" type="button" aria-label="Align cell left" title="Align left" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16 M4 10h10 M4 14h16 M4 18h10"/></svg></button><button id="cellAlignCenter" type="button" aria-label="Align cell center" title="Align center" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16 M7 10h10 M4 14h16 M7 18h10"/></svg></button><button id="cellAlignRight" type="button" aria-label="Align cell right" title="Align right" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16 M10 10h10 M4 14h16 M10 18h10"/></svg></button></div><div class="table-insert" role="group" aria-label="Insert rows and columns"><button id="rowAddAbove" type="button" aria-label="Add row above" title="Add row above"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M3 15h18M12 9v12M9 4h6M12 1v6"/></svg></button><button id="rowAdd" type="button" aria-label="Add row below" title="Add row below"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="12" rx="1.5"/><path d="M3 9h18M12 3v12M9 20h6M12 17v6"/></svg></button><button id="columnAddLeft" type="button" aria-label="Add column left" title="Add column left"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="12" height="18" rx="1.5"/><path d="M15 3v18M9 12h12M1 12h6M4 9v6"/></svg></button><button id="columnAdd" type="button" aria-label="Add column right" title="Add column right"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="12" height="18" rx="1.5"/><path d="M9 3v18M3 12h12M17 12h6M20 9v6"/></svg></button></div><button id="tableMore" type="button" aria-label="More table actions" title="More table actions"><svg><use href="#i-more"/></svg></button></div>
 <footer id="tools" hidden>
-<button id="format" aria-label="Text formatting">Aa</button><button id="check" aria-label="Add checklist"><svg><use href="#i-check"/></svg></button><button id="table" aria-label="Insert or edit table"><svg><use href="#i-table"/></svg></button><button id="attach" aria-label="Attach file"><svg><use href="#i-attachment"/></svg></button><button id="undo" aria-label="Undo"><svg><use href="#i-undo"/></svg></button>
-</footer>
+<div id="toolScroll" role="toolbar" aria-label="Formatting tools"></div><div class="history-actions"><button id="undo" aria-label="Undo" disabled><svg><use href="#i-undo"/></svg></button><button id="redo" aria-label="Redo" disabled><svg><use href="#i-redo"/></svg></button></div>
+</footer><div id="toolbarTip" role="status" hidden></div>
 </section>
 </main>
 <input type="file" id="attachment" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,application/pdf">
 <input type="file" id="importFile" hidden accept="application/json,.json,application/zip,.zip">
-<dialog id="settings"><div class="dialog-head"><h2>Settings</h2><button data-close class="action">Done</button></div>
-<h3>Appearance</h3><label>Color theme<select id="color"><option id="dynamicOption" value="dynamic" hidden>Device colors</option><option value="amber">Amber</option><option value="green">Sage green</option><option value="purple">Lavender</option><option value="blue">Slate blue</option><option value="rose">Rose</option></select></label>
-<label>Appearance<select id="mode"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="amoled">AMOLED (pure black)</option></select></label>
-<h3>Account &amp; sync</h3><p id="accountLabel" class="muted">Local account · notes stay on this device.</p><button id="accountBtn" class="primary">Choose account</button><p class="muted">Choose a cloud provider to sync across devices.</p><label>Provider<select id="provider"><option value="none">None</option><option value="google">Google Drive</option><option value="dropbox">Dropbox</option></select></label>
-<div id="cloudConfig" hidden><label id="keyLabel">Client ID<input id="clientKey" placeholder="Your app client ID"></label><div id="cloudSetup" class="muted"></div><button id="connect" class="primary">Connect account</button> <button id="disconnect" class="secondary" hidden>Disconnect</button><button id="syncNow" class="secondary" hidden>Sync now</button><button id="dropboxCode" class="secondary" hidden>Enter Dropbox code</button><label class="switch-label"><input id="autoSync" type="checkbox"> Sync automatically while open</label><p id="syncStatus" role="status" class="muted"></p></div>
-<h3>Storage &amp; backup</h3><div class="settings-actions"><button id="exportZip">Export Markdown ZIP</button><button id="export">Export JSON backup</button><button id="import">Import ZIP or JSON backup</button><button id="install">Install app</button></div><p id="installHint" class="muted">Install using your browser menu on Android or Windows.</p>
-<p class="muted">A Markdown ZIP includes individual .md files, images and PDFs, plus a full restore file. Keep a backup. Browser data can be cleared by your device or browser. Locked note contents remain encrypted in backups and cloud sync. Unlocked notes and note titles are not encrypted.</p></dialog>
+<dialog id="conflictDialog" aria-labelledby="conflictHeading">
+<div class="dialog-head"><h2 id="conflictHeading">Resolve sync conflict</h2><button type="button" data-close class="icon-btn" aria-label="Cancel"><svg><use href="#i-close"/></svg></button></div>
+<p class="muted">Select a version to keep, edit it manually, or retain every version as a separate note.</p>
+<div id="conflictVersions"></div>
+<div id="conflictManual" hidden><label>Title<input id="conflictManualTitle"></label><div id="conflictManualBody" role="textbox" aria-label="Edit chosen version" aria-multiline="true" contenteditable="true"></div><p class="muted">Attachments from the selected version are retained. Restore the originals if you need the other attachments.</p></div>
+<div class="settings-actions"><button id="conflictEdit" class="secondary" type="button">Edit selected version</button><button id="conflictConfirm" class="primary" type="button">Keep selected version</button><button id="conflictBoth" class="secondary" type="button">Keep all versions</button></div>
+</dialog>
+<dialog id="settings" aria-labelledby="settingsTitle">
+<header class="settings-header"><button type="button" data-close class="settings-back icon-btn" aria-label="Back" autofocus><svg aria-hidden="true"><use href="#i-chevron"/></svg></button><h2 id="settingsTitle">Settings</h2></header>
+<div class="settings-content">
+<nav id="settingsMenu" aria-label="Settings categories"><button type="button" data-page="appearance"><svg aria-hidden="true"><use href="#i-palette"/></svg><span>Appearance</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="account"><svg aria-hidden="true"><use href="#i-cloud"/></svg><span>Account &amp; sync</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="backup"><svg aria-hidden="true"><use href="#i-download"/></svg><span>Backup &amp; transfer</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="privacy"><svg aria-hidden="true"><use href="#i-shield"/></svg><span>Privacy &amp; security</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="editing"><svg aria-hidden="true"><use href="#i-edit"/></svg><span>Editing</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="updates"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span>Updates</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="about"><svg aria-hidden="true"><use href="#i-info"/></svg><span>About</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button></nav>
+<section class="settings-section" data-settings="appearance">
+<h3><svg aria-hidden="true"><use href="#i-palette"/></svg>Appearance</h3>
+<select id="mode" hidden aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+<div id="modeChoices" class="settings-choices" role="group" aria-label="Appearance"></div>
+<label id="amoledOption" class="switch-label" hidden>AMOLED<input id="amoledToggle" type="checkbox"></label>
+<select id="color" hidden aria-label="Color theme"><option id="dynamicOption" value="dynamic" hidden>Dynamic</option><option value="amber">Amber</option><option value="blue">Blue</option><option value="green">Green</option><option value="purple">Lavender</option><option value="rose">Rose</option></select>
+<div id="colorChoices" class="settings-choices color-choices" role="group" aria-label="Color theme"></div>
+<label>List density<select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+<label>Note preview<select id="notePreview"><option value="first-line">First line</option><option value="none">None</option></select></label>
+<label>Font<select id="font"><option value="system">System Default</option><option value="inter">Inter</option><option value="roboto">Roboto</option><option value="lora">Lora</option><option value="dm-mono">DM Mono</option></select></label>
+<p class="font-preview">The quick brown fox jumps over the lazy dog.</p>
+<label class="switch-label">Word &amp; character count<input id="noteStatsToggle" type="checkbox" checked></label>
+</section>
+<section class="settings-section" data-settings="account">
+<h3><svg aria-hidden="true"><use href="#i-cloud"/></svg>Account &amp; sync</h3>
+<p id="accountLabel" class="settings-description">Local account · notes stay on this device.</p>
+<p id="accountEmail" class="muted" aria-live="polite" hidden><svg id="accountEmailCheck" class="sync-ok" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="11"/><path d="m7 12 3.5 3.5 6.5-7"/></svg><span id="accountEmailText"></span></p><button type="button" id="accountEmailRetry" class="account-email-retry" hidden>Retry email lookup</button>
+<button id="accountBtn" class="settings-pill">Choose account</button>
+<div id="cloudConfig" hidden>
+<div class="settings-button-stack">
+<button id="connect" class="settings-pill settings-primary">Connect account</button>
+<button id="disconnect" class="settings-pill" hidden>Disconnect</button>
+<button id="syncNow" class="settings-pill" hidden>Sync now</button>
+<button id="dropboxCode" class="settings-pill" hidden>Enter Dropbox code</button>
+</div>
+<label class="switch-label">Sync automatically while open<input id="autoSync" type="checkbox"></label>
+<p id="syncStatus" role="status" class="muted"></p>
+</div>
+<details id="syncAdvanced" class="settings-details" hidden><summary>Account setup</summary>
+<label>Provider<select id="provider"><option value="none">None</option><option value="google">Google Drive</option><option value="dropbox" disabled>Dropbox — Coming soon</option></select></label>
+<div id="cloudAdvanced" hidden><label id="keyLabel">Client ID<input id="clientKey" placeholder="Your app client ID"></label><div id="cloudSetup" class="muted"></div></div>
+</details>
+</section>
+<section class="settings-section" data-settings="backup">
+<h3><svg aria-hidden="true"><use href="#i-download"/></svg>Backup and transfer</h3>
+<p class="settings-description">Save or merge your notes using a backup file.</p>
+<div class="settings-button-stack">
+<button id="import" class="settings-pill settings-primary">Import / merge Markdown ZIP or JSON</button>
+<button id="export" class="settings-pill">Export JSON backup</button>
+<button id="exportZip" class="settings-pill">Export Markdown ZIP</button>
+<button id="install" class="settings-pill">Install app</button>
+</div>
+<p id="installHint" class="muted" hidden></p>
+
+</section>
+<section id="appLockSettings" class="settings-section" hidden data-settings="privacy">
+<h3><svg aria-hidden="true"><use href="#i-shield"/></svg>Privacy</h3>
+<label class="switch-label">App lock<input type="checkbox" id="appLockToggle"></label>
+<div id="appLockTiming" hidden><p class="settings-field-label">Lock after</p><select id="appLockDelay" hidden aria-label="Lock after"><option value="immediate">Immediately</option><option value="1min">1 minute</option><option value="5min">5 minutes</option><option value="restart">App restart</option></select><div id="lockChoices" class="settings-choices" role="group" aria-label="Lock after"></div></div>
+<p id="appLockStatus" class="muted" role="status">Require device authentication when opening Notepad.</p>
+</section>
+<section class="settings-section" data-settings="editing">
+<h3><svg aria-hidden="true"><use href="#i-edit"/></svg>Editing</h3>
+<button id="configureToolbarSettings" class="settings-pill">Customize editing toolbar</button>
+</section>
+<section id="appUpdates" class="settings-section" hidden data-settings="updates">
+<h3><svg aria-hidden="true"><use href="#i-refresh"/></svg>Updates</h3>
+<button id="checkUpdate" class="settings-pill settings-primary">Check for updates</button>
+<button id="whatsNewButton" class="settings-pill">What’s new</button>
+<div id="updateProgress" role="progressbar" aria-label="Update download progress" aria-valuemin="0" aria-valuemax="100" hidden>
+<svg viewBox="0 0 320 16" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="updateProgressClip"><rect id="updateProgressFill" width="0" height="16"/></clipPath></defs><path id="updateProgressTrack" class="update-progress-track" d="M3 8H317"/><g clip-path="url(#updateProgressClip)"><path class="update-progress-wave" d="M-24 8 Q-18 1 -12 8 T0 8 T12 8 T24 8 T36 8 T48 8 T60 8 T72 8 T84 8 T96 8 T108 8 T120 8 T132 8 T144 8 T156 8 T168 8 T180 8 T192 8 T204 8 T216 8 T228 8 T240 8 T252 8 T264 8 T276 8 T288 8 T300 8 T312 8 T324 8 T336 8 T348 8"/></g></svg>
+</div><p id="updateStatus" class="muted" role="status"></p>
+</section>
+<section class="settings-section" id="aboutSettings" data-settings="about">
+<h3><svg aria-hidden="true"><use href="#i-info"/></svg>About</h3>
+<div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.24.0</p></div></div>
+<p class="settings-description">Developed by <a id="developerWebsite" class="developer-link" href="https://ykimran.github.io/" rel="noopener noreferrer">Imran Yakub</a></p>
+<a id="notepadWebsite" class="settings-website" href="https://ykimran.github.io/notepad/" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-link"/></svg>ykimran.github.io/notepad/</a>
+<a id="privacyWebsite" class="settings-website" href="https://ykimran.github.io/notepad/privacy.html" rel="noopener noreferrer">Privacy policy</a>
+<p class="settings-description">Kotlin &amp; Jetpack Compose for native lists. Java for Android integration. HTML, CSS &amp; JavaScript for the editor and settings.</p>
+<div class="settings-changelog"><h4>Changelog</h4><div id="changelogEntries"></div></div>
+</section>
+</div></dialog>
 <dialog id="account"><div class="dialog-head"><h2>Choose account</h2><button data-close class="action">Close</button></div><p class="muted">Use your notes offline, or sign in to sync to your own cloud.</p>
-<div class="account-options"><button id="localAccount"><span class="account-icon" style="background:var(--tint);color:var(--on-tint)"><svg><use href="#i-notes"/></svg></span><span><strong>Local account</strong><small>No account or internet needed</small></span></button><button id="googleAccount"><span class="account-icon google">G</span><span><strong>Continue with Google</strong><small>Sync with Google Drive</small></span></button><button id="dropboxAccount"><span class="account-icon dropbox">◆</span><span><strong>Continue with Dropbox</strong><small>Sync with Dropbox</small></span></button></div><p class="muted">Cloud authorization requires a registered developer app and your consent.</p></dialog>
-<dialog id="menu"><div class="dialog-head"><h2 id="menuTitle"></h2><button data-close class="action">Close</button></div><div id="menuItems" class="menu-items"></div></dialog>
+<div class="account-options"><button id="localAccount"><span class="account-icon" style="background:var(--tint);color:var(--on-tint)"><svg><use href="#i-notes"/></svg></span><span><strong>Local account</strong><small>No account or internet needed</small></span></button><button id="googleAccount"><span class="account-icon google">G</span><span><strong>Continue with Google</strong><small>Sync with Google Drive</small></span></button><button id="dropboxAccount" disabled><span class="account-icon dropbox">◆</span><span><strong>Dropbox</strong><small>Coming soon</small></span></button></div><p class="muted">Cloud authorization requires a registered developer app and your consent.</p></dialog>
+<dialog id="menu" aria-labelledby="menuTitle"><div id="menuSurface"><div class="dialog-head"><h2 id="menuTitle"></h2><button data-close class="action">Close</button></div><div id="menuItems" class="menu-items"></div><div id="menuTip" role="status" aria-live="polite" hidden></div></div></dialog>
+<dialog id="whatsNewDialog" aria-labelledby="whatsNewTitle"><div class="dialog-head"><h2 id="whatsNewTitle">What’s new</h2><button type="button" data-close class="action" autofocus>Done</button></div>
+<p id="whatsNewVersion" class="muted">Version 0.24.0</p>
+<ul id="whatsNewList" class="release-notes"></ul></dialog>
+<dialog id="permanentDeleteDialog" aria-labelledby="permanentDeleteTitle"><h2 id="permanentDeleteTitle">Delete permanently?</h2><p id="permanentDeleteText"></p><div class="confirm-actions"><button type="button" data-close class="action" autofocus>Cancel</button><button type="button" id="confirmPermanentDelete" class="danger-confirm">Delete permanently</button></div></dialog>
+<dialog id="photoViewer" aria-label="Photo preview"><div id="photoStage"><img id="previewPhoto" alt="" draggable="false"></div></dialog>
 <dialog id="passwordDialog"><form id="passwordForm">
 <div class="dialog-head"><h2 id="passwordTitle">Lock note</h2><button id="passwordCancel" type="button" class="action">Cancel</button></div>
 <p class="muted" id="passwordHint"></p>
@@ -77,7 +208,12 @@
 <button id="passwordSubmit" class="primary" type="submit">Lock</button>
 </form></dialog>
 <dialog id="entry"><form id="entryForm"><div class="dialog-head"><h2 id="entryTitle"></h2><button data-close type="button" class="action">Cancel</button></div><input id="entryInput" required maxlength="80" autocomplete="off"><button class="primary" type="submit">Save</button><p id="entryError" class="muted"></p></form></dialog>
+<dialog id="toolbarConfig" aria-labelledby="toolbarConfigTitle"><div class="dialog-head"><h2 id="toolbarConfigTitle">Editing toolbar</h2><button data-close class="action">Done</button></div><div id="toolbarConfigBody"><h3>Visible tools</h3><div id="enabledTools"></div><p class="muted">Undo and Redo stay fixed on the right.</p><h3>Available tools</h3><div id="availableTools"></div><button id="resetToolbar" class="secondary">Reset to default</button></div></dialog>
+<dialog id="toolPrompt" aria-labelledby="toolPromptTitle"><form id="toolPromptForm"><div class="dialog-head"><h2 id="toolPromptTitle"></h2><button data-close type="button" class="action">Cancel</button></div><label id="toolValueLabel"><span id="toolValueName"></span><input id="toolValue" autocomplete="off" maxlength="2048"></label><label id="toolNoteLabel" hidden>Note<select id="toolNote"></select></label><label id="toolLabelRow" hidden>Link text<input id="toolLabel" maxlength="240" autocomplete="off"></label><p id="toolPromptError" class="muted" role="alert"></p><button class="primary" type="submit">Insert</button></form></dialog>
+<div id="updateBanner" role="status" hidden><div class="update-message"><strong>Update available</strong><span id="updateBannerVersion"></span></div><button id="updateBannerAction" type="button">Update</button><button id="dismissUpdateBanner" type="button" aria-label="Dismiss update notice"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+<div id="startupError" role="alert" hidden><p>Local storage could not be opened. Your notes have not been reset.</p><button id="startupRetry" class="primary" type="button">Try again</button></div>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="./app.js"></script>
 </body>
 </html>
+
