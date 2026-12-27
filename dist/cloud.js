@@ -87,19 +87,27 @@ export async function handleRedirect(){
  if(!resp.ok)throw Error('Dropbox sign-in failed ('+resp.status+'). Verify the app key and redirect URL.');
  const data=await resp.json();acceptAuth('dropbox',pending.key,data.access_token,data.expires_in);return true;
 }
+let refreshInFlight=null;
+function refreshRequestAuth(provider,key,staleToken=''){
+ const generation=authGeneration;
+ if(staleToken&&connected(provider)&&auth.token!==staleToken)return Promise.resolve(true);
+ if(refreshInFlight?.generation===generation&&refreshInFlight.provider===provider&&refreshInFlight.key===key)return refreshInFlight.promise;
+ const pending={generation,provider,key};pending.promise=Promise.resolve().then(()=>refreshNativeAuth(provider,key,staleToken)).finally(()=>{if(refreshInFlight===pending)refreshInFlight=null;});
+ refreshInFlight=pending;return pending.promise;
+}
 async function request(url,init={}){
  if(!auth)throw Error('Account session expired. Sync again.');
  const {provider,key}=auth,generation=authGeneration;
  const ensureSame=()=>{if(generation!==authGeneration||auth?.provider!==provider||auth?.key!==key)throw Error('Cloud account changed. Sync canceled.');};
  for(let attempt=0;attempt<2;attempt++){
-  if(!connected(provider)){if(!await refreshNativeAuth(provider,key))throw Error('Account session expired. Connect again.');}
+  if(!connected(provider)){if(!await refreshRequestAuth(provider,key))throw Error('Account session expired. Connect again.');}
   ensureSame();const token=auth.token,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);
   try{
    const response=await fetch(url,{...init,signal:controller.signal,headers:{Authorization:'Bearer '+token,...(init.headers||{})}});
    ensureSame();
    if(response.ok)return response;
    if(response.status===401){
-    if(attempt===0&&await refreshNativeAuth(provider,key,token)){ensureSame();continue;}
+    if(attempt===0&&await refreshRequestAuth(provider,key,token)){ensureSame();continue;}
     forgetAccess();needsReconnect=true;throw Error('Cloud authorization needs attention. Reconnect in Settings.');
    }
    throw Error('Cloud request failed ('+response.status+').');
@@ -124,12 +132,12 @@ export async function cloudList(provider,includeRecovery=false){
  let out=[];
  if(provider==='google'){
   let pageToken='';do{
-   const q=new URLSearchParams({spaces:'appDataFolder',q:"("+("name contains '"+PREFIX+"'")+(includeRecovery?" or name contains '"+RECOVERY_PREFIX+"'":"")+") and trashed = false",fields:'nextPageToken,files(id,name)',pageSize:'1000'});if(pageToken)q.set('pageToken',pageToken);
-   const r=await (await request(googleBase+'?'+q)).json();out.push(...(r.files||[]).map(f=>({id:f.id,name:f.name})));pageToken=r.nextPageToken||'';
+   const q=new URLSearchParams({spaces:'appDataFolder',q:"("+("name contains '"+PREFIX+"'")+(includeRecovery?" or name contains '"+RECOVERY_PREFIX+"'":"")+") and trashed = false",fields:'nextPageToken,files(id,name,version,size)',pageSize:'1000'});if(pageToken)q.set('pageToken',pageToken);
+   const r=await (await request(googleBase+'?'+q)).json();out.push(...(r.files||[]).map(f=>({id:f.id,name:f.name,revision:f.version,size:Number(f.size)||0})));pageToken=r.nextPageToken||'';
   }while(pageToken);
  }else{
   let r=await dbJson('list_folder',{path:'',recursive:false,include_deleted:false,limit:1000});do{
-   out.push(...r.entries.filter(f=>f['.tag']==='file').map(f=>({id:f.path_lower,name:f.name})));if(!r.has_more)break;r=await dbJson('list_folder/continue',{cursor:r.cursor});
+   out.push(...r.entries.filter(f=>f['.tag']==='file').map(f=>({id:f.path_lower,name:f.name,revision:f.rev,size:Number(f.size)||0})));if(!r.has_more)break;r=await dbJson('list_folder/continue',{cursor:r.cursor});
   }while(true);
  }
  return out.filter(f=>isNoteSnapshot(f)||(includeRecovery&&isRecoveryFile(f)));

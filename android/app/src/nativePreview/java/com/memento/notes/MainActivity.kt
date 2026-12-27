@@ -33,6 +33,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import android.widget.Toast
@@ -326,7 +327,7 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
             if(model.selecting){
                 Spacer(Modifier.weight(1f))
                 ListAction("check",if(model.rows.isNotEmpty()&&model.rows.all{it.chosen})"Deselect all notes" else "Select all notes",model.accent,model.rows.isNotEmpty()){action("selectAll","","",null)}
-                ListAction(if(trash)"restore" else "move",if(trash)"Restore selected notes" else "Move selected notes",model.accent,model.selectionCount>0){action(if(trash)"bulkRestore" else "bulkMove","","",null)}
+                ListAction(if(trash)"restore" else "move",if(trash)"Restore selected notes" else "Move selected notes",model.accent,model.selectionCount>0,modifier=Modifier.onGloballyPositioned{moreBounds[0]=it.boundsInRoot()}){action(if(trash)"bulkRestore" else "bulkMove","","",moreBounds[0]?.top)}
                 ListAction("trash","Delete selected notes",model.danger,model.selectionCount>0){action("bulkDelete","","",null)}
             }else{
                 Spacer(Modifier.weight(1f))
@@ -507,15 +508,19 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
         val w=maxWidth
         val h=maxHeight
         val compactFolder=menu.title=="Folder options"&&!menu.icons
+        val compactNote=menu.title=="Note options"&&!menu.icons&&menu.anchor!=null
+        val compactBulk=menu.title=="Move selected notes"&&menu.anchor!=null
+        val compact=compactFolder||compactNote||compactBulk
         val top=menu.anchor?.top?.takeIf{it.isFinite()}?.let{with(density){it.toDp()}}?:if(compactFolder)9.dp else null
-        val surfaceHeight=if(compactFolder)(menu.items.size*46+10).dp.coerceAtMost((h-24.dp).coerceAtLeast(60.dp)) else 68.dp
-        val anchored=(menu.icons||compactFolder)&&top!=null
-        val rowHeight=if(compactFolder)42.dp else if(model.compact)48.dp else 60.dp
-        val y=if(anchored&&top!=null){if(top+rowHeight+8.dp+surfaceHeight+12.dp<=h)top+rowHeight+8.dp else (top-surfaceHeight-8.dp).coerceIn(12.dp,(h-surfaceHeight-12.dp).coerceAtLeast(12.dp))}else 0.dp
-        val shape=RoundedCornerShape(if(menu.icons||compactFolder)18.dp else 22.dp)
+        val surfaceHeight=if(compact)(menu.items.size*46+10).dp.coerceAtMost((h-24.dp).coerceAtLeast(60.dp)) else 68.dp
+        val anchored=(menu.icons||compact)&&top!=null
+        val rowHeight=if(compactFolder||compactBulk)42.dp else if(model.compact)48.dp else 60.dp
+        val opensBelow=top!=null&&top+rowHeight+8.dp+surfaceHeight+12.dp<=h
+        val y=if(anchored&&top!=null){if(opensBelow)top+rowHeight+8.dp else (top-surfaceHeight-8.dp).coerceIn(12.dp,(h-surfaceHeight-12.dp).coerceAtLeast(12.dp))}else 0.dp
+        val shape=RoundedCornerShape(if(menu.icons||compact)18.dp else 22.dp)
         val surface=Modifier.align(if(anchored)Alignment.TopEnd else Alignment.Center)
             .padding(horizontal=16.dp).offset(y=y)
-            .graphicsLayer{alpha=progress.value;translationY=(1f-progress.value)*6.dp.toPx();scaleX=.98f+.02f*progress.value;scaleY=scaleX}
+            .graphicsLayer{alpha=progress.value;transformOrigin=if(anchored)TransformOrigin(1f,if(opensBelow)0f else 1f) else TransformOrigin.Center;translationY=if(anchored)(1f-progress.value)*(if(opensBelow)-8.dp.toPx() else 8.dp.toPx()) else 0f;scaleX=.86f+.14f*progress.value;scaleY=scaleX}
             .widthIn(max=(w-32.dp).coerceAtLeast(48.dp)).shadow(5.dp,shape).clip(shape)
             .background(model.paper).border(1.dp,model.line,shape)
             .clickable(interactionSource=remember{MutableInteractionSource()},indication=null){}
@@ -531,10 +536,10 @@ private data class NativeMenuModel(val token:Int,val title:String,val icons:Bool
                 }
             }
         }else{
-            val labeledSurface=if(compactFolder)surface.widthIn(max=(w-32.dp).coerceAtLeast(48.dp)).width(IntrinsicSize.Max) else surface.widthIn(min=(w-48.dp).coerceIn(200.dp,390.dp))
-            Column(labeledSurface.heightIn(max=if(compactFolder)surfaceHeight else (h-48.dp).coerceAtLeast(120.dp))
-                .verticalScroll(rememberScrollState()).padding(if(compactFolder)5.dp else 20.dp)) {
-                if(!compactFolder){
+            val labeledSurface=if(compact)surface.widthIn(max=(w-32.dp).coerceAtLeast(48.dp)).width(IntrinsicSize.Max) else surface.widthIn(min=(w-48.dp).coerceIn(200.dp,390.dp))
+            Column(labeledSurface.heightIn(max=if(compact)surfaceHeight else (h-48.dp).coerceAtLeast(120.dp))
+                .verticalScroll(rememberScrollState()).padding(if(compact)5.dp else 20.dp)) {
+                if(!compact){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Label(menu.title,model.ink,21,Modifier.weight(1f),FontWeight.Bold,maxLines=2)
                     Box(Modifier.clip(RoundedCornerShape(9.dp)).clickable{dismiss(-1)}.padding(10.dp)){

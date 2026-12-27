@@ -78,6 +78,7 @@ public class NotesHostActivity extends ComponentActivity {
     private volatile String activeAuthId="";
     private String googlePendingId="",dropboxPendingId="";
     private boolean imeVisible=false;
+    private int imeAnimationDepth=0;
     private int systemBarBase=Color.rgb(245,246,243),lastSystemBarColor=0;
     private boolean systemBarDark=false,lastSystemBarDark=false;
     private float webBarScrim=0f,nativeMenuBarScrim=0f;
@@ -151,12 +152,21 @@ public class NotesHostActivity extends ComponentActivity {
             getWindow().setStatusBarContrastEnforced(false);
             getWindow().setNavigationBarContrastEnforced(false);
             root.setOnApplyWindowInsetsListener((v,i)->{
-                applyEditorInsets(i);
+                if(imeAnimationDepth==0)applyEditorInsets(i);
                 return WindowInsets.CONSUMED;
             });
             root.setWindowInsetsAnimationCallback(new WindowInsetsAnimation.Callback(WindowInsetsAnimation.Callback.DISPATCH_MODE_STOP){
+                @Override public void onPrepare(WindowInsetsAnimation animation){
+                    if((animation.getTypeMask()&WindowInsets.Type.ime())!=0)imeAnimationDepth++;
+                }
                 @Override public WindowInsets onProgress(WindowInsets insets,List<WindowInsetsAnimation> animations){
                     applyEditorInsets(insets);return insets;
+                }
+                @Override public void onEnd(WindowInsetsAnimation animation){
+                    if((animation.getTypeMask()&WindowInsets.Type.ime())!=0){
+                        imeAnimationDepth=Math.max(0,imeAnimationDepth-1);
+                        if(imeAnimationDepth==0&&root.getRootWindowInsets()!=null)applyEditorInsets(root.getRootWindowInsets());
+                    }
                 }
             });
         }
@@ -222,7 +232,7 @@ public class NotesHostActivity extends ComponentActivity {
         if(root.getPaddingLeft()!=bars.left||root.getPaddingTop()!=bars.top||root.getPaddingRight()!=bars.right||root.getPaddingBottom()!=bottom)
             root.setPadding(bars.left,bars.top,bars.right,bottom);
         boolean visible=keyboard.bottom>bars.bottom;
-        if(visible!=imeVisible){imeVisible=visible;sendKeyboardVisibility();}
+        if(imeAnimationDepth==0&&visible!=imeVisible){imeVisible=visible;sendKeyboardVisibility();}
     }
     protected void setNativeMenuBarScrim(float opacity){
         if(nativeMenuBarScrim==opacity)return;

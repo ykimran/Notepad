@@ -152,7 +152,7 @@ async function exercise(browser,platform){
   assert.deepEqual(await position(),{row:1,col:1,rows:3,cols:4});
   await select('Align me');await tablePress('tableMore');
   assert.deepEqual(await page.locator('#menuItems button').allTextContents(),['Delete row','Delete column','Delete table']);
-  await page.locator('#menu [data-close]').click();
+  await page.keyboard.press('Escape');
   await page.locator('#menu').waitFor({state:'hidden'});
   await setBody('<div>List item</div>');await select('List item');await press('bullets');
   await page.waitForSelector('#body ul li');await active('bullets',true);
@@ -163,6 +163,33 @@ async function exercise(browser,platform){
   await setBody('<div>Heading text</div>');await select('Heading text');await press('heading');
   await page.getByRole('button',{name:'Heading 2',exact:true}).click();
   await page.waitForSelector('#body h2');
+  // Live Markdown transforms, literal rollback, and no interpretation inside code.
+  const type=async text=>{await page.keyboard.insertText(text);};
+  await setBody('');await type('- ');await page.waitForSelector('#body ul li');await type('One');await page.keyboard.press('Enter');await type('Two');
+  assert.equal(await body.locator('ul li').count(),2);
+  await page.keyboard.press('Enter');await page.keyboard.press('Enter');await type('Outside');
+  assert.equal(await body.locator('ul li').count(),2);
+  await setBody('');await type('1. ');await page.waitForSelector('#body ol li');
+  await setBody('');await type('---');await page.keyboard.press('Enter');await page.waitForSelector('#body hr');
+  await setBody('');await type('## ');await page.waitForSelector('#body h2');await type('Heading shortcut');
+  assert.equal(await body.locator('h2').innerText(),'Heading shortcut');
+  await setBody('');await type('> ');await page.waitForSelector('#body blockquote');
+  await setBody('');await type('**bold**');await page.waitForSelector('#body strong');
+  assert.equal(await body.locator('strong').innerText(),'bold');
+  await page.keyboard.press('Backspace');assert.equal(await body.innerText(),'**bold**');
+  for(const [literal,tag] of [['*italic*','em'],['~~strike~~','s'],['`inline`','code']]){
+   await setBody('');await type(literal);await page.waitForSelector('#body '+tag);
+   assert.equal(await body.locator(tag).count(),1);
+   await type(' outside');assert.ok(!(await body.locator(tag).innerText()).includes('outside'),'typing continues outside the mark');
+  }
+  await setBody('<pre>code </pre>');await select('code ',5,5);await type('**literal**');
+  assert.equal(await body.locator('strong').count(),0);
+  await setBody('');await type('- ');await type('[ ] ');await page.waitForSelector('#body input[type=checkbox]');await type('Stable checkbox');
+  const checkbox=body.locator('input[type=checkbox]').first(),beforeCheck=await checkbox.boundingBox();
+  await checkbox.click();assert.equal(await checkbox.isChecked(),true);
+  const afterCheck=await checkbox.boundingBox();
+  for(const key of ['x','y','width','height'])assert.ok(Math.abs(beforeCheck[key]-afterCheck[key])<.5,'checkbox layout does not shift: '+key);
+  await checkbox.click();assert.equal(await checkbox.isChecked(),false);
   await setBody('<div>Task</div>');await select('Task',4,4);await press('check');
   await page.waitForSelector('#body input[type=checkbox]');
   await page.keyboard.insertText('First task');await page.keyboard.press('Enter');

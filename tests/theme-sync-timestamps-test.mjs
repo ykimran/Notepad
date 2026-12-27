@@ -36,7 +36,7 @@ assert.match(html,/<header class="topbar">[^\n]*id="editorSyncBadge"[^\n]*id="sa
 assert.match(html,/<div id="noteDates"[^>]*>[\s\S]*?<div id="noteContent"/);
 assert.match(css,/#noteContent\{min-height:100%/);
 assert.ok(!html.includes('Saved on this device'));
-assert.match(script,/await cloudWrite\(p,state.device,data,files\);verify\(\);state.prefs.cloudReceipts=/);
+assert.match(script,/await cloudWrite\(p,state.device,data,files\);[^}]*\}\s*verify\(\);state.prefs.cloudReceipts=/);
 console.log('PASS Android theme authority, explicit theme override, creation/modified metadata, cloud receipt revision and account isolation');
 const statusCode=script.slice(script.indexOf('function renderCloudBadge('),script.indexOf('function updateEditorSync('));
 let iconHidden=true;

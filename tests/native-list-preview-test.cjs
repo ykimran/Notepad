@@ -73,12 +73,8 @@ const server=http.createServer((req,res)=>{
   assert.equal(await menu.locator('.note-row').count(),0);
   const anchored=await menu.locator('#menuSurface').boundingBox(),selected=await page.locator('.note-row.context-focused').boundingBox();
   assert(anchored.y>=selected.y+selected.height-12||anchored.y+anchored.height<=selected.y+12);
-  assert.equal(await menu.locator('#menuItems button').first().innerText(),'');
-  assert.equal(await menu.locator('#menuItems button').first().getAttribute('aria-label'),'Pin note');
-  const box=await menu.locator('#menuItems button').first().boundingBox();
-  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();
-  await page.waitForTimeout(550);assert.equal(await menu.locator('#menuTip').innerText(),'Pin note');
-  await page.mouse.up();assert.equal(await menu.evaluate(m=>m.open),true);
+  assert.equal(await menu.locator('#menuItems button').first().innerText(),'Pin note');
+  assert.equal(await menu.evaluate(m=>m.classList.contains('editor-action-menu')),true);
   await page.mouse.click(10,10);await page.waitForFunction(()=>!document.querySelector('#menu').open);
   assert.equal(await page.evaluate(()=>window.previewLists.at(-1).rows[0].pinned),false);
   assert.equal(await page.locator('.note-row.context-focused').count(),0);

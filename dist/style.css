@@ -22,10 +22,13 @@ body.dark.amoled{--bg:#000;--panel:#000;--paper:#000;--line:#303030;--hover:#151
 #body li:has(>input[type=checkbox]){list-style:none}
 #body ul:has(>li>input[type=checkbox]):not(:has(>li:not(:has(>input[type=checkbox])))){padding-inline-start:0}
 #body li:has(>input[type=checkbox]) > :is(ul,ol){padding-inline-start:1.4em}
-#body input[type=checkbox]{appearance:none;-webkit-appearance:none;display:inline-grid;place-content:center;width:16px;height:16px;border-radius:5px;border:1.3px solid var(--muted);background:transparent;margin:0 3px 0 0;vertical-align:-2px;cursor:pointer;position:relative}
+#body input[type=checkbox]{appearance:none;-webkit-appearance:none;display:inline-block;box-sizing:border-box;width:16px;height:16px;border-radius:5px;border:1.3px solid var(--muted);background:transparent;margin:0 3px 0 0;vertical-align:-2px;cursor:pointer;position:relative}
 #body input[type=checkbox]::before{content:"";position:absolute;inset:-4px}
 #body input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
-#body input[type=checkbox]:checked::after{content:"";width:5px;height:8px;border:solid var(--paper);border-width:0 2px 2px 0;transform:rotate(42deg) translate(-1px,-1px)}
+#body input[type=checkbox]::after{content:"";position:absolute;width:13px;height:13px;left:50%;top:50%;transform:translate(-50%,-50%) scale(.8);opacity:0;background-color:var(--paper);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.6 8.2 6.2 11.6 13.4 4.3' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+#body input[type=checkbox]:checked::after{transform:translate(-50%,-50%) scale(1);opacity:1}
+#body input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){#body input[type=checkbox]::after{transition:opacity 130ms ease,transform 180ms var(--motion-soft)}}
 #body :is(div,p,li,h1,h2,h3,td,th):has(>input[type=checkbox]:checked){text-decoration:line-through;color:var(--muted)}
 #body td.table-active,#body th.table-active{outline:2px solid var(--accent);outline-offset:-2px;background:var(--hover)}
 #tableTools{display:flex;align-items:center;gap:5px;padding:5px 0 7px;border-top:1px solid var(--line);flex-shrink:0;font-size:13px}
@@ -73,8 +76,8 @@ body.dark.amoled{--bg:#000;--panel:#000;--paper:#000;--line:#303030;--hover:#151
  #menu[open].menu-ready:not(.context-menu){animation:menu-in var(--motion-popup) var(--motion-soft) both}
  #menu[open].menu-ready.closing:not(.context-menu){animation:menu-out var(--motion-popup-close) var(--motion-soft) both}
  #menuTip:not([hidden]){animation:tip-in 120ms ease-out both}
- @keyframes menu-in{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
- @keyframes menu-out{to{opacity:0;transform:translateY(4px) scale(.99)}}
+ @keyframes menu-in{from{opacity:0;transform:translateY(var(--menu-offset-y,0px)) scale(.86)}to{opacity:1;transform:translateY(0) scale(1)}}
+ @keyframes menu-out{to{opacity:0;transform:translateY(var(--menu-offset-y,0px)) scale(.86)}}
  /* Android dimming follows the entrance of the popup instead of flashing. */
  #menu[open]::backdrop{animation:backdrop-in var(--motion-popup) var(--motion-soft) both}
  #menu[open].closing::backdrop{animation:backdrop-out var(--motion-popup-close) var(--motion-soft) both}
@@ -111,7 +114,7 @@ body[data-android=true] .photo-open img{max-height:var(--photo-height-limit,66dv
 #menu.context-menu #menuSurface.tip-above #menuTip{top:auto;bottom:calc(100% + 12px)}
 @media(prefers-reduced-motion:no-preference){
  #menu.context-menu[open],#menu.context-menu[open].closing{animation:none}
- #menu.context-menu[open].menu-ready #menuSurface{animation:menu-in var(--motion-popup) var(--motion-soft) both;transform-origin:top right}
+ #menu.context-menu[open].menu-ready #menuSurface{animation:menu-in var(--motion-popup) var(--motion-soft) both}
  #menu.context-menu[open].menu-ready.closing #menuSurface{animation:menu-out var(--motion-popup-close) var(--motion-soft) both}
 }
 
@@ -536,3 +539,5 @@ body[data-android=true] #updateBanner{touch-action:pan-y}
 #conflictVersions p{white-space:pre-wrap;max-height:160px;overflow:auto;margin:6px 0}
 #conflictManualBody{min-height:90px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px}
 #conflictManualBody img{max-width:100%}
+
+#body code:not(pre code){font-family:ui-monospace,monospace;background:var(--bg);border-radius:4px;padding:1px 3px}

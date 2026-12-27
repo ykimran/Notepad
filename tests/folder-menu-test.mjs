@@ -22,12 +22,12 @@ assert.ok(script.includes("b.insertAdjacentHTML('afterbegin',icon(iconName))"));
 console.log('PASS labeled folder-menu icons, sorting actions, no duplicate Settings and direct lock action');
 
 
-assert.match(script,/menu\.classList\.toggle\('editor-action-menu',!icons&&\(anchor===\$\('editorMenu'\)\|\|anchor===\$\('listMenu'\)\)\)/);
+assert.match(script,/menu\.classList\.toggle\('editor-action-menu',!icons&&!!\(anchor\|\|point\)\)/);
 const nativeSource=readFileSync(new URL('../android/app/src/nativePreview/java/com/memento/notes/MainActivity.kt',import.meta.url),'utf8');
 assert.match(nativeSource,/val compactFolder=menu.title=="Folder options"&&!menu.icons/);
-assert.match(nativeSource,/val anchored=\(menu.icons\|\|compactFolder\)&&top!=null/);
+assert.match(nativeSource,/val anchored=\(menu.icons\|\|compact\)&&top!=null/);
 assert.match(nativeSource,/action\("menu","","",moreBounds\[0\]\?\.top\)/);
-assert.match(nativeSource,/if\(!compactFolder\)\{\s*Row/);
+assert.match(nativeSource,/if\(!compact\)\{\s*Row/);
 console.log('PASS anchored compact folder menus on desktop/WebView and native Android wiring');
 
 const css=readFileSync(new URL('../dist/style.css',import.meta.url),'utf8');

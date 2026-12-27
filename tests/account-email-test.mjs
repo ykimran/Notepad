@@ -8,7 +8,7 @@ const nodes={accountEmail:{},accountEmailText:{},accountEmailCheck:{attrs:new Se
 let loggedIn=true,stored=true,fail=true,wait=null,calls=0,reconnect=false;
 const createContext=()=>{
  const ctx=vm.createContext({$:id=>nodes[id],localStorage,state:{prefs:{provider:'google',google:'key'},lastSync:{}},cloudSessionEpoch:0,syncFailed:false,reauthorizationRequired:()=>reconnect,connected:()=>loggedIn,hasStoredAuth:()=>stored,settings:{open:false},settingsPage:'',busy:true,foreground:()=>true,navigator:{onLine:true},refreshNativeAuth:async()=>{loggedIn=true;return true;},cloudAccountEmail:async()=>{calls++;if(wait)return wait;if(fail)throw Error('Network');return 'example@gmail.com';}});
- vm.runInContext(source,ctx);
+ vm.runInContext('let snapshotCache=new Map(),snapshotCacheEpoch=-1;'+source,ctx);
  return ctx;
 };
 let ctx=createContext();

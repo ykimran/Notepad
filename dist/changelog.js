@@ -2,6 +2,18 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.25",
+  "date": "2026-12-27",
+  "notes": [
+    "Android: stabilize native IME animation visibility and table-selection transitions to reduce formatting toolbar flicker.",
+    "Android and Windows: speed up refresh by fetching changed cloud snapshots in parallel, reusing validated unchanged snapshots during the session, and skipping identical uploads.",
+    "Android and Windows: popup menus expand and collapse from their trigger, including when placed above it.",
+    "Android and Windows: Markdown typing shortcuts for lists, headings, blockquotes, dividers, checklists, bold, italic, strikethrough and inline code.",
+    "Android and Windows: checkbox toggles keep a fixed baseline with a new rounded asymmetric animated tick.",
+    "Windows: note actions open on right-click rather than left-click hold; note context menus use labeled compact actions on both platforms."
+  ]
+},
+{
   "tag": "v0.24",
   "date": "2026-12-26",
   "notes": [
@@ -343,6 +355,12 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.25.0':[
+  {icon:'bold',title:'Markdown as you type',description:'Turn typed markup into lists, headings, checklists and more.'},
+  {icon:'check',title:'Refined checkboxes',description:'A new rounded checkmark and steady text alignment.'},
+  {icon:'refresh',title:'Faster sync',description:'Reuse unchanged cloud snapshots and avoid redundant uploads.'},
+  {icon:'table',title:'Steadier editing',description:'Android toolbars follow the completed keyboard transition; context menus animate from their trigger.'}
+ ],
  '0.24.0':[
   {icon:'cloud',title:'Smarter conflict resolution',description:'Independent changes merge safely; choose a version when edits overlap.'},
   {icon:'table',title:'Smoother formatting',description:'Windows table tools sit beneath formatting, and Android toolbar visibility follows the settled keyboard.'},

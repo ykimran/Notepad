@@ -224,8 +224,16 @@ const server=http.createServer((req,res)=>{
   assert.equal(await contextAllowed('#search'),true,'search editing menu allowed');
   assert.equal(await contextAllowed('#editorModified'),false,'no browser menu over note metadata');
   assert.equal(await contextAllowed('#notes'),false,'no browser menu over list backdrop');
-  await page.locator('#notes .note-open').first().click({button:'right'});
+  const heldNote=page.locator('#notes .note-open').first();
+  const heldBox=await heldNote.boundingBox();
+  await page.mouse.move(heldBox.x+heldBox.width/2,heldBox.y+heldBox.height/2);
+  await page.mouse.down();await page.waitForTimeout(650);
+  assert.equal(await page.locator('#menu').evaluate(e=>e.open),false,'left-click hold never opens Windows note actions');
+  await page.mouse.up();
+  await heldNote.click({button:'right'});
   await page.locator('#menu').waitFor({state:'visible'});
+  assert.ok(await page.locator('#menu').evaluate(e=>e.classList.contains('editor-action-menu')));
+  assert.match(await page.locator('#menuSurface').evaluate(e=>e.style.transformOrigin),/px/);
   await page.keyboard.press('Escape');
   await page.locator('#menu').waitFor({state:'hidden'});
   // All settings sections and the standalone settings dialogs must behave as UI, not document content.
@@ -276,8 +284,8 @@ const server=http.createServer((req,res)=>{
   await page.locator('#notes .note-row').first().click();
   // Right-click note list actions stay compact, while editor actions are labeled.
   await page.locator('#notes .note-open').first().click({button:'right'});
-  assert.deepEqual(await page.locator('#menuItems button').evaluateAll(buttons=>buttons.map(b=>b.getAttribute('aria-label'))),['Pin note','Move note','Lock note','Delete note']);
-  assert.ok(await page.locator('#menu').evaluate(e=>e.classList.contains('icon-menu')));
+  assert.deepEqual(await page.locator('#menuItems button').allTextContents(),['Pin note','Move note','Lock note','Delete note']);
+  assert.ok(await page.locator('#menu').evaluate(e=>e.classList.contains('editor-action-menu')));
   await page.keyboard.press('Escape');
   await page.locator('#menu').waitFor({state:'hidden'});
   await page.locator('#editorMenu').click();
