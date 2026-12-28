@@ -47,15 +47,14 @@ async function exercise(browser,platform){
   await page.keyboard.press('Escape');await page.locator('#menu').waitFor({state:'hidden'});
 
   if(mobile){
-   await page.evaluate(()=>{window.mementoKeyboardChanged(true);window.mementoKeyboardChanged(false);});
-   await page.waitForTimeout(130);
-   assert.equal(await page.locator('#tools').evaluate(e=>e.classList.contains('keyboard-visible')),false);
+   const visible=()=>page.locator('#tools').evaluate(e=>e.classList.contains('keyboard-visible'));
+   assert.equal(await visible(),false);
    await page.evaluate(()=>window.mementoKeyboardChanged(true));
-   await page.waitForFunction(()=>document.querySelector('#tools').classList.contains('keyboard-visible'));
-   await page.evaluate(()=>window.mementoKeyboardChanged(false));await page.waitForTimeout(30);
-   assert.ok(await page.locator('#tools').evaluate(e=>e.classList.contains('keyboard-visible')));
-   await page.evaluate(()=>window.mementoKeyboardChanged(true));await page.waitForTimeout(140);
-   assert.ok(await page.locator('#tools').evaluate(e=>e.classList.contains('keyboard-visible')));
+   assert.equal(await visible(),true,'show on the native inset signal without a timer');
+   await page.evaluate(()=>window.mementoKeyboardChanged(false));
+   assert.equal(await visible(),false,'hide on the native inset signal without a timer');
+   await page.evaluate(()=>window.mementoKeyboardChanged(true));
+   assert.equal(await visible(),true);
   }
   const body=page.locator('#body');
   const setBody=async html=>body.evaluate((e,html)=>{e.focus();e.innerHTML=html;e.dispatchEvent(new InputEvent('input',{bubbles:true}));const r=document.createRange();r.selectNodeContents(e);r.collapse(false);getSelection().removeAllRanges();getSelection().addRange(r);},html);
@@ -108,6 +107,11 @@ async function exercise(browser,platform){
   await setBody('<table><tbody><tr><td>Align me</td><td>Other cell</td></tr></tbody></table>');
   await select('Align me',3,3);
   await page.locator('#tableTools').waitFor({state:'visible'});
+  if(mobile){
+   const tableVisible=()=>page.locator('#tableTools').isVisible();
+   await page.evaluate(()=>window.mementoKeyboardChanged(false));assert.equal(await tableVisible(),false);
+   await page.evaluate(()=>window.mementoKeyboardChanged(true));assert.equal(await tableVisible(),true);
+  }
   const first=body.locator('td').first(),other=body.locator('td').nth(1);
   const switches=await body.evaluate(async e=>{
    const [a,b]=e.querySelectorAll('td'),tools=document.querySelector('#tableTools'),mutations=[];
@@ -163,7 +167,7 @@ async function exercise(browser,platform){
   await setBody('<div>Heading text</div>');await select('Heading text');await press('heading');
   await page.getByRole('button',{name:'Heading 2',exact:true}).click();
   await page.waitForSelector('#body h2');
-  // Live Markdown transforms, literal rollback, and no interpretation inside code.
+  // Only the three requested live Markdown shortcuts remain.
   const type=async text=>{await page.keyboard.insertText(text);};
   await setBody('');await type('- ');await page.waitForSelector('#body ul li');await type('One');await page.keyboard.press('Enter');await type('Two');
   assert.equal(await body.locator('ul li').count(),2);
@@ -171,20 +175,41 @@ async function exercise(browser,platform){
   assert.equal(await body.locator('ul li').count(),2);
   await setBody('');await type('1. ');await page.waitForSelector('#body ol li');
   await setBody('');await type('---');await page.keyboard.press('Enter');await page.waitForSelector('#body hr');
-  await setBody('');await type('## ');await page.waitForSelector('#body h2');await type('Heading shortcut');
-  assert.equal(await body.locator('h2').innerText(),'Heading shortcut');
-  await setBody('');await type('> ');await page.waitForSelector('#body blockquote');
-  await setBody('');await type('**bold**');await page.waitForSelector('#body strong');
-  assert.equal(await body.locator('strong').innerText(),'bold');
-  await page.keyboard.press('Backspace');assert.equal(await body.innerText(),'**bold**');
-  for(const [literal,tag] of [['*italic*','em'],['~~strike~~','s'],['`inline`','code']]){
-   await setBody('');await type(literal);await page.waitForSelector('#body '+tag);
-   assert.equal(await body.locator(tag).count(),1);
-   await type(' outside');assert.ok(!(await body.locator(tag).innerText()).includes('outside'),'typing continues outside the mark');
+  await page.keyboard.press('Backspace');assert.equal((await body.innerText()).trim(),'---');
+  // Preserve neighboring text and actual checklist state through rich and
+  // explicit-break line boundaries; the first attempt must work.
+  await setBody('<div><input type="checkbox" contenteditable="false" checked>Completed</div><div><s><span>---</span></s></div><div>After</div>');
+  await select('---',3,3);await page.keyboard.press('Enter');
+  assert.equal(await body.locator('hr').count(),1);assert.equal(await body.locator('input').isChecked(),true);
+  assert.ok((await body.innerText()).includes('Completed'));assert.ok((await body.innerText()).includes('After'));
+  await setBody('<div>Previous<br><b>-</b><br>Next</div>');await select('-',1,1);await type(' ');
+  assert.equal(await body.locator('ul li').count(),1);assert.match(await body.innerText(),/Previous/);assert.match(await body.innerText(),/Next/);
+  await setBody('<div>Previous</div><span>1.</span>');await select('1.',2,2);await type(' ');
+  assert.equal(await body.locator('ol li').count(),1);assert.match(await body.innerText(),/Previous/);
+  await setBody('<div>Previous<br><span>\u200b---</span></div>');await select('---',3,3);
+  await body.evaluate(e=>{e.dispatchEvent(new InputEvent('beforeinput',{bubbles:true,cancelable:false,inputType:'insertParagraph'}));const p=document.createElement('div');p.append(document.createElement('br'));e.append(p);e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertParagraph'}));});
+  assert.equal(await body.locator('hr').count(),1);assert.match(await body.innerText(),/Previous/);
+  await setBody('<div><b>-</b></div>');await select('-',1,1);
+  await body.evaluate(e=>{const sel=getSelection(),n=sel.anchorNode;n.data+='\u00a0';sel.collapse(n,n.length);e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertCompositionText',isComposing:true,data:' '}));e.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:' '}));});
+  assert.equal(await body.locator('ul li').count(),1);
+  for(const literal of ['# ','## ','### ','> ','* ','**bold**','*italic*','~~strike~~','`inline`','[ ] ']){
+   await setBody('');await type(literal);
+   assert.equal(await body.locator('h1,h2,h3,blockquote,ul,ol,input,strong,b,em,i,s,code').count(),0,literal+' stays literal');
+   assert.equal((await body.innerText()).replace(/\u00a0/g,' '),literal);
   }
   await setBody('<pre>code </pre>');await select('code ',5,5);await type('**literal**');
   assert.equal(await body.locator('strong').count(),0);
-  await setBody('');await type('- ');await type('[ ] ');await page.waitForSelector('#body input[type=checkbox]');await type('Stable checkbox');
+  await setBody('<pre>---</pre>');await select('---',3,3);await page.keyboard.press('Enter');assert.equal(await body.locator('hr').count(),0);
+  await setBody('<div>Text -</div>');await select('Text -',6,6);await type(' ');assert.equal(await body.locator('ul').count(),0);
+  await setBody('<div>- suffix</div>');await select('- suffix',1,1);await type(' ');assert.equal(await body.locator('ul').count(),0);
+  await setBody('');await type('- ');await type('[ ] ');assert.equal(await body.locator('input').count(),0);
+  // Rich text keyboard accelerators use the same editing and history path.
+  await setBody('<div>Keyboard marks</div>');await select('Keyboard marks');
+  for(const key of ['b','i','u'])await page.keyboard.press('Control+'+key);
+  assert.deepEqual(await marks('Keyboard marks'),{bold:true,italic:true,underline:true,strike:false});
+  await page.keyboard.press('Control+z');assert.equal((await marks('Keyboard marks')).underline,false);
+  await page.keyboard.press('Control+y');assert.equal((await marks('Keyboard marks')).underline,true);
+  await setBody('<div>Stable checkbox</div>');await select('Stable checkbox',0,0);await press('check');
   const checkbox=body.locator('input[type=checkbox]').first(),beforeCheck=await checkbox.boundingBox();
   await checkbox.click();assert.equal(await checkbox.isChecked(),true);
   const afterCheck=await checkbox.boundingBox();

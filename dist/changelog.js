@@ -2,6 +2,17 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.26",
+  "date": "2026-12-28",
+  "notes": [
+    "Android and Windows: retain only the typed Markdown shortcuts for bulleted lists, numbered lists and horizontal dividers; other formatting remains available through the toolbar.",
+    "Android and Windows: reliably recognize these shortcuts on new lines, including after checklists, explicit line breaks and inherited text formatting.",
+    "Android and Windows: Ctrl+B, Ctrl+I and Ctrl+U toggle bold, italic and underline; Ctrl+Z and Ctrl+Y undo and redo edits.",
+    "Android: main and table formatting bars follow actual keyboard inset animation progress without the previous visibility delay, while retaining stable table selection.",
+    "Android: clear the Settings gear's lingering touch highlight after returning from Settings."
+  ]
+},
+{
   "tag": "v0.25",
   "date": "2026-12-27",
   "notes": [
@@ -355,6 +366,12 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.26.0':[
+  {icon:'bold',title:'Simple Markdown',description:'Type a hyphen and space, 1. and space, or three hyphens and Enter to format a new line.'},
+  {icon:'check',title:'Reliable shortcuts',description:'Lists and dividers recognize new lines after existing formatting and checklists.'},
+  {icon:'table',title:'Instant formatting bars',description:'Android formatting and table controls follow the keyboard animation without a fixed delay.'},
+  {icon:'palette',title:'Rich text shortcuts',description:'Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+Z and Ctrl+Y for editing with a keyboard.'}
+ ],
  '0.25.0':[
   {icon:'bold',title:'Markdown as you type',description:'Turn typed markup into lists, headings, checklists and more.'},
   {icon:'check',title:'Refined checkboxes',description:'A new rounded checkmark and steady text alignment.'},

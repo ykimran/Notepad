@@ -76,6 +76,7 @@ const server=http.createServer((req,res)=>{
    await page.locator('#settings .settings-back').tap();
    await page.waitForFunction(()=>!document.querySelector('#settings').open&&getComputedStyle(document.querySelector('#settings')).display==='none');
    assert.equal(await page.locator('#main').getAttribute('data-view'),'folders','Settings reveals the original folder drawer');
+   assert.equal(await page.locator('#settingsBtn').evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)','Settings gear no longer retains the touch highlight');
    console.log('PASS Android horizontal Settings entry, subpage stack, back animation and About links');
   }
 

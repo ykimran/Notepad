@@ -519,7 +519,7 @@ body[data-android=true] #settings :is(.settings-home-back,.settings-detail-back)
 @media(prefers-reduced-motion:no-preference){#photoViewer:not([open]){transition:none}}
 
 /* Prevent WebView's sticky touch :hover from highlighting a visited category. */
-body[data-android=true] #settingsMenu>button:hover:not(:active){background:transparent}
+body[data-android=true] #settingsMenu>button:hover:not(:active),body[data-android=true] #settingsBtn:hover:not(:active){background:transparent}
 body[data-android=true] #settingsMenu>button:active{background:radial-gradient(circle,var(--tint),transparent 85%)}
 body[data-android=true] #settingsMenu>button:focus:not(:focus-visible){outline:none}
 /* The table row enters with the settled keyboard toolbar, never earlier. */

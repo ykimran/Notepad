@@ -1197,15 +1197,45 @@ function fmt(command,arg){if(!restoreEditorSelection())return;document.execComma
 editor.addEventListener('paste',e=>{e.preventDefault();const html=e.clipboardData.getData('text/html'),text=e.clipboardData.getData('text/plain');if(html)fmt('insertHTML',sanitize(html));else fmt('insertText',text);});
 editor.addEventListener('drop',e=>e.preventDefault());
 function checklistEnter(){if(!draft||draft.trashed||!continueChecklist(editor,getSelection()))return false;const sel=getSelection();if(sel?.rangeCount)range=sel.getRangeAt(0).cloneRange();readDraft();return true;}
-let softEnter=false,markdownUndo=null;
+let softEnter=false,markdownUndo=null,pendingMarkdownEnter=null;
+const markdownBlocks='div,p,li,h1,h2,h3,h4,h5,h6,blockquote,pre,ul,ol,table,hr,[data-note-table-scroll]';
+const markdownAtomic='input,img,video,audio,iframe,object,embed,svg,button,a,code,pre,[contenteditable="false"]';
+const markdownText=text=>text.replace(/[\u200b\ufeff]/g,'').replace(/\u00a0/g,' ');
 function markdownContext(){
  const sel=getSelection();if(!sel?.rangeCount||!sel.isCollapsed||!editor.contains(sel.anchorNode))return null;
  const node=sel.anchorNode,element=node.nodeType===1?node:node.parentElement;
- if(element.closest('pre,code,table,a'))return null;
- const block=element.closest('div,p,li,h1,h2,h3,blockquote');
- if(!block||!editor.contains(block))return null;
- const r=document.createRange();r.selectNodeContents(block);r.setEnd(node,sel.anchorOffset);
- return {sel,node,block,prefix:r.toString(),offset:sel.anchorOffset};
+ if(element.closest('pre,code,table,a,li,[contenteditable="false"]'))return null;
+ const block=element.closest(markdownBlocks)||editor;
+ if(!editor.contains(block))return null;
+ const caret=sel.getRangeAt(0),begin=[block,0],end=[block,block.childNodes.length];
+ let start=begin,finish=end,beforeEnd=begin,afterStart=end;
+ // A visual wrap is not a new Markdown line. Only explicit line breaks
+ // and existing block boundaries split the logical line around the caret.
+ function visit(parent){
+  for(let i=0;i<parent.childNodes.length;i++){
+   const child=parent.childNodes[i];if(child.nodeType!==1)continue;
+   const br=child.tagName==='BR';
+   if(br||child.matches(markdownBlocks)){
+    const left=[parent,i],right=[parent,i+1];
+    if(caret.comparePoint(...right)<=0){start=right;beforeEnd=br?left:right;}
+    else if(caret.comparePoint(...left)>=0){finish=left;afterStart=br?right:left;return true;}
+    else return true;
+   }else if(visit(child))return true;
+  }return false;
+ }
+ visit(block);
+ const between=(from,to)=>{const r=document.createRange();r.setStart(...from);r.setEnd(...to);return r;};
+ const left=between(start,[node,sel.anchorOffset]),right=between([node,sel.anchorOffset],finish);
+ // Rich inline wrappers and zero-width caret placeholders are harmless;
+ // real widgets, links and existing checklist controls must never be lost.
+ if(left.cloneContents().querySelector(markdownAtomic)||right.cloneContents().querySelector(markdownAtomic))return null;
+ return {node,offset:sel.anchorOffset,block,prefix:markdownText(left.toString()),suffix:markdownText(right.toString()),
+  before:()=>between(begin,beforeEnd).cloneContents(),after:()=>between(afterStart,end).cloneContents()};
+}
+function markdownKind(ctx,mode){
+ if(!ctx||ctx.suffix!=='')return null;
+ if(mode==='enter')return ctx.prefix==='---'?'hr':null;
+ return ctx.prefix==='- '?'ul':ctx.prefix==='1. '?'ol':null;
 }
 function markdownPath(node){const path=[];while(node&&node!==editor){path.unshift([...node.parentNode.childNodes].indexOf(node));node=node.parentNode;}return path;}
 function markdownCaret(node,offset){const r=document.createRange();r.setStart(node,offset);r.collapse(true);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);range=r.cloneRange();}
@@ -1219,47 +1249,22 @@ function markdownSave(ctx,change){
 }
 function markdownTransform(mode){
  if(!draft||draft.trashed)return false;
- const ctx=markdownContext();if(!ctx)return false;
- const {node,block,prefix,offset}=ctx;
- const plainBlock=(block===editor||['DIV','P','LI'].includes(block.tagName))&&[...block.childNodes].every(n=>n.nodeType===3||n.nodeName==='BR')&&block.textContent===prefix;
- const marker=prefix.replace(/\u00a0/g,' ');
- if(plainBlock&&(block===editor||block.parentElement===editor||block.tagName==='LI')){
-  let kind=null;
-  if(mode==='enter'&&marker==='---'&&block.tagName!=='LI')kind='hr';
-  if(mode==='text'){
-   if(/^[-*] $/.test(marker)&&block.tagName!=='LI')kind='ul';
-   else if(/^1\. $/.test(marker)&&block.tagName!=='LI')kind='ol';
-   else if(/^#{1,3} $/.test(marker)&&block.tagName!=='LI')kind='h'+(marker.length-1);
-   else if(marker==='> '&&block.tagName!=='LI')kind='blockquote';
-   else if(/^[-*] \[ \] $/.test(marker)||block.tagName==='LI'&&marker==='[ ] ')kind='check';
-  }
-  if(kind)return markdownSave(ctx,()=>{
-   const blank=()=>document.createElement('br');
-   let target,container;
-   if(kind==='ul'||kind==='ol'){container=el(kind);target=el('li');target.append(blank());container.append(target);}
-   else if(kind==='hr'){container=el('hr');target=el('div');target.append(blank());}
-   else if(kind==='check'){container=target=block.tagName==='LI'?el('li'):el('div');const box=el('input');box.type='checkbox';box.contentEditable='false';target.append(box,document.createTextNode('\u00a0'));}
-   else{container=target=el(kind);target.append(blank());}
-   if(block===editor){editor.replaceChildren(container);if(kind==='hr')editor.append(target);}
-   else if(kind==='hr')block.replaceWith(container,target);else block.replaceWith(container);
-   if(kind==='check')markdownCaret(target.lastChild,1);else markdownCaret(target,0);
-  });
- }
- if(mode!=='text'||node.nodeType!==3)return false;
- // Only interpret a just-completed inline marker in a plain text node; never
- // rewrite existing rich formatting, links, code blocks or pasted content.
- const text=node.data.slice(0,offset);
- const patterns=[['strong',/(^|[^*\\])\*\*([^*\n]+)\*\*$/],['em',/(^|[^*\\])\*([^*\n]+)\*$/],['s',/(^|[^~\\])~~([^~\n]+)~~$/],['code',/(^|[^`\\])`([^`\n]+)`$/]];
- for(const [tag,re] of patterns){const match=text.match(re);if(!match||!match[2].trim())continue;
-  return markdownSave(ctx,()=>{
-   const start=match.index+match[1].length,r=document.createRange();r.setStart(node,start);r.setEnd(node,offset);r.deleteContents();
-   const mark=el(tag);mark.textContent=match[2];r.insertNode(mark);
-   // A plain text caret after the mark, not inside it.
-   const tail=el('span');tail.dataset.markdownTail='';tail.textContent='\u200b';mark.after(tail);
-   markdownCaret(tail.firstChild,1);
-  });
- }
- return false;
+ const ctx=markdownContext(),kind=markdownKind(ctx,mode);if(!kind)return false;
+ return markdownSave(ctx,()=>{
+  const {block}=ctx,before=ctx.before(),after=ctx.after(),parts=[];
+  const preserve=fragment=>{
+   if(!fragment.textContent&&!fragment.querySelector('br,'+markdownBlocks+','+markdownAtomic))return;
+   if(block===editor)parts.push(fragment);
+   else{const wrapper=block.cloneNode(false);wrapper.append(fragment);parts.push(wrapper);}
+  };
+  preserve(before);
+  const container=el(kind),target=el(kind==='hr'?'div':'li');target.append(el('br'));
+  parts.push(container);
+  if(kind==='hr')parts.push(target);else container.append(target);
+  preserve(after);
+  if(block===editor)editor.replaceChildren(...parts);else block.replaceWith(...parts);
+  markdownCaret(target,0);
+ });
 }
 function undoMarkdownShortcut(){
  if(!markdownUndo||draft?.body!==markdownUndo.body)return false;
@@ -1268,12 +1273,42 @@ function undoMarkdownShortcut(){
  if(node)try{markdownCaret(node,saved.offset);}catch{}
  return true;
 }
-editor.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Backspace'&&undoMarkdownShortcut()){e.preventDefault();return;}if(e.key==='Enter'){softEnter=e.shiftKey;markdownUndo=null;if(!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&(markdownTransform('enter')||checklistEnter()))e.preventDefault();}else if(e.key!=='Shift'&&e.key!=='Backspace')markdownUndo=null;});
+editor.addEventListener('keydown',e=>{
+ if(e.isComposing||e.defaultPrevented)return;
+ if(draft&&!draft.trashed&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey){
+  const command={b:'bold',i:'italic',u:'underline'}[e.key.toLowerCase()];
+  if(command){e.preventDefault();markdownUndo=null;fmt(command);return;}
+ }
+ if(e.key==='Backspace'&&undoMarkdownShortcut()){e.preventDefault();return;}
+ if(e.key==='Enter'){softEnter=e.shiftKey;markdownUndo=null;if(!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(markdownTransform('enter')||checklistEnter()))e.preventDefault();}
+ else if(e.key!=='Shift'&&e.key!=='Backspace')markdownUndo=null;
+});
 editor.addEventListener('keyup',e=>{if(e.key==='Enter'||e.key==='Shift')softEnter=false;});
-editor.addEventListener('blur',()=>{softEnter=false;markdownUndo=null;});
-editor.addEventListener('beforeinput',e=>{if(!e.cancelable||e.isComposing)return;if(e.inputType==='deleteContentBackward'&&undoMarkdownShortcut()){e.preventDefault();return;}markdownUndo=null;if(!softEnter&&['insertParagraph','insertLineBreak'].includes(e.inputType)&&(markdownTransform('enter')||checklistEnter()))e.preventDefault();});
+editor.addEventListener('blur',()=>{softEnter=false;markdownUndo=null;pendingMarkdownEnter=null;});
+const markdownEnterTypes=['insertParagraph','insertLineBreak'];
+editor.addEventListener('beforeinput',e=>{
+ pendingMarkdownEnter=null;if(e.isComposing)return;
+ if(e.cancelable&&e.inputType==='deleteContentBackward'&&undoMarkdownShortcut()){e.preventDefault();return;}
+ markdownUndo=null;
+ if(softEnter||!markdownEnterTypes.includes(e.inputType))return;
+ if(e.cancelable){if(markdownTransform('enter')||checklistEnter())e.preventDefault();}
+ else if(draft&&!draft.trashed){
+  const ctx=markdownContext();
+  // Some IMEs cannot cancel Enter. Remember the exact pre-Enter markup,
+  // then apply the same divider transformation on its matching input event.
+  if(markdownKind(ctx,'enter'))pendingMarkdownEnter={draft,html:editor.innerHTML,path:markdownPath(ctx.node),offset:ctx.offset};
+ }
+});
 editor.addEventListener('compositionend',()=>{if(!markdownTransform('text'))readDraft();});
-editor.addEventListener('input',e=>{if(!e.isComposing&&['insertText','insertCompositionText'].includes(e.inputType)&&markdownTransform('text'))return;markdownUndo=null;readDraft(e);});editor.addEventListener('input',updateToolbarActive);$('title').addEventListener('input',readDraft);editor.addEventListener('change',e=>{if(e.target.type==='checkbox'){e.target.toggleAttribute('checked',e.target.checked);readDraft();commitDraft();}});
+editor.addEventListener('input',e=>{
+ const pending=pendingMarkdownEnter;pendingMarkdownEnter=null;
+ if(pending&&pending.draft===draft&&markdownEnterTypes.includes(e.inputType)){
+  editor.innerHTML=pending.html;let node=editor;for(const i of pending.path)node=node.childNodes[i];
+  markdownCaret(node,pending.offset);if(markdownTransform('enter'))return;
+ }
+ if(!e.isComposing&&['insertText','insertCompositionText','insertReplacementText'].includes(e.inputType)&&(!e.data||/[ \u00a0]$/.test(e.data))&&markdownTransform('text'))return;
+ markdownUndo=null;readDraft(e);
+});editor.addEventListener('input',updateToolbarActive);$('title').addEventListener('input',readDraft);editor.addEventListener('change',e=>{if(e.target.type==='checkbox'){e.target.toggleAttribute('checked',e.target.checked);readDraft();commitDraft();}});
 function showFormatting(){showMenu('Text formatting',[['Body',()=>fmt('formatBlock','div')],['Heading',()=>fmt('formatBlock','h2')],['Subheading',()=>fmt('formatBlock','h3')],['Bold',()=>fmt('bold')],['Italic',()=>fmt('italic')],['Underline',()=>fmt('underline')],['Strikethrough',()=>fmt('strikeThrough')],['Bulleted list',()=>fmt('insertUnorderedList')],['Numbered list',()=>fmt('insertOrderedList')]]);}
 function insertChecklist(){
  const old=new Set(editor.querySelectorAll('input[type=checkbox]'));
@@ -1303,21 +1338,14 @@ try{const saved=JSON.parse(localStorage.getItem(TOOL_KEY));if(Array.isArray(save
 const mobileKeyboard=(nativeAvailable()&&!!nativeConfig().packageName)||matchMedia('(pointer:coarse) and (max-width:850px)').matches;
 const reliableIme=!!nativeConfig().imeInsets;
 let viewportBaseline=0,toolbarTipTimer=0,activeToolFrame=0,toolPressRange=null;
-let toolbarKeyboardShown=false,toolbarKeyboardTimer=0;
-// Native inset dispatch may briefly report the target IME state then the animation's old state.
-// Stabilize only the toolbar; viewport, image sizing, date reveal and drawer retain the raw IME state.
-function settleToolbarKeyboard(){
- clearTimeout(toolbarKeyboardTimer);toolbarKeyboardTimer=0;
- if(!mobileKeyboard||toolbarKeyboardShown===keyboardShown)return;
- const next=keyboardShown;
- toolbarKeyboardTimer=setTimeout(()=>{toolbarKeyboardTimer=0;if(keyboardShown!==next)return;toolbarKeyboardShown=next;updateToolbarVisibility();},next?140:180);
-}
+// Native IME visibility follows actual inset animation progress, not target
+// insets. Both toolbars use this single state immediately, without timers.
 const measuredViewport=()=>Math.min(window.innerHeight,window.visualViewport?.height||window.innerHeight);
 let viewportWidth=window.innerWidth,photoViewportHeight=window.innerHeight,viewportFrame=0;
 function setPhotoHeightLimit(){if(androidHost)document.body.style.setProperty('--photo-height-limit',Math.round(photoViewportHeight*.66)+'px');}
 function updateToolbarVisibility(){
  const modal=!!document.querySelector('dialog[open]');
- const on=!!(draft&&!draft.trashed&&$('main').dataset.view==='editor'&&(!mobileKeyboard||toolbarKeyboardShown));
+ const on=!!(draft&&!draft.trashed&&$('main').dataset.view==='editor'&&(!mobileKeyboard||keyboardShown));
  $('tools').classList.toggle('keyboard-visible',on);
  $('tools').classList.toggle('keyboard-only',mobileKeyboard);$('tools').inert=modal||mobileKeyboard&&!on;
  $('editing').classList.toggle('keyboard-open',mobileKeyboard&&keyboardShown);
@@ -1331,15 +1359,14 @@ function keyboardViewport(){
  if(widthChanged){viewportWidth=window.innerWidth;viewportBaseline=h;photoViewportHeight=h;}
  viewportBaseline=Math.max(viewportBaseline,h);
  const before=keyboardShown;
- if(!reliableIme)keyboardShown=viewportBaseline-h>100;
+ if(!reliableIme)keyboardShown=viewportBaseline-h>(keyboardShown?12:48);
  // Keep photo size fixed during IME animation; update the baseline only
  // when the full viewport is restored or the device rotates.
  if(!keyboardShown&&h>=photoViewportHeight){photoViewportHeight=h;setPhotoHeightLimit();}
  else if(widthChanged)setPhotoHeightLimit();
- if(before!==keyboardShown)settleToolbarKeyboard();
  if(before!==keyboardShown||widthChanged||!reliableIme)updateToolbarVisibility();
 }
-window.mementoKeyboardChanged=visible=>{const next=!!visible;if(next!==keyboardShown){keyboardShown=next;settleToolbarKeyboard();updateToolbarVisibility();}};
+window.mementoKeyboardChanged=visible=>{const next=!!visible;if(next!==keyboardShown){keyboardShown=next;updateToolbarVisibility();}};
 function queueKeyboardViewport(){if(!viewportFrame)viewportFrame=requestAnimationFrame(()=>{viewportFrame=0;keyboardViewport();});}
 window.addEventListener('resize',queueKeyboardViewport);
 window.visualViewport?.addEventListener('resize',queueKeyboardViewport);
@@ -1501,14 +1528,14 @@ wireTool($('undo'),'Undo',()=>applyHistory('undo'));wireTool($('redo'),'Redo',()
 
 for(const field of [editor,$('title')]){
  field.addEventListener('beforeinput',e=>{if(e.cancelable&&['historyUndo','historyRedo'].includes(e.inputType)){e.preventDefault();applyHistory(e.inputType==='historyUndo'?'undo':'redo');}});
- field.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){e.preventDefault();applyHistory(e.key.toLowerCase()==='y'||e.shiftKey?'redo':'undo');}});
+ field.addEventListener('keydown',e=>{if(!e.defaultPrevented&&!e.isComposing&&!e.altKey&&(e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){e.preventDefault();applyHistory(e.key.toLowerCase()==='y'||e.shiftKey?'redo':'undo');}});
  field.addEventListener('blur',()=>history.boundary());
 }
 
 for(const b of document.querySelectorAll('#tools button,#tableTools button'))b.addEventListener('mousedown',e=>e.preventDefault());
 function pickAttachments(imagesOnly=false){pickingAttachment=true;$('attachment').accept=imagesOnly?'image/png,image/jpeg,image/webp,image/gif':'*/*';$('attachment').click();}$('attachment').addEventListener('cancel',()=>pickingAttachment=false);
 $('attachment').onchange=async()=>{pickingAttachment=false;const files=[...$('attachment').files];$('attachment').value='';const target=selected?.id;if(!target)return;for(const f of files){if(f.size>8_000_000){toast('Choose a file under 8 MB.');continue;}const type=['image/png','image/jpeg','image/gif','image/webp','application/pdf'].includes(f.type)?f.type:'application/octet-stream';const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(type===f.type?f:new Blob([f],{type}));}).catch(()=>null);if(data&&selected?.id===target&&draft&&!draft.trashed){rememberEdit();draft.attachments.push({id:uid(),name:f.name,type,data});dirty=true;commitDraft();renderAttachments();}}};
-$('drawerScrim').onclick=()=>view('list');$('hideFolders').onclick=()=>{if(document.body.dataset.desktop!=='true')view('list');};$('folderAdd').onclick=makeFolder;$('settingsBtn').onclick=async()=>{if(await flushDraft())showSettings();};$('foldersBack').onclick=()=>{if(selectionMode){clearSelection();renderList();}else leaveEditor('folders');};$('back').onclick=()=>leaveEditor('list');$('done').onclick=()=>leaveEditor('list','Note saved');$('newNote').onclick=createNote;$('editorMenu').onclick=()=>showNoteMenu(findHead(),$('editorMenu'));$('listMenu').onclick=showListMenu;$('search').oninput=queueListRender;
+$('drawerScrim').onclick=()=>view('list');$('hideFolders').onclick=()=>{if(document.body.dataset.desktop!=='true')view('list');};$('folderAdd').onclick=makeFolder;$('settingsBtn').onclick=async e=>{if(androidHost&&e.detail>0)$('settingsBtn').blur();if(await flushDraft())showSettings();};$('foldersBack').onclick=()=>{if(selectionMode){clearSelection();renderList();}else leaveEditor('folders');};$('back').onclick=()=>leaveEditor('list');$('done').onclick=()=>leaveEditor('list','Note saved');$('newNote').onclick=createNote;$('editorMenu').onclick=()=>showNoteMenu(findHead(),$('editorMenu'));$('listMenu').onclick=showListMenu;$('search').oninput=queueListRender;
 $('entryForm').onsubmit=e=>{e.preventDefault();const s=$('entryInput').value.trim();if(!s)return;try{entryCallback(s);entry.close();}catch(err){$('entryError').textContent=err.message;}};
 // Keep the modal open until a complete outside click; dragging from inside is not dismissal.
 function bindDialogBackdrop(dialog,dismiss){
@@ -1618,7 +1645,7 @@ function renderChangelog(){
  renderedChangelogVersion=version;
 }
 let startupReady=false;
-function installedVersion(){return nativeConfig().version||'0.25.0';}
+function installedVersion(){return nativeConfig().version||'0.26.0';}
 function showWhatsNew(){
  if(!state||$('whatsNewDialog').open)return;
  $('whatsNewVersion').textContent='Version '+installedVersion();renderWhatsNew(installedVersion());$('whatsNewDialog').showModal();
@@ -1749,7 +1776,7 @@ function openSettingsPage(page){
  if(page==='about')renderChangelog();
  if(page==='account')updateGoogleAccountEmail(true);
 }
-settings.addEventListener('close',()=>{if(!settings.open&&settingsHome){clearTimeout(settingsPageTimer);settingsPageTimer=0;}});
+settings.addEventListener('close',()=>{if(!settings.open&&settingsHome){clearTimeout(settingsPageTimer);settingsPageTimer=0;if(androidHost&&document.activeElement===$('settingsBtn')&&!$('settingsBtn').matches(':focus-visible'))$('settingsBtn').blur();}});
 $('settingsMenu').onclick=e=>{const b=e.target.closest('[data-page]');if(b){if(androidHost)b.blur();openSettingsPage(b.dataset.page);}};
 settings.addEventListener('cancel',e=>{if(settingsPage){e.preventDefault();openSettingsPage('');}});
 $('notePreview').onchange=()=>{state.prefs.preview=$('notePreview').value==='none'?'none':'first-line';save();renderList();};
@@ -1757,7 +1784,7 @@ $('noteStatsToggle').onchange=()=>{state.prefs.showNoteStats=$('noteStatsToggle'
 $('font').onchange=()=>{state.prefs.font=normalizeFont($('font').value);applyTheme();save();};
 $('density').onchange=()=>{state.prefs.density=$('density').value;document.body.dataset.density=state.prefs.density;save();renderList();};
 for(const id of ['notepadWebsite','privacyWebsite'])$(id).onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink(e.currentTarget.href);}};
-function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.25.0');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('noteStatsToggle').checked=p.showNoteStats!==false;$('notePreview').value=p.preview==='none'?'none':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').querySelector('option[value=dropbox]').disabled=p.provider!=='dropbox';$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;settingsContent.scrollTop=0;if(settingsHome){openSettingsPage('');settingsHome.querySelector('.settings-content').scrollTop=0;settings.showModal();}else{settings.showModal();openSettingsPage('');}}}
+function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.26.0');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('appUpdates').hidden=false;if(!$('updateStatus').textContent)$('updateStatus').textContent='Installed version '+(nativeConfig().version||'');}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('noteStatsToggle').checked=p.showNoteStats!==false;$('notePreview').value=p.preview==='none'?'none':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').querySelector('option[value=dropbox]').disabled=p.provider!=='dropbox';$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;settingsContent.scrollTop=0;if(settingsHome){openSettingsPage('');settingsHome.querySelector('.settings-content').scrollTop=0;settings.showModal();}else{settings.showModal();openSettingsPage('');}}}
 window.mementoAppLockStatus=(enabled,message)=>{$('appLockToggle').checked=!!enabled;$('appLockToggle').disabled=false;$('appLockTiming').hidden=!enabled;$('appLockDelay').disabled=false;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';$('appLockStatus').textContent=message||'Require device authentication when opening Notepad.';renderSettingsChoices();};
 $('appLockToggle').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLock)return;$('appLockToggle').disabled=true;window.MementoNative.setAppLock($('appLockToggle').checked);};
 $('appLockDelay').onchange=()=>{if(!nativeAvailable()||!window.MementoNative.setAppLockDelay)return;$('appLockDelay').disabled=true;window.MementoNative.setAppLockDelay($('appLockDelay').value);};

@@ -231,8 +231,12 @@ public class NotesHostActivity extends ComponentActivity {
         int bottom=Math.max(bars.bottom,keyboard.bottom);
         if(root.getPaddingLeft()!=bars.left||root.getPaddingTop()!=bars.top||root.getPaddingRight()!=bars.right||root.getPaddingBottom()!=bottom)
             root.setPadding(bars.left,bars.top,bars.right,bottom);
-        boolean visible=keyboard.bottom>bars.bottom;
-        if(imeAnimationDepth==0&&visible!=imeVisible){imeVisible=visible;sendKeyboardVisibility();}
+        // Ignore target insets during animation (see listener above); follow
+        // actual interpolated overlap with a small hysteresis, not a timeout.
+        int overlap=keyboard.bottom-bars.bottom;
+        int threshold=imeAnimationDepth==0?0:Math.round(getResources().getDisplayMetrics().density*(imeVisible?1:8));
+        boolean visible=overlap>threshold;
+        if(visible!=imeVisible){imeVisible=visible;sendKeyboardVisibility();}
     }
     protected void setNativeMenuBarScrim(float opacity){
         if(nativeMenuBarScrim==opacity)return;
