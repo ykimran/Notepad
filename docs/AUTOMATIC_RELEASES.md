@@ -1,6 +1,8 @@
-# Automatic signed Android releases
+# Automatic Notepad releases
 
-The release workflow lives on the active Android source branch, `biometric-pin-motion`.
+**Owner workflow convention:** A request to “build” Notepad means build, validate, and publish a public release for Android and Windows. Use a preview-only build only when the owner explicitly requests a preview or requests no release.
+
+The release workflow lives on the active source branch, `biometric-pin-motion`.
 A push changing `.github/notepad-release.json` requests a new GitHub release; other source pushes do not publish anything. Set the Android version code/name and bundled release notes before requesting the release.
 
 ## One-time owner setup
