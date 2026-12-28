@@ -1,3 +1,4 @@
+import {validCalloutType,defaultCalloutTitle,normalizeMarkdownDOM} from './markdown-format.js';
 // Standard ZIP writer and bounded stored/deflate reader. UTF-8 file names.
 const encoder=new TextEncoder(),decoder=new TextDecoder();
 const crcTable=Uint32Array.from({length:256},(_,i)=>{let x=i;for(let j=0;j<8;j++)x=x&1?0xedb88320^(x>>>1):x>>>1;return x>>>0});
@@ -60,19 +61,27 @@ export async function readZip(file){
 export const safeName=(s,fallback='Untitled')=>(String(s||'').normalize('NFKC').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').trim().replace(/^[. ]+|[. ]+$/g,'').slice(0,90)||fallback).replace(/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i,'_$1');
 const escapeMd=s=>s.replace(/[\\`*_[\]<>]/g,'\\$&');
 export function htmlToMarkdown(html,onImage=null){
- const t=document.createElement('template');t.innerHTML=html;
+ const t=document.createElement('template');t.innerHTML=html;normalizeMarkdownDOM(t.content);
  const walk=(n,depth=0)=>{if(n.nodeType===3)return escapeMd(n.textContent||'');if(n.nodeType!==1)return '';
   const tag=n.tagName,inside=()=>[...n.childNodes].map(c=>walk(c,depth)).join('');
   if(tag==='BR')return '\n';
   if(tag==='HR')return '\n\n---\n\n';
   if(tag==='PRE')return '\n\n```\n'+(n.textContent||'')+'\n```\n\n';
   if(tag==='A'){const href=n.getAttribute('href')||'';return (n.hasAttribute('data-embed')?'!':'')+'['+inside()+']('+href.replace(/\)/g,'%29')+')';}
+  if(tag==='MARK')return '=='+inside()+'==';
   if(tag==='SPAN'&&/background-color\s*:\s*(?:#ffe29a|rgb\(255,\s*226,\s*154\))/i.test(n.getAttribute('style')||''))return '=='+inside()+'==';
   if(tag==='INPUT')return n.hasAttribute('checked')?'[x] ':'[ ] ';
   if(tag==='STRONG'||tag==='B')return '**'+inside()+'**';
   if(tag==='EM'||tag==='I')return '*'+inside()+'*';
   if(tag==='S'||tag==='STRIKE')return '~~'+inside()+'~~';
   if(tag==='H1'||tag==='H2'||tag==='H3')return '\n\n'+'#'.repeat(+tag[1])+' '+inside().trim()+'\n\n';
+  if((tag==='BLOCKQUOTE'||tag==='DETAILS')&&validCalloutType(n.dataset.callout)){
+   const header=n.querySelector(':scope > [data-callout-title]'),body=n.querySelector(':scope > [data-callout-body]');
+   const type=n.dataset.callout,fold=['+','-'].includes(n.dataset.calloutFold)?n.dataset.calloutFold:'',title=header?.textContent?.trim()||defaultCalloutTitle(type);
+   const marker='[!'+type.toUpperCase()+']'+fold+(header?.hasAttribute('data-callout-custom')||title!==defaultCalloutTitle(type)?' '+title.replace(/[\r\n]+/g,' '):'');
+   const contents=(body?[...body.childNodes].map(c=>walk(c,depth)).join(''):inside()).trim();
+   return '\n\n'+[marker,...(contents?contents.split('\n'):[])].map(s=>'> '+s).join('\n')+'\n\n';
+  }
   if(tag==='BLOCKQUOTE')return '\n'+inside().trim().split('\n').map(s=>'> '+s).join('\n')+'\n';
   if(tag==='UL'||tag==='OL')return '\n'+[...n.children].map((li,i)=>'  '.repeat(depth)+(tag==='OL'?(i+1)+'. ':'- ')+[...li.childNodes].map(c=>walk(c,depth+1)).join('').trim()).join('\n')+'\n';
   if(tag==='TABLE'){const rows=[...n.querySelectorAll('tr')].map(r=>[...r.children].map(c=>[...c.childNodes].map(x=>walk(x,depth)).join('').trim().replace(/\|/g,'\\|').replace(/\n/g,' ')));if(!rows.length)return '';const width=Math.max(...rows.map(r=>r.length));const row=r=>'| '+Array.from({length:width},(_,i)=>r[i]||'').join(' | ')+' |';return '\n\n'+row(rows[0])+'\n'+row(Array(width).fill('---'))+'\n'+rows.slice(1).map(row).join('\n')+'\n\n';}

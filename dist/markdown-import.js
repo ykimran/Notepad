@@ -1,4 +1,5 @@
 import {Marked} from './marked.esm.js';
+import {installMarkdownFormatting} from './markdown-format.js';
 import {emptyState,edit,uid} from './model.js';
 const decoder=new TextDecoder();
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -57,7 +58,7 @@ export function importMarkdownVault(entries){
    try{const u=new URL(href);if(u.protocol==='https:'&&u.hostname&&!u.username&&!u.password)return '<a href="'+escape(u.href)+'">'+label+'</a>';}catch{}
    return '<span>'+label+'</span>';
   };
-  const marked=new Marked({gfm:true,breaks:true});
+  const marked=installMarkdownFormatting(new Marked({gfm:true,breaks:true}));
   marked.use({renderer:{
    html(token){return escape(token.raw||token.text);},
    heading(token){const depth=Math.min(3,token.depth);return '<h'+depth+'>'+this.parser.parseInline(token.tokens)+'</h'+depth+'>';},

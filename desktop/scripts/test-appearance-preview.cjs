@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
-const version='0.27.0';
+const version='0.28.0';
 const roots={android:path.resolve(__dirname,'../../dist'),windows:path.resolve(__dirname,'../frontend')};
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.ttf':'font/ttf'};
 const server=http.createServer((req,res)=>{
@@ -15,6 +15,7 @@ const server=http.createServer((req,res)=>{
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,channel:process.env.CHROMIUM_CHANNEL||undefined,args:['--no-sandbox']});
  for(const platform of ['android','windows']){
   const mobile=platform==='android',page=await browser.newPage({viewport:mobile?{width:390,height:780}:{width:1150,height:780},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'}),errors=[];
+  await page.clock.setFixedTime(new Date(2027,0,15,12));
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(({mobile,version})=>{
    if(mobile){window.MementoNative={configuration:()=>JSON.stringify({version,packageName:'com.memento.notes',imeInsets:true,systemDark:false}),setAppearance(){},setSystemBarScrim(){},setDrawerSwipeMode(){},checkForUpdates(){}};return;}

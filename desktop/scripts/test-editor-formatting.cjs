@@ -167,7 +167,7 @@ async function exercise(browser,platform){
   await setBody('<div>Heading text</div>');await select('Heading text');await press('heading');
   await page.getByRole('button',{name:'Heading 2',exact:true}).click();
   await page.waitForSelector('#body h2');
-  // Only the three requested live Markdown shortcuts remain.
+  // Existing live Markdown shortcuts remain intact.
   const type=async text=>{await page.keyboard.insertText(text);};
   await setBody('');await type('- ');await page.waitForSelector('#body ul li');await type('One');await page.keyboard.press('Enter');await type('Two');
   assert.equal(await body.locator('ul li').count(),2);
@@ -203,6 +203,27 @@ async function exercise(browser,platform){
   await setBody('<div>Text -</div>');await select('Text -',6,6);await type(' ');assert.equal(await body.locator('ul').count(),0);
   await setBody('<div>- suffix</div>');await select('- suffix',1,1);await type(' ');assert.equal(await body.locator('ul').count(),0);
   await setBody('');await type('- ');await type('[ ] ');assert.equal(await body.locator('input').count(),0);
+  // Live Markdown highlight and callout conversion; ordinary quote/code untouched.
+  await setBody('');await type('==**Important**==');await page.waitForSelector('#body mark strong');
+  assert.equal(await body.locator('mark').innerText(),'Important');
+  await type(' next');assert.equal(await body.locator('mark').innerText(),'Important');
+  await setBody('');await type('> [!CAUTION] Electrical safety');await page.keyboard.press('Enter');
+  await page.waitForSelector('#body blockquote[data-callout=caution]');
+  assert.equal(await body.locator('[data-callout-title]').innerText(),'Electrical safety');
+  await type('Never press B');assert.match(await body.locator('[data-callout-body]').innerText(),/Never press B/);
+  const md=await body.evaluate(async e=>(await import('./backup.js')).htmlToMarkdown(e.innerHTML));
+  assert.match(md,/> \[!CAUTION\] Electrical safety/);assert.match(md,/> Never press B/);
+  await setBody('');await body.evaluate(e=>{
+   const clip=new DataTransfer();clip.setData('text/plain','> [!TIP]- Collapsible\n> ==Helpful==\n>\n> - Item');
+   e.dispatchEvent(new ClipboardEvent('paste',{clipboardData:clip,bubbles:true,cancelable:true}));
+  });
+  await page.waitForSelector('#body details[data-callout=tip]');
+  assert.equal(await body.locator('details').evaluate(e=>e.open),false);
+  await body.locator('summary').click();assert.equal(await body.locator('details').evaluate(e=>e.open),true);
+  assert.equal(await body.locator('mark').innerText(),'Helpful');
+  await page.locator('#done').click();await page.locator('#notes .note-open').filter({hasText:'Formatting regression'}).click();
+  if(mobile)await page.evaluate(()=>window.mementoKeyboardChanged(true));
+  assert.equal(await body.locator('details').evaluate(e=>e.open),false,'default collapsed state survives save');
   // Rich text keyboard accelerators use the same editing and history path.
   await setBody('<div>Keyboard marks</div>');await select('Keyboard marks');
   for(const key of ['b','i','u'])await page.keyboard.press('Control+'+key);
@@ -247,8 +268,28 @@ async function exercise(browser,platform){
   await page.keyboard.press('Escape');await page.locator('#photoViewer').waitFor({state:'hidden'});
   await page.locator('.photo-open').click();await page.locator('#photoViewer').waitFor({state:'visible'});
   assert.equal(await photoScale(),1,'reopening resets preview zoom');
-  await page.keyboard.press('Escape');
-  console.log('PASS '+platform+' photo preview zoom, pan/reset without resizing attachment');
+  if(mobile){await stage.tap();await stage.tap();}else await stage.click();
+  await page.waitForFunction(()=>Number(document.querySelector('#previewPhoto').style.getPropertyValue('--photo-zoom'))>1.2);
+  if(mobile){await stage.tap();await stage.tap();}else await stage.click();
+  await page.waitForFunction(()=>Number(document.querySelector('#previewPhoto').style.getPropertyValue('--photo-zoom'))===1);
+  await page.keyboard.press('Escape');await page.locator('#photoViewer').waitFor({state:'hidden'});
+  // Sample the actual animation one millisecond before the atomic handoff.
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.locator('.photo-open').click();await page.waitForFunction(()=>document.querySelector('#photoTint').style.opacity==='1');
+  const end=await page.evaluate(()=>{
+   window.mementoBack();
+   const stage=document.querySelector('#photoStage'),tint=document.querySelector('#photoTint'),source=document.querySelector('.photo-open img');
+   const animations=[...stage.getAnimations(),...tint.getAnimations()];
+   for(const a of animations){a.pause();a.currentTime=Number(a.effect.getTiming().duration)-1;}
+   const r=stage.getBoundingClientRect(),o=source.getBoundingClientRect(),opacity=Number(getComputedStyle(tint).opacity);
+   const result={maxError:Math.max(...['left','top','width','height'].map(k=>Math.abs(r[k]-o[k]))),opacity};
+   for(const a of animations)a.finish();
+   return result;
+  });
+  assert.ok(end.maxError<1.5,JSON.stringify(end));assert.ok(end.opacity<.01,JSON.stringify(end));
+  await page.locator('#photoViewer').waitFor({state:'hidden'});
+  assert.equal(await page.locator('.photo-open img').evaluate(e=>getComputedStyle(e).visibility),'visible');
+  console.log('PASS '+platform+' photo preview zoom, pan/reset, exact end geometry and synchronized tint');
   assert.deepEqual(errors,[]);
   console.log('PASS '+platform+' real browser: clear toolbar states, combined marks, cursor changes, typing, rich paste, undo/redo, reopen, lists, indent, headings, checklists and restart');
  }finally{await context.close();}

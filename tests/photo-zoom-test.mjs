@@ -23,3 +23,17 @@ assert.match(css,/#photoStage\{[^}]*overflow:hidden[^}]*touch-action:none/);
 assert.match(css,/#previewPhoto\{[^}]*transform:translate3d\(/);
 assert.match(app,/function showPhoto\(a,origin=null\)\{\s*photoZoom.reset\(\)/);
 console.log('PASS preview wheel/pinch zoom, anchor preservation, pan bounds, cancel and reopen reset');
+
+const pointer=(type,pointerType,id,cx,cy)=>({type,pointerType,button:0,pointerId:id,clientX:cx,clientY:cy,preventDefault(){}});
+function tap(type,id,x,y){stageEvents.pointerdown(pointer('pointerdown',type,id,x,y));stageEvents.pointerup(pointer('pointerup',type,id,x,y));}
+zoom.reset();tap('mouse',10,225,100);assert.equal(scale(),2.5);assert.ok(x()<0);tap('mouse',11,225,100);assert.equal(scale(),1);
+tap('touch',12,150,100);assert.equal(scale(),1);tap('touch',13,150,100);assert.equal(scale(),2.5);
+tap('touch',14,150,100);tap('touch',15,150,100);assert.equal(scale(),1);
+tap('mouse',16,150,100);stageEvents.pointerdown(pointer('pointerdown','mouse',17,150,100));stageEvents.pointermove(pointer('pointermove','mouse',17,185,120));stageEvents.pointerup(pointer('pointerup','mouse',17,185,120));assert.equal(scale(),2.5,'panning must never toggle click zoom');
+const geometry=vm.createContext({photoOrigin:{isConnected:true,getBoundingClientRect:()=>({left:55,top:70,width:110,height:88})},photoStage:{currentCSSZoom:1.25,getBoundingClientRect:()=>({left:100,top:200,width:220,height:176})},getComputedStyle:()=>({borderTopLeftRadius:'12px'})});
+vm.runInContext(app.slice(app.indexOf('function photoTransform()'),app.indexOf('function stopPhotoAnimations()')),geometry);
+assert.equal(geometry.photoTransform().transform,'translate(-80px,-139.2px) scale(0.5,0.5)');
+assert.equal(geometry.photoTransform().borderRadius,'24px / 24px');
+assert.match(app,/photoTint\.animate\(\[\{opacity:open\?0:oldTint\},\{opacity:open\?1:0\}\],options\)/);
+assert.match(app,/revealPhotoOrigin\(\);photoViewer\.close\(\);stopPhotoAnimations\(\)/);
+console.log('PASS single-click and double-tap zoom, drag distinction, exact zoom-aware return geometry and shared fade timeline');

@@ -1,7 +1,7 @@
 {
-  "tag": "v0.27.0",
-  "title": "Notepad v0.27 \u2014 New Year Edition",
-  "version_code": 33,
+  "tag": "v0.28.0",
+  "title": "Notepad v0.28 \u2014 New Year Edition",
+  "version_code": 34,
   "attempt": 1,
-  "notes": "## Happy New Year \u2014 2027\n\n- Android: stabilize keyboard and table formatting-bar visibility through IME animations and selection changes.\n- Android and Windows: origin-aware photo viewer opening and closing and frame-coalesced inline image resizing.\n- Android and Windows: global zoom, live preview and reset; Geist, Google Sans, Google Sans Code and JetBrains Mono bundled offline.\n- Android and Windows: anchored settings dropdowns with consistent chevron spacing.\n- Android and Windows: eight palettes including website-inspired Ruby and Lilac, plus a color-only Material 3 Expressive toggle.\n- Android and Windows: smoother, slower wavy update-download progress and a New Year What's New popup.\n\nInstall over the existing version. Back up notes before updating."
+  "notes": "## Happy New Year \u2014 2027\n\n- Android and Windows: Markdown callouts with semantic colors, titles, aliases and collapsible content; ==highlight== renders as highlighted text.\n- Android and Windows: image previews close to the exact image bounds with the background tint synchronized throughout the transition.\n- Android: double-tap an image preview to zoom; Windows: click to zoom, click again to fit, with zoom-in and zoom-out cursors.\n- Android and Windows: return to the previous scroll position in All Notes or a folder when closing a note.\n- New Year edition: a thicker static snow cap and the special What's New appearance through January 31, 2027.\n\nInstall over the existing version. Back up notes before updating."
 }

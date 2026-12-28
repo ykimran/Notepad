@@ -2,6 +2,17 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.28",
+  "date": "2026-12-29",
+  "notes": [
+    "Android and Windows: Markdown callouts with semantic colors, titles, aliases and collapsible content; ==highlight== renders as highlighted text.",
+    "Android and Windows: image previews close to the exact image bounds with the background tint synchronized throughout the transition.",
+    "Android: double-tap an image preview to zoom; Windows: click to zoom, click again to fit, with zoom-in and zoom-out cursors.",
+    "Android and Windows: return to the previous scroll position in All Notes or a folder when closing a note.",
+    "New Year edition: a thicker static snow cap and the special What's New appearance through January 31, 2027."
+  ]
+},
+{
   "tag": "v0.27",
   "date": "2026-12-28",
   "notes": [
@@ -378,6 +389,11 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.28.0':[
+  {icon:'highlight',title:'More expressive notes',description:'Type ==highlight== or use Obsidian-compatible callouts with colored titles and collapsible sections.'},
+  {icon:'image',title:'A seamless photo preview',description:'Zoom with a double-tap on Android or a click on Windows. Images return to their exact position as the tint fades.'},
+  {icon:'notes',title:'Pick up where you left off',description:'Return to the same place in your notes list after closing a note.'}
+ ],
 "0.27.0":[
   {
     "icon": "palette",

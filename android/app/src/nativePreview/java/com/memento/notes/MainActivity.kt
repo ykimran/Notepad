@@ -46,7 +46,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -92,6 +92,12 @@ class MainActivity : NotesHostActivity() {
     private var listView: ComposeView? = null
     private var model by mutableStateOf<NativeListModel?>(null)
     private var listSession by mutableStateOf(0)
+    private val listScrollStates = LinkedHashMap<String, LazyListState>()
+    private fun scrollState(scope: String): LazyListState {
+        val scroll = listScrollStates.getOrPut(scope) { LazyListState() }
+        if(listScrollStates.size > 80) listScrollStates.remove(listScrollStates.keys.first())
+        return scroll
+    }
     private var drawerLayer = false
     private var menu by mutableStateOf<NativeMenuModel?>(null)
     private var menuDismissRequested by mutableStateOf(false)
@@ -127,7 +133,7 @@ class MainActivity : NotesHostActivity() {
                     val baseDensity=LocalDensity.current
                     CompositionLocalProvider(LocalNotebookFont provides notebookFont(current.font),LocalDensity provides Density(baseDensity.density*current.zoom,baseDensity.fontScale)) {
                     Box(Modifier.fillMaxSize()) {
-                        key(listSession) { NativeNoteList(current, menu?.anchor, ::action) }
+                        key(listSession, current.scrollScope) { NativeNoteList(current, menu?.anchor, scrollState(current.scrollScope), ::action) }
                         menu?.let { NativeMenuOverlay(it, current, menuDismissRequested, ::setNativeMenuBarScrim, ::finishMenu) }
                     }
                     }
@@ -184,7 +190,7 @@ class MainActivity : NotesHostActivity() {
 
 private data class NoteRow(val id: String, val rev: String, val title: String, val summary: String,
                            val pinned: Boolean, val locked: Boolean, val chosen: Boolean, val hasImage: Boolean)
-private data class NativeListModel(val folder: String,val heading: String,val search: String,
+private data class NativeListModel(val folder: String,val heading: String,val search: String,val scrollScope: String,
                                    val rows: List<NoteRow>, val bg: Color,val panel: Color,val paper: Color,val ink: Color,val muted: Color,
                                    val line: Color,val accent: Color,val tint: Color,val onTint: Color,val danger: Color,
                                    val selecting: Boolean,val selectionCount: Int,val hasTrash: Boolean,val transition: String,val compact: Boolean,val font: String,val updateVersion: String,val underDrawer: Boolean,val refreshing: Boolean,val zoom: Float) {
@@ -197,7 +203,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                 return Color(android.graphics.Color.parseColor(hex))
             }
             val rows=o.getJSONArray("rows")
-            return NativeListModel(o.getString("folder"),o.getString("heading"),o.getString("search"),
+            return NativeListModel(o.getString("folder"),o.getString("heading"),o.getString("search"),o.optString("scrollScope",o.getString("folder")),
                 (0 until rows.length()).map { i -> rows.getJSONObject(i).let {
                     NoteRow(it.getString("id"),it.getString("rev"),it.getString("title"),it.getString("summary"),
                         it.getBoolean("pinned"),it.getBoolean("locked"),it.optBoolean("chosen"),it.optBoolean("hasImage"))
@@ -265,11 +271,10 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
     }
 }
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun NativeNoteList(model: NativeListModel, focused: MenuAnchor?, action: (String,String,String,Float?)->Unit) {
+@Composable private fun NativeNoteList(model: NativeListModel, focused: MenuAnchor?, scroll: LazyListState, action: (String,String,String,Float?)->Unit) {
     var search by remember(model.folder) { mutableStateOf(model.search) }
     // A drawer round trip keeps scroll/focus state; an explicit folder selection can reset the query.
     LaunchedEffect(model.underDrawer){if(!model.underDrawer&&search!=model.search)search=model.search}
-    val scroll=key(model.folder){rememberLazyListState()}
     val trash=model.folder=="trash"
     val moreBounds=remember{arrayOfNulls<Rect>(1)}
     val density=LocalDensity.current

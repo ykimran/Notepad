@@ -10,7 +10,7 @@ function el(tag,children=[],attrs={}){
  node.textContent=children.map(c=>c.textContent).join('');return node;
 }
 let nodes=[];
-globalThis.document={createElement:()=>({content:{childNodes:nodes}})};
+globalThis.document={createTreeWalker:()=>({nextNode:()=>null}),createElement:()=>({content:{childNodes:nodes,querySelectorAll:()=>[]}})};
 const root={title:'Project',body:'markup',attachments:[]};
 nodes=[el('P',[el('STRONG',[text('Bold')]),text(' '),el('EM',[text('italic')])]),el('UL',[el('LI',[text('Item')])]),el('TABLE',[el('TR',[el('TH',[text('Name')]),el('TH',[text('Value')])]),el('TR',[el('TD',[text('A')]),el('TD',[text('B')])])])];
 const plain=createNoteMarkdownExport(root,'Project');
