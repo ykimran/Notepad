@@ -2,6 +2,18 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.27",
+  "date": "2026-12-28",
+  "notes": [
+    "Android: stabilize keyboard and table formatting-bar visibility through IME animations and selection changes.",
+    "Android and Windows: origin-aware photo viewer opening and closing and frame-coalesced inline image resizing.",
+    "Android and Windows: global zoom, live preview and reset; Geist, Google Sans, Google Sans Code and JetBrains Mono bundled offline.",
+    "Android and Windows: anchored settings dropdowns with consistent chevron spacing.",
+    "Android and Windows: eight palettes including website-inspired Ruby and Lilac, plus a color-only Material 3 Expressive toggle.",
+    "Android and Windows: smoother, slower wavy update-download progress and a New Year What's New popup."
+  ]
+} ,
+{
   "tag": "v0.26",
   "date": "2026-12-28",
   "notes": [
@@ -366,6 +378,28 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+"0.27.0":[
+  {
+    "icon": "palette",
+    "title": "Make it yours",
+    "description": "Eight palettes, including Ruby, Lilac and Cobalt. Turn on Expressive colors without changing the layout."
+  },
+  {
+    "icon": "heading",
+    "title": "A fresh look",
+    "description": "Geist and new offline fonts, global zoom, and refined dropdown menus."
+  },
+  {
+    "icon": "image",
+    "title": "Smoother editing",
+    "description": "Photo previews open from their original position, with smoother image resizing and steadier Android formatting bars."
+  },
+  {
+    "icon": "download",
+    "title": "A smoother update",
+    "description": "A slower, fluid wavy download progress indicator."
+  }
+],
  '0.26.0':[
   {icon:'bold',title:'Simple Markdown',description:'Type a hyphen and space, 1. and space, or three hyphens and Enter to format a new line.'},
   {icon:'check',title:'Reliable shortcuts',description:'Lists and dividers recognize new lines after existing formatting and checklists.'},

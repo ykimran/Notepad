@@ -69,7 +69,7 @@ body[data-desktop=true] #tools{width:100%;max-width:870px;margin-inline:auto;min
 body[data-desktop=true] #tools button{width:33px;min-width:33px;min-height:34px;flex-basis:33px;border-radius:8px}
 body[data-desktop=true] #tools button svg{width:18px;height:18px}
 body[data-desktop=true] .folder-sync{font-size:11px}
-body[data-desktop=true] #settings{max-height:min(85vh,760px)}
+body[data-desktop=true] #settings{max-height:min(calc(85vh / var(--app-zoom,1)),760px)}
 body[data-desktop=true] .settings-header{min-height:52px}
 body[data-desktop=true] .settings-header h2{font-size:20px}
 body[data-desktop=true] #settingsMenu>button{min-height:46px;padding:12px 14px;gap:12px}
@@ -124,7 +124,7 @@ body[data-desktop=true] .scroll-active:not(#toolScroll){scrollbar-color:var(--sc
 .desktop-window-controls .close-window:hover{color:#fff;background:#bb271d}
 .desktop-window-controls .window-control:active{opacity:.78}
 .desktop-titlebar+.pane, .desktop-titlebar+main{min-height:0}
-#main{height:calc(100dvh - var(--desktop-titlebar-height))}
+#main{height:calc(calc(100dvh / var(--app-zoom,1)) - var(--desktop-titlebar-height))}
 
 
 /* Formatting stays above the document on Windows. */
@@ -138,7 +138,7 @@ body[data-desktop=true] #tableTools{order:2;width:100%;max-width:870px;margin-in
  @starting-style{body[data-desktop=true] #tableTools:not([hidden]){opacity:0;max-height:0;padding-block:0;margin-block:0}}
 }
 body[data-desktop=true] #emptyEditor,body[data-desktop=true] #editing{order:3}
-@media(max-width:850px){body[data-desktop=true] .pane{height:calc(100dvh - var(--desktop-titlebar-height))}body[data-desktop=true] main:is([data-view=list],[data-view=folders]) #folders,body[data-desktop=true] main.drawer-closing #folders,body[data-desktop=true] #drawerScrim{top:var(--desktop-titlebar-height);height:calc(100dvh - var(--desktop-titlebar-height))}}
+@media(max-width:850px){body[data-desktop=true] .pane{height:calc(calc(100dvh / var(--app-zoom,1)) - var(--desktop-titlebar-height))}body[data-desktop=true] main:is([data-view=list],[data-view=folders]) #folders,body[data-desktop=true] main.drawer-closing #folders,body[data-desktop=true] #drawerScrim{top:var(--desktop-titlebar-height);height:calc(calc(100dvh / var(--app-zoom,1)) - var(--desktop-titlebar-height))}}
 
 #settings:not([data-page="shortcuts"]) [data-settings="shortcuts"]{display:none}
 #desktopShortcutList{width:100%;margin:0}

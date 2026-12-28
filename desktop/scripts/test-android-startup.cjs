@@ -18,11 +18,11 @@ const server=http.createServer((req,res)=>{
  const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,channel:process.env.CHROMIUM_CHANNEL||undefined,args:['--no-sandbox']});
  for(const cfg of [
-  {mode:'dark',amoled:false,systemDark:false,dark:true,bg:'#202521'},
+  {mode:'dark',amoled:false,systemDark:false,dark:true,bg:'#222c22'},
   {mode:'dark',amoled:true,systemDark:false,dark:true,bg:'#000'},
-  {mode:'light',amoled:false,systemDark:true,dark:false,bg:'#fcfcfa'},
-  {mode:'system',amoled:false,systemDark:true,dark:true,bg:'#202521'},
-  {mode:'system',amoled:false,systemDark:false,dark:false,bg:'#fcfcfa'}
+  {mode:'light',amoled:false,systemDark:true,dark:false,bg:'#f5f8f2'},
+  {mode:'system',amoled:false,systemDark:true,dark:true,bg:'#222c22'},
+  {mode:'system',amoled:false,systemDark:false,dark:false,bg:'#f5f8f2'}
  ]){
   const context=await browser.newContext({viewport:{width:390,height:780},isMobile:true,hasTouch:true,colorScheme:cfg.systemDark?'dark':'light'});
   await context.addInitScript(cfg=>{
@@ -51,7 +51,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.locator('#noteCount').textContent(),'');
   await page.waitForFunction(()=>window.calls.some(c=>c.ready));
   assert.deepEqual(await page.evaluate(()=>calls.find(c=>c.ready)),{ready:true,count:'133 notes',rows:133,font:'lora'});
-  assert.equal(await page.locator('body').getAttribute('data-color'),'green');
+  assert.equal(await page.locator('body').getAttribute('data-color'),'sage');
   assert.equal(await page.locator('body').getAttribute('data-density'),'compact');
   assert.deepEqual(await page.evaluate(()=>calls.filter(c=>'bg' in c)),[{bg:cfg.bg,dark:cfg.dark}]);
   const before=await page.locator('#notes').boundingBox();await page.locator('#foldersBack').tap();
@@ -82,12 +82,12 @@ const server=http.createServer((req,res)=>{
 
   await page.touchscreen.tap(380,400);await page.waitForFunction(()=>document.querySelector('#main').dataset.view==='list'&&!document.querySelector('#main').classList.contains('drawer-closing'));
   const frames=await page.evaluate(()=>window.frames);assert.ok(frames.length);
-  for(const frame of frames)assert.deepEqual(frame,{count:'133 notes',dark:cfg.dark,font:'lora',color:'green'});
+  for(const frame of frames)assert.deepEqual(frame,{count:'133 notes',dark:cfg.dark,font:'lora',color:'sage'});
   // Verify progress uses an accessible bar, not visible percentages.
   await page.evaluate(()=>window.mementoUpdateStatus('Downloading v0.21.2 · 40%',true));
   assert.equal(await page.locator('#updateProgress').getAttribute('aria-valuenow'),'40');
   assert.equal(await page.locator('#updateProgressFill').getAttribute('width'),'128');
-  assert.equal(await page.locator('#updateProgressTrack').getAttribute('d'),'M135 8H317');
+  assert.equal(await page.locator('#updateTrackStart').getAttribute('x'),'135');
   assert.doesNotMatch(await page.locator('#updateStatus').textContent(),/%/);
   await page.evaluate(()=>window.mementoUpdateStatus('Update verified.',false));assert.equal(await page.locator('#updateProgress').getAttribute('hidden'),'');
   assert.deepEqual(errors,[]);await context.close();

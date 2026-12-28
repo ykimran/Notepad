@@ -61,7 +61,7 @@ s = replacement(s, '<script type="module" src="./app.js"></script>', '<script ty
 s = replacement(s, '<div id="cloudSetup" class="muted"></div>', '<label id="desktopSecretLabel" hidden>Desktop client secret<input id="desktopGoogleSecret" type="password" autocomplete="off" spellcheck="false"></label><div id="cloudSetup" class="muted"></div>')
 s = replacement(s, 'Kotlin &amp; Jetpack Compose for native lists. Java for Android integration. HTML, CSS &amp; JavaScript for the editor and settings.', 'Rust &amp; Tauri 2 for Windows. SQLite for local notes. Shared HTML, CSS &amp; JavaScript editor.')
 import json, re
-version = json.loads((desktop/'src-tauri/tauri.conf.json').read_text())['version']
+version = json.loads((desktop/'package.json').read_text())['version']
 s = re.sub(r'(id="(?:aboutVersion|whatsNewVersion)"[^>]*>Version )[^<]+', lambda m: m[1]+version, s)
 # The Windows desktop instance, not the installable web version.
 s = replacement(s, '<button id="install" class="settings-pill">Install app</button>', '<button id="install" class="settings-pill" hidden>Install app</button>')

@@ -21,5 +21,5 @@ zoom.reset();assert.equal(scale(),1);assert.equal(x(),0);assert.equal(y(),0);ass
 wheel(-Math.log(2)/.0025,225,100);assert.ok(Math.abs(scale()-2)<.00001);assert.ok(Math.abs(x()+75)<.00001,'wheel anchors to cursor');
 assert.match(css,/#photoStage\{[^}]*overflow:hidden[^}]*touch-action:none/);
 assert.match(css,/#previewPhoto\{[^}]*transform:translate3d\(/);
-assert.match(app,/function showPhoto\(a\)\{\s*photoZoom.reset\(\)/);
+assert.match(app,/function showPhoto\(a,origin=null\)\{\s*photoZoom.reset\(\)/);
 console.log('PASS preview wheel/pinch zoom, anchor preservation, pan bounds, cancel and reopen reset');

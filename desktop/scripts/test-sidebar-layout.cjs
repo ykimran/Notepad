@@ -246,10 +246,10 @@ const server=http.createServer((req,res)=>{
   assert.notEqual(await page.locator('#body').evaluate(el=>getComputedStyle(el).userSelect),'none','note content remains selectable');
   // Change the actual setting and ensure note previews disappear immediately.
   await page.locator('#settingsMenu [data-page="appearance"]').click();
-  await page.locator('#notePreview').selectOption('none');
+  await page.locator('#notePreview + .settings-dropdown').click();await page.locator('#menuItems').getByRole('button',{name:'None',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#notes .note-row')?.classList.contains('title-only'));
   assert.equal(await page.locator('#notes .note-row small').count(),0);
-  await page.locator('#notePreview').selectOption('first-line');
+  await page.locator('#notePreview + .settings-dropdown').click();await page.locator('#menuItems').getByRole('button',{name:'First line',exact:true}).click();
   await page.waitForSelector('#notes .note-row small');
   await page.locator('#settings .settings-back').click();
   await page.locator('#settings .settings-back').click();

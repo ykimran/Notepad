@@ -76,6 +76,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
@@ -123,7 +124,8 @@ class MainActivity : NotesHostActivity() {
             view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             view.setContent {
                 model?.let { current ->
-                    CompositionLocalProvider(LocalNotebookFont provides notebookFont(current.font)) {
+                    val baseDensity=LocalDensity.current
+                    CompositionLocalProvider(LocalNotebookFont provides notebookFont(current.font),LocalDensity provides Density(baseDensity.density*current.zoom,baseDensity.fontScale)) {
                     Box(Modifier.fillMaxSize()) {
                         key(listSession) { NativeNoteList(current, menu?.anchor, ::action) }
                         menu?.let { NativeMenuOverlay(it, current, menuDismissRequested, ::setNativeMenuBarScrim, ::finishMenu) }
@@ -185,7 +187,7 @@ private data class NoteRow(val id: String, val rev: String, val title: String, v
 private data class NativeListModel(val folder: String,val heading: String,val search: String,
                                    val rows: List<NoteRow>, val bg: Color,val panel: Color,val paper: Color,val ink: Color,val muted: Color,
                                    val line: Color,val accent: Color,val tint: Color,val onTint: Color,val danger: Color,
-                                   val selecting: Boolean,val selectionCount: Int,val hasTrash: Boolean,val transition: String,val compact: Boolean,val font: String,val updateVersion: String,val underDrawer: Boolean,val refreshing: Boolean) {
+                                   val selecting: Boolean,val selectionCount: Int,val hasTrash: Boolean,val transition: String,val compact: Boolean,val font: String,val updateVersion: String,val underDrawer: Boolean,val refreshing: Boolean,val zoom: Float) {
     companion object {
         fun parse(o: JSONObject): NativeListModel {
             val palette = o.getJSONObject("palette")
@@ -199,7 +201,7 @@ private data class NativeListModel(val folder: String,val heading: String,val se
                 (0 until rows.length()).map { i -> rows.getJSONObject(i).let {
                     NoteRow(it.getString("id"),it.getString("rev"),it.getString("title"),it.getString("summary"),
                         it.getBoolean("pinned"),it.getBoolean("locked"),it.optBoolean("chosen"),it.optBoolean("hasImage"))
-                } },color("bg"),color("panel"),color("paper"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"),color("danger"),o.optBoolean("selecting"),o.optInt("selectionCount"),o.optBoolean("hasTrash"),o.optString("transition"),o.optString("density")=="compact",o.optString("font","system"),o.optString("updateVersion"),o.optBoolean("underDrawer"),o.optBoolean("refreshing"))
+                } },color("bg"),color("panel"),color("paper"),color("ink"),color("muted"),color("line"),color("accent"),color("tint"),color("on-tint"),color("danger"),o.optBoolean("selecting"),o.optInt("selectionCount"),o.optBoolean("hasTrash"),o.optString("transition"),o.optString("density")=="compact",o.optString("font","system"),o.optString("updateVersion"),o.optBoolean("underDrawer"),o.optBoolean("refreshing"),o.optDouble("zoom",1.0).toFloat().coerceIn(.85f,1.25f))
         }
     }
 }
@@ -208,7 +210,7 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
 @Composable private fun notebookFont(id:String):FontFamily {
     val assets=LocalContext.current.assets
     return remember(id,assets) {
-        if(id !in setOf("inter","roboto","lora","dm-mono")) FontFamily.Default
+        if(id !in setOf("roboto","lora","dm-mono","google-sans","google-sans-code","jetbrains-mono","geist")) FontFamily.Default
         else runCatching {
             val faces=mutableListOf(
                 Font(path="fonts/$id-regular.ttf",assetManager=assets,weight=FontWeight.Normal),

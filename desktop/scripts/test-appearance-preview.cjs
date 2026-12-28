@@ -1,0 +1,61 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const {chromium}=require('playwright');
+const version='0.27.0';
+const roots={android:path.resolve(__dirname,'../../dist'),windows:path.resolve(__dirname,'../frontend')};
+const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.ttf':'font/ttf'};
+const server=http.createServer((req,res)=>{
+ const [platform,...parts]=new URL(req.url,'http://localhost').pathname.split('/').filter(Boolean),root=roots[platform];
+ if(!root){res.writeHead(404);return res.end();}
+ const f=path.resolve(root,parts.join('/')||'index.html');
+ if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);return res.end();}
+ res.setHeader('Content-Type',MIME[path.extname(f)]||'application/octet-stream');res.end(fs.readFileSync(f));
+});
+(async()=>{let browser;try{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,channel:process.env.CHROMIUM_CHANNEL||undefined,args:['--no-sandbox']});
+ for(const platform of ['android','windows']){
+  const mobile=platform==='android',page=await browser.newPage({viewport:mobile?{width:390,height:780}:{width:1150,height:780},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(({mobile,version})=>{
+   if(mobile){window.MementoNative={configuration:()=>JSON.stringify({version,packageName:'com.memento.notes',imeInsets:true,systemDark:false}),setAppearance(){},setSystemBarScrim(){},setDrawerSwipeMode(){},checkForUpdates(){}};return;}
+   let store=JSON.stringify({schema:1,device:'test-device',seq:0,records:{},prefs:{accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
+   window.__TAURI__={core:{invoke:async(name,args)=>{
+    if(name==='desktop_info')return {version,portable:false,googleClientId:null};
+    if(name==='desktop_read')return store;
+    if(name==='desktop_write'){store=args.notebook;return null;}
+    if(name==='desktop_check_updates')return null;
+    if(name==='desktop_auth_present')return false;
+    throw Error('Unexpected test command '+name);
+   }}};
+  },{mobile,version});
+  await page.goto('http://127.0.0.1:'+server.address().port+'/'+platform+'/');
+  if(mobile){await page.locator('#localAccount').click();await page.locator('#foldersBack').click();}
+  await page.locator('#settingsBtn').click();await page.locator('#settingsMenu [data-page=appearance]').click();
+  const select=async(id,label)=>{await page.locator('#'+id+' .settings-dropdown').click();await page.locator('#menuItems').getByRole('button',{name:label,exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#menu').open);};
+  await select('modeChoices','Light');await select('colorChoices','Ruby');
+  assert.equal(await page.locator('body').getAttribute('data-color'),'ruby');
+  const color=key=>page.evaluate(key=>getComputedStyle(document.body).getPropertyValue('--'+key).trim(),key);
+  assert.equal(await color('tint'),'#ffc0c9');
+  const trigger=page.locator('#colorChoices .settings-dropdown'),before=await trigger.boundingBox();
+  assert.equal(await trigger.evaluate(e=>getComputedStyle(e).paddingRight),'16px');
+  await page.locator('#expressiveToggle').check();assert.equal(await color('tint'),'#ffa5b8');assert.deepEqual(await trigger.boundingBox(),before);
+  await page.locator('#expressiveToggle').uncheck();await select('colorChoices','Lilac');assert.equal(await color('tint'),'#c8b9ff');
+  const slider=page.locator('#appZoom');
+  await slider.evaluate(e=>{e.value='125';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));});
+  assert.equal(await page.locator('#zoomValue').textContent(),'125%');
+  const rect=await page.locator('#main').boundingBox();assert.ok(rect.y+rect.height<=781,'zoom must not clip layout');
+  await select('colorChoices','Cobalt');assert.equal(await color('tint'),'#dce2ff');
+  await page.locator('#resetZoom').click();assert.equal(await page.locator('#zoomValue').textContent(),'100%');
+  // New Year snow is static, only shown for the current What’s New popup.
+  await page.locator('#settings .settings-back:visible').click();await page.locator('#settingsMenu [data-page=updates]').click();
+  await page.locator('#whatsNewButton').click();await page.locator('#newYearGreeting').waitFor({state:'visible'});
+  assert.equal(await page.locator('#whatsNewDialog').getAttribute('class').then(x=>x.includes('new-year-edition')),true);
+  assert.equal(await page.locator('.snow-one').evaluate(e=>getComputedStyle(e).animationName),'none');
+  await page.locator('#whatsNewDialog [data-close]').click();
+  await page.evaluate(()=>window.mementoUpdateStatus('Downloading · 45%',true));
+  assert.equal(await page.locator('#updateProgress').getAttribute('aria-valuenow'),'45');
+  assert.equal(await page.locator('#updateProgressFill').getAttribute('width'),'144');
+  assert.deepEqual(errors,[]);
+  await page.close();console.log('PASS '+platform+' palette migration, expressive colors only, dropdown padding/position, global zoom, static New Year snow and progress');
+ }
+} catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();server.close();}})();

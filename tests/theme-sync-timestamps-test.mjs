@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {emptyState,normalizeFont,edit,validateSnapshot,snapshot,cloudReceipt,receiptContains,receiptMatches} from '../dist/model.js';
+import {emptyState,normalizeFont,normalizeColor,normalizeZoom,edit,validateSnapshot,snapshot,cloudReceipt,receiptContains,receiptMatches} from '../dist/model.js';
 const state=emptyState(),note={title:'Example',body:'',folder:'',pinned:false,deleted:false,trashed:false,attachments:[]};
 const original=edit(state,'note','new-note',note);
 assert.equal(original.created,original.updated);
@@ -21,8 +21,8 @@ const script=readFileSync(new URL('../dist/app.js',import.meta.url),'utf8'),html
 const themeCode=script.slice(script.indexOf('let nativeSystemDark;'),script.indexOf('// Local bundled release notes'));
 let dark=false,amoled=false,nativeDark=true,mode='system';
 const stateMock={prefs:{color:'rose',mode}};
-const themeNodes={amoledOption:{},amoledToggle:{}};
-const ctx=vm.createContext({$:id=>themeNodes[id],state:stateMock,normalizeFont,document:{body:{dataset:{},style:{removeProperty(){}},classList:{toggle:(key,value)=>{if(key==='dark')dark=value;if(key==='amoled')amoled=value;}}}},window:{},nativeConfig:()=>({systemDark:nativeDark}),nativeAvailable:()=>true,matchMedia:()=>({matches:false,addEventListener(){}}),syncNativeAppearance(){},publishNativeList(){}});
+const themeNodes={amoledOption:{},amoledToggle:{},expressiveToggle:{},appZoom:{},zoomValue:{},resetZoom:{},zoomPreview:{style:{}}};
+const ctx=vm.createContext({$:id=>themeNodes[id],state:stateMock,normalizeFont,normalizeColor,normalizeZoom,document:{documentElement:{style:{setProperty(){}}},body:{dataset:{},style:{removeProperty(){}},classList:{toggle:(key,value)=>{if(key==='dark')dark=value;if(key==='amoled')amoled=value;}}}},window:{},nativeConfig:()=>({systemDark:nativeDark}),nativeAvailable:()=>true,matchMedia:()=>({matches:false,addEventListener(){}}),syncNativeAppearance(){},publishNativeList(){}});
 vm.runInContext(themeCode,ctx);
 ctx.applyTheme();assert.equal(dark,true);
 ctx.window.mementoSystemThemeChanged(false);assert.equal(dark,false);

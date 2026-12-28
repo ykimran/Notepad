@@ -1,8 +1,10 @@
 import {validateLock,sealNote} from './lock.js';
 export const uid=()=>crypto.randomUUID();
 export const imageWidth=value=>Number.isInteger(value)&&value>=10&&value<=100?value:undefined;
-export const normalizeFont=value=>['system','inter','roboto','lora','dm-mono'].includes(value)?value:'system';
-export const emptyState=()=>({schema:1,device:uid(),seq:0,records:{},prefs:{color:'amber',mode:'system',amoled:false,density:'comfortable',font:'system',preview:'first-line',showNoteStats:true,provider:'none',google:'',dropbox:'',autoSync:true},lastSync:{}});
+export const normalizeFont=value=>['system','roboto','lora','dm-mono','google-sans','google-sans-code','jetbrains-mono','geist'].includes(value)?value:'system';
+export const normalizeColor=value=>({amber:'default',blue:'ocean',green:'sage',purple:'lilac',rose:'ruby'}[value]||(['default','monochrome','paper','sage','ocean','lilac','ruby','cobalt','dynamic'].includes(value)?value:'default'));
+export const normalizeZoom=value=>value!==null&&value!==undefined&&Number.isFinite(Number(value))?Math.min(125,Math.max(85,Math.round(Number(value)/5)*5)):100;
+export const emptyState=()=>({schema:1,device:uid(),seq:0,records:{},prefs:{color:'default',mode:'system',expressive:false,zoom:100,amoled:false,density:'comfortable',font:'system',preview:'first-line',showNoteStats:true,provider:'none',google:'',dropbox:'',autoSync:true},lastSync:{}});
 export const dominates=(a,b)=>Object.keys(b).every(k=>(a[k]||0)>=b[k]);
 export function mergeHeads(a=[],b=[]){
  const byId=new Map();

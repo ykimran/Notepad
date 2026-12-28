@@ -49,7 +49,7 @@ public class NotesHostActivity extends ComponentActivity {
     private static final String DROPBOX_KEY = BuildConfig.DROPBOX_APP_KEY;
     private static final String[] DROPBOX_SCOPES={"files.content.read","files.content.write","files.metadata.read"};
     private static final DbxRequestConfig DBX_CONFIG=DbxRequestConfig.newBuilder("Notepad/0.4").build();
-    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","checklist.js","model.js","lock.js","cloud.js","changelog.js","backup.js","markdown-import.js","marked.esm.js","manifest.webmanifest","icon-192.png","icon-512.png","sidebar-hide.png","sidebar-show.png","sw.js","fonts/dm-mono-italic.ttf","fonts/dm-mono-regular.ttf","fonts/inter-bold-italic.ttf","fonts/inter-bold.ttf","fonts/inter-italic.ttf","fonts/inter-regular.ttf","fonts/lora-bold-italic.ttf","fonts/lora-bold.ttf","fonts/lora-italic.ttf","fonts/lora-regular.ttf","fonts/roboto-bold-italic.ttf","fonts/roboto-bold.ttf","fonts/roboto-italic.ttf","fonts/roboto-regular.ttf"));
+    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","checklist.js","model.js","lock.js","cloud.js","changelog.js","backup.js","markdown-import.js","marked.esm.js","manifest.webmanifest","icon-192.png","icon-512.png","sidebar-hide.png","sidebar-show.png","sw.js","fonts/dm-mono-italic.ttf","fonts/dm-mono-regular.ttf","fonts/lora-bold-italic.ttf","fonts/lora-bold.ttf","fonts/lora-italic.ttf","fonts/lora-regular.ttf","fonts/roboto-bold-italic.ttf","fonts/roboto-bold.ttf","fonts/roboto-italic.ttf","fonts/roboto-regular.ttf","fonts/google-sans-regular.ttf","fonts/google-sans-italic.ttf","fonts/google-sans-bold.ttf","fonts/google-sans-bold-italic.ttf","fonts/google-sans-code-regular.ttf","fonts/google-sans-code-italic.ttf","fonts/google-sans-code-bold.ttf","fonts/google-sans-code-bold-italic.ttf","fonts/jetbrains-mono-regular.ttf","fonts/jetbrains-mono-italic.ttf","fonts/jetbrains-mono-bold.ttf","fonts/jetbrains-mono-bold-italic.ttf","fonts/geist-regular.ttf","fonts/geist-italic.ttf","fonts/geist-bold.ttf","fonts/geist-bold-italic.ttf"));
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private final Map<String,Export> exports=new HashMap<>();
     private static final long MAX_EXPORT=250_000_000;
@@ -234,8 +234,8 @@ public class NotesHostActivity extends ComponentActivity {
         // Ignore target insets during animation (see listener above); follow
         // actual interpolated overlap with a small hysteresis, not a timeout.
         int overlap=keyboard.bottom-bars.bottom;
-        int threshold=imeAnimationDepth==0?0:Math.round(getResources().getDisplayMetrics().density*(imeVisible?1:8));
-        boolean visible=overlap>threshold;
+        int threshold=imeAnimationDepth==0?0:Math.round(getResources().getDisplayMetrics().density*(imeVisible?0:8));
+        boolean visible=imeAnimationDepth>0&&imeVisible||overlap>threshold;
         if(visible!=imeVisible){imeVisible=visible;sendKeyboardVisibility();}
     }
     protected void setNativeMenuBarScrim(float opacity){

@@ -10,11 +10,12 @@ const a=validateSnapshot(snapshot(state)).records['note-1'].heads[0].value.attac
 assert.equal(a[0].width,45);assert.equal(a[1].width,undefined);assert.equal(a[2].width,undefined);assert.equal(imageWidth(10),10);assert.equal(imageWidth(0),undefined);
 const history=createHistory();history.capture(note);const resized={...note,attachments:[{...base,width:70}]};assert.equal(history.undo(resized).attachments[0].width,45);assert.equal(history.redo(note).attachments[0].width,70);
 const source=readFileSync(new URL('../dist/app.js',import.meta.url),'utf8');
-const ctx=vm.createContext({draft:{trashed:false}});
+let nextFrame=0;const frames=new Map();const tick=()=>{const work=[...frames.values()];frames.clear();work.forEach(fn=>fn());};
+const ctx=vm.createContext({draft:{trashed:false},requestAnimationFrame:fn=>{frames.set(++nextFrame,fn);return nextFrame;},cancelAnimationFrame:id=>frames.delete(id)});
 vm.runInContext(source.slice(source.indexOf('function bindResizeHandle('),source.indexOf('\nfunction resizeButton()')),ctx);
 const listeners={},handle={addEventListener:(name,fn)=>listeners[name]=fn,setPointerCapture:()=>{}},img={getBoundingClientRect:()=>({width:200,height:100})},host={clientWidth:400};let previewed=[],committed=[];
 ctx.bindResizeHandle(handle,()=>img,()=>host,()=>50,x=>previewed.push(x),x=>committed.push(x));
 const event=(x,y)=>({isPrimary:true,button:0,pointerId:1,clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});
-listeners.pointerdown(event(0,0));listeners.pointermove(event(80,40));assert.equal(previewed.at(-1),70);assert.equal(committed.length,0);listeners.pointerup(event(80,40));assert.deepEqual(committed,[70]);
+listeners.pointerdown(event(0,0));listeners.pointermove(event(40,20));listeners.pointermove(event(80,40));assert.equal(frames.size,1);assert.equal(previewed.length,0);tick();assert.equal(previewed.at(-1),70);assert.equal(committed.length,0);listeners.pointerup(event(80,40));assert.deepEqual(committed,[70]);
 listeners.pointerdown(event(0,0));listeners.pointermove(event(-80,-40));listeners.pointercancel(event(-80,-40));assert.equal(previewed.at(-1),50);assert.deepEqual(committed,[70]);
 console.log('PASS proportional corner resize, preview/cancel, width validation, backup persistence and undo/redo');

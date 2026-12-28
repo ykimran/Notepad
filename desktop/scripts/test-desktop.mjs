@@ -91,7 +91,7 @@ max.listeners.click();await tick();assert.equal(max.attributes['aria-label'],'Ma
 assert.deepEqual(interactions,['minimize','toggle','toggle','close']);
 const html=readFileSync(new URL('../frontend/index.html',import.meta.url),'utf8');
 const css=readFileSync(new URL('../frontend/desktop.css',import.meta.url),'utf8');
-assert.match(html,/id="desktopTitlebar"/);assert.match(html,/data-tauri-drag-region/);assert.match(css,/height:calc\(100dvh - var\(--desktop-titlebar-height\)\)/);
+assert.match(html,/id="desktopTitlebar"/);assert.match(html,/data-tauri-drag-region/);assert.match(css,/height:calc\(calc\(100dvh \/ var\(--app-zoom,1\)\) - var\(--desktop-titlebar-height\)\)/);
 console.log('PASS themed titlebar markup, window controls, maximize and restore labels');
 
 

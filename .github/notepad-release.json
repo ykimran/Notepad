@@ -1,7 +1,7 @@
 {
-  "tag": "v0.26.0",
-  "title": "Notepad v0.26",
-  "version_code": 32,
+  "tag": "v0.27.0",
+  "title": "Notepad v0.27 \u2014 New Year Edition",
+  "version_code": 33,
   "attempt": 1,
-  "notes": "## What's new\n- Android and Windows: retain only the typed Markdown shortcuts for bulleted lists, numbered lists and horizontal dividers; other formatting remains available through the toolbar.\n- Android and Windows: reliably recognize these shortcuts on new lines, including after checklists, explicit line breaks and inherited text formatting.\n- Android and Windows: Ctrl+B, Ctrl+I and Ctrl+U toggle bold, italic and underline; Ctrl+Z and Ctrl+Y undo and redo edits.\n- Android: main and table formatting bars follow actual keyboard inset animation progress without the previous visibility delay, while retaining stable table selection.\n- Android: clear the Settings gear's lingering touch highlight after returning from Settings.\n\n## Update safely\nInstall over the existing version without uninstalling or clearing data. Export a private full JSON backup before updating. Windows builds are unsigned and may show SmartScreen warnings.\n\nAndroid APK, Windows x64 installer and portable executable, checksums and the updater manifest are included.\n"
+  "notes": "## Happy New Year \u2014 2027\n\n- Android: stabilize keyboard and table formatting-bar visibility through IME animations and selection changes.\n- Android and Windows: origin-aware photo viewer opening and closing and frame-coalesced inline image resizing.\n- Android and Windows: global zoom, live preview and reset; Geist, Google Sans, Google Sans Code and JetBrains Mono bundled offline.\n- Android and Windows: anchored settings dropdowns with consistent chevron spacing.\n- Android and Windows: eight palettes including website-inspired Ruby and Lilac, plus a color-only Material 3 Expressive toggle.\n- Android and Windows: smoother, slower wavy update-download progress and a New Year What's New popup.\n\nInstall over the existing version. Back up notes before updating."
 }

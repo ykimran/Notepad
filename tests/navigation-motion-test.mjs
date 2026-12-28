@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {normalizeFont} from '../dist/model.js';
+import {normalizeFont,normalizeZoom} from '../dist/model.js';
 const s=readFileSync(new URL('../dist/app.js',import.meta.url),'utf8'),html=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8'),css=readFileSync(new URL('../dist/style.css',import.meta.url),'utf8');
 assert.match(html,/<header class="topbar">[^\n]*id="hideFolders"[^\n]*id="syncMini"[^\n]*id="settingsBtn"/);
 assert.match(html,/<div class="pane-heading"><h1>Folders<\/h1><button id="folderAdd"/);
@@ -15,7 +15,7 @@ let open=false,frame=0,posted=0,hidden=0,dismissed=0,pending=new Map(),calls=[];
 const classes=new Set();
 const nodes={main:{dataset:{view:'list'},classList:{contains:c=>classes.has(c)}},search:{value:''},updateBanner:{hidden:true}};
 const native={nativeList(p){posted++;calls.push(JSON.parse(p));},hideNativeList(){hidden++;},dismissNativeMenu(){dismissed++;}};
-const ctx=vm.createContext({syncDrawerGesture(){},nativeListPreview:true,nativeAvailable:()=>false,smallScreen:{matches:true},state:{},normalizeFont,$:id=>nodes[id],document:{body:{dataset:{}},querySelector:()=>open?{}:null},lastRenderedList:[],noteTitle:v=>v.title,conflictLabel:()=>'',noteSummary:v=>v.summary,notePresentation:v=>({hasImage:!!v.hasImage}),selectionKey:n=>n.id+':'+n.rev,nativePageTransition:'forward',window:{MementoNative:native},requestAnimationFrame:f=>{pending.set(++frame,f);return frame;},cancelAnimationFrame:i=>pending.delete(i),getComputedStyle:()=>({getPropertyValue:()=> '#ffffff'}),folder:'all',folderName:()=> 'All Notes',selectionMode:false,selectionKeys:new Set(),trashContents:()=>[]});
+const ctx=vm.createContext({syncDrawerGesture(){},nativeListPreview:true,nativeAvailable:()=>false,smallScreen:{matches:true},state:{},normalizeFont,normalizeZoom,$:id=>nodes[id],document:{body:{dataset:{}},querySelector:()=>open?{}:null},lastRenderedList:[],noteTitle:v=>v.title,conflictLabel:()=>'',noteSummary:v=>v.summary,notePresentation:v=>({hasImage:!!v.hasImage}),selectionKey:n=>n.id+':'+n.rev,nativePageTransition:'forward',window:{MementoNative:native},requestAnimationFrame:f=>{pending.set(++frame,f);return frame;},cancelAnimationFrame:i=>pending.delete(i),getComputedStyle:()=>({getPropertyValue:()=> '#ffffff'}),folder:'all',folderName:()=> 'All Notes',selectionMode:false,selectionKeys:new Set(),trashContents:()=>[]});
 vm.runInContext(source,ctx);
 const tick=()=>{const work=[...pending.values()];pending.clear();work.forEach(f=>f());};
 ctx.publishNativeList();ctx.publishNativeList();assert.equal(pending.size,1);tick();assert.equal(posted,1);assert.equal(calls[0].transition,'forward');
