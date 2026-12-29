@@ -2,6 +2,6 @@
   "tag": "v0.29.0",
   "title": "Notepad v0.29 \u2014 New Year Edition",
   "version_code": 35,
-  "attempt": 1,
+  "attempt": 2,
   "notes": "## Happy New Year \u2014 2027\n\n- Android and Windows: faster first unlock of newly synced locked notes by reusing sync recovery metadata and briefly preparing the recovery key in memory; authentication is still required.\n- Android and Windows: cancelling fingerprint or Windows Hello authentication keeps the note locked without a misleading cloud account warning.\n- Android and Windows: full-viewport image zoom and panning, retaining the origin-aware return animation.\n- Android and Windows: remove Lora, Roboto and JetBrains Mono, use a compact zoom reset icon, highlight selected dropdown rows with theme colors and move the Accent preview beside the palette label.\n- New Year edition: keep the special What's New appearance through January 31, 2027.\n\nInstall over the existing version. Back up notes before updating."
 }
