@@ -18,11 +18,11 @@ const server=http.createServer((req,res)=>{
  const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,channel:process.env.CHROMIUM_CHANNEL||undefined,args:['--no-sandbox']});
  for(const cfg of [
-  {mode:'dark',amoled:false,systemDark:false,dark:true,bg:'#222c22'},
-  {mode:'dark',amoled:true,systemDark:false,dark:true,bg:'#000'},
-  {mode:'light',amoled:false,systemDark:true,dark:false,bg:'#f5f8f2'},
-  {mode:'system',amoled:false,systemDark:true,dark:true,bg:'#222c22'},
-  {mode:'system',amoled:false,systemDark:false,dark:false,bg:'#f5f8f2'}
+  {mode:'dark',amoled:false,systemDark:false,dark:true,bg:'#222c22',font:'lora',expectedFont:'system'},
+  {mode:'dark',amoled:true,systemDark:false,dark:true,bg:'#000',font:'roboto',expectedFont:'system'},
+  {mode:'light',amoled:false,systemDark:true,dark:false,bg:'#f5f8f2',font:'jetbrains-mono',expectedFont:'system'},
+  {mode:'system',amoled:false,systemDark:true,dark:true,bg:'#222c22',font:'geist',expectedFont:'geist'},
+  {mode:'system',amoled:false,systemDark:false,dark:false,bg:'#f5f8f2',font:'google-sans',expectedFont:'google-sans'}
  ]){
   const context=await browser.newContext({viewport:{width:390,height:780},isMobile:true,hasTouch:true,colorScheme:cfg.systemDark?'dark':'light'});
   await context.addInitScript(cfg=>{
@@ -41,7 +41,7 @@ const server=http.createServer((req,res)=>{
   const seed=await context.newPage();await seed.goto(origin+'/seed.html');
   await seed.evaluate(async cfg=>{
    const {emptyState,edit}=await import('/model.js');
-   const state=emptyState();Object.assign(state.prefs,{mode:cfg.mode,amoled:cfg.amoled,color:'green',font:'lora',density:'compact',accountChosen:true,whatsNewVersion:'0.21.1'});
+   const state=emptyState();Object.assign(state.prefs,{mode:cfg.mode,amoled:cfg.amoled,color:'green',font:cfg.font,density:'compact',accountChosen:true,whatsNewVersion:'0.21.1'});
    for(let i=0;i<133;i++)edit(state,'note','note-'+i,{title:'Cold note '+i,body:'Text',folder:'',pinned:false,deleted:false,trashed:false,attachments:[]});
    await new Promise((resolve,reject)=>{const req=indexedDB.open('memento-notes',1);req.onupgradeneeded=()=>req.result.createObjectStore('state');req.onsuccess=()=>{const tx=req.result.transaction('state','readwrite');tx.objectStore('state').put(state,'main');tx.oncomplete=()=>{req.result.close();resolve();};tx.onerror=reject;};req.onerror=reject;});
   },cfg);await seed.close();
@@ -50,7 +50,7 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>document.documentElement.classList.contains('startup-pending')&&getComputedStyle(document.querySelector('main')).visibility==='hidden');
   assert.equal(await page.locator('#noteCount').textContent(),'');
   await page.waitForFunction(()=>window.calls.some(c=>c.ready));
-  assert.deepEqual(await page.evaluate(()=>calls.find(c=>c.ready)),{ready:true,count:'133 notes',rows:133,font:'lora'});
+  assert.deepEqual(await page.evaluate(()=>calls.find(c=>c.ready)),{ready:true,count:'133 notes',rows:133,font:cfg.expectedFont});
   assert.equal(await page.locator('body').getAttribute('data-color'),'sage');
   assert.equal(await page.locator('body').getAttribute('data-density'),'compact');
   assert.deepEqual(await page.evaluate(()=>calls.filter(c=>'bg' in c)),[{bg:cfg.bg,dark:cfg.dark}]);
@@ -82,7 +82,7 @@ const server=http.createServer((req,res)=>{
 
   await page.touchscreen.tap(380,400);await page.waitForFunction(()=>document.querySelector('#main').dataset.view==='list'&&!document.querySelector('#main').classList.contains('drawer-closing'));
   const frames=await page.evaluate(()=>window.frames);assert.ok(frames.length);
-  for(const frame of frames)assert.deepEqual(frame,{count:'133 notes',dark:cfg.dark,font:'lora',color:'sage'});
+  for(const frame of frames)assert.deepEqual(frame,{count:'133 notes',dark:cfg.dark,font:cfg.expectedFont,color:'sage'});
   // Verify progress uses an accessible bar, not visible percentages.
   await page.evaluate(()=>window.mementoUpdateStatus('Downloading v0.21.2 · 40%',true));
   assert.equal(await page.locator('#updateProgress').getAttribute('aria-valuenow'),'40');
