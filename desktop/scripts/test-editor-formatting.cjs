@@ -264,7 +264,11 @@ async function exercise(browser,platform){
   const photoScale=()=>page.locator('#previewPhoto').evaluate(e=>Number(e.style.getPropertyValue('--photo-zoom')));
   await page.waitForFunction(()=>Number(document.querySelector('#previewPhoto').style.getPropertyValue('--photo-zoom'))>1.2);
   assert.ok(await photoScale()>1.2);
-  if(!mobile){await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx+25,cy+15);await page.mouse.up();assert.ok(await page.locator('#previewPhoto').evaluate(e=>parseFloat(e.style.getPropertyValue('--photo-x'))>0));}
+  assert.ok(box.width>=await page.evaluate(()=>innerWidth)-2,'the pan viewport covers the app width');
+  assert.ok(box.height>=await page.evaluate(()=>innerHeight)-2,'the pan viewport covers the app height');
+  const fitted=await page.locator('#photoFrame').boundingBox();assert.ok(fitted.width<box.width,'fit frame is smaller than the panning viewport');
+  assert.ok((await page.locator('#previewPhoto').boundingBox()).width>fitted.width,'zoom expands outside fit frame');
+  if(!mobile){await page.mouse.wheel(0,-1000);await page.waitForFunction(()=>Number(document.querySelector('#previewPhoto').style.getPropertyValue('--photo-zoom'))===5);await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx+25,cy+15);await page.mouse.up();assert.ok(await page.locator('#previewPhoto').evaluate(e=>parseFloat(e.style.getPropertyValue('--photo-x'))>0));}
   await page.keyboard.press('Escape');await page.locator('#photoViewer').waitFor({state:'hidden'});
   await page.locator('.photo-open').click();await page.locator('#photoViewer').waitFor({state:'visible'});
   assert.equal(await photoScale(),1,'reopening resets preview zoom');
@@ -273,12 +277,16 @@ async function exercise(browser,platform){
   if(mobile){await stage.tap();await stage.tap();}else await stage.click();
   await page.waitForFunction(()=>Number(document.querySelector('#previewPhoto').style.getPropertyValue('--photo-zoom'))===1);
   await page.keyboard.press('Escape');await page.locator('#photoViewer').waitFor({state:'hidden'});
+  await page.locator('.photo-open').click();await page.locator('#photoViewer').waitFor({state:'visible'});
+  // A blank-space tap still dismisses the full viewport at fit zoom.
+  if(mobile)await stage.tap({position:{x:5,y:5}});else await stage.click({position:{x:5,y:5}});
+  await page.locator('#photoViewer').waitFor({state:'hidden'});
   // Sample the actual animation one millisecond before the atomic handoff.
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.locator('.photo-open').click();await page.waitForFunction(()=>document.querySelector('#photoTint').style.opacity==='1');
   const end=await page.evaluate(()=>{
    window.mementoBack();
-   const stage=document.querySelector('#photoStage'),tint=document.querySelector('#photoTint'),source=document.querySelector('.photo-open img');
+   const stage=document.querySelector('#photoFrame'),tint=document.querySelector('#photoTint'),source=document.querySelector('.photo-open img');
    const animations=[...stage.getAnimations(),...tint.getAnimations()];
    for(const a of animations){a.pause();a.currentTime=Number(a.effect.getTiming().duration)-1;}
    const r=stage.getBoundingClientRect(),o=source.getBoundingClientRect(),opacity=Number(getComputedStyle(tint).opacity);

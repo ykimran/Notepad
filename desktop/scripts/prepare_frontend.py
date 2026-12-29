@@ -143,7 +143,7 @@ async function nativeUnlock(method,id,salt,secret){
 function forgetNativeUnlock(id,salt){void desktop.forgetNoteUnlock(id,salt).catch(()=>{});}
 async function rememberLegacyRecovery(){} // Legacy passwords are converted on successful enrollment.
 ''')
-s=replacement(s,"nativeNoteLock()&&window.MementoNative.hasNoteUnlock(note.id,salt)","await desktop.hasNoteUnlock(note.id,salt)")
+s=replacement(s,"nativeNoteLock()&&window.MementoNative.hasNoteUnlock(note.id,note.value.lock.salt)","await desktop.hasNoteUnlock(note.id,note.value.lock.salt)")
 s=s.replace("Set up a fingerprint in Android Settings first.","Set up Windows Hello (PIN or fingerprint) in Windows Settings first.").replace("Fingerprint authentication failed. Try again.","Windows Hello authentication failed. Try again.").replace("Could not set fingerprint lock.","Could not set Windows Hello lock.")
 s=replacement(s,"   if(!nativeAccountRecovery())throw Error('Update the Android app to use account recovery.');","")
 s=replacement(s,"    if(known.has(name)||!window.MementoNative.hasNoteRecovery(n.id,salt))continue;\n    const token=window.MementoNative.noteRecoveryForSync(n.id,salt);\n    if(!isRecoveryKey(token))throw Error('Could not read a local recovery key.');\n    await cloudWriteRecovery(p,salt,token,files);known.add(name);","    if(known.has(name))continue;\n    if(await cloudWriteDesktopNoteRecovery(p,n.id,salt))known.add(name);\n    verify();")

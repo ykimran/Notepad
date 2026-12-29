@@ -216,7 +216,7 @@ private val LocalNotebookFont=compositionLocalOf<FontFamily> { FontFamily.Defaul
 @Composable private fun notebookFont(id:String):FontFamily {
     val assets=LocalContext.current.assets
     return remember(id,assets) {
-        if(id !in setOf("roboto","lora","dm-mono","google-sans","google-sans-code","jetbrains-mono","geist")) FontFamily.Default
+        if(id !in setOf("dm-mono","google-sans","google-sans-code","geist")) FontFamily.Default
         else runCatching {
             val faces=mutableListOf(
                 Font(path="fonts/$id-regular.ttf",assetManager=assets,weight=FontWeight.Normal),

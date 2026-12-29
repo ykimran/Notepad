@@ -109,7 +109,7 @@ const server=http.createServer((req,res)=>{
   await page.locator('.photo-attachment img').waitFor();
   assert.equal(await page.locator('.attachment-card').count(),0);
   await page.locator('.photo-open').click();await page.locator('#photoViewer[open]').waitFor();
-  await page.locator('#photoViewer [data-close]').click();
+  await page.evaluate(()=>window.mementoBack());await page.locator('#photoViewer').waitFor({state:'hidden'});
   await page.getByRole('button',{name:'Remove photo'}).click();assert.equal(await page.locator('.photo-attachment').count(),0);
   await page.locator('#undo').click();await page.locator('.photo-attachment img').waitFor();
   await page.locator('#redo').click();assert.equal(await page.locator('.photo-attachment').count(),0);

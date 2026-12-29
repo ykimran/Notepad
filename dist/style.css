@@ -128,11 +128,12 @@ body[data-android=true] .photo-open img{max-height:var(--photo-height-limit,calc
 .attachment-action{display:grid;place-items:center;width:40px;height:40px;color:var(--accent);border-radius:10px}
 .attachment-action.danger{color:var(--danger)}
 .attachment-action svg{width:19px;height:19px}
-#photoViewer{width:max-content;height:fit-content;min-width:52px;min-height:52px;max-width:calc(calc(100vw / var(--app-zoom,1)) - 28px);padding:8px;overflow:hidden;max-height:calc(90dvh / var(--app-zoom,1));position:fixed;inset:0;margin:auto;border-radius:16px}
-#photoStage{position:relative;overflow:hidden;border-radius:9px;touch-action:none;overscroll-behavior:contain;line-height:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:zoom-in}
+#photoViewer{width:calc(100vw / var(--app-zoom,1));height:calc(100dvh / var(--app-zoom,1));max-width:none;max-height:none;min-width:0;min-height:0;padding:0;border:0;overflow:hidden;position:fixed;inset:0;margin:0;border-radius:0}
+#photoStage{position:relative;display:grid;place-items:center;width:100%;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:contain;line-height:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:zoom-in}
 #photoStage.zoomed{cursor:zoom-out}
+#photoFrame{width:max-content;height:max-content;max-width:100%;max-height:100%;border-radius:9px;transform-origin:center}
 #photoStage.panning{cursor:grabbing}
-#previewPhoto{display:block;width:auto;height:auto;max-width:min(878px,calc(calc(100vw / var(--app-zoom,1)) - 46px));max-height:calc(calc(90dvh / var(--app-zoom,1)) - 20px);object-fit:contain;margin:auto;border-radius:0;transform-origin:center;transform:translate3d(var(--photo-x,0px),var(--photo-y,0px),0) scale(var(--photo-zoom,1));-webkit-user-drag:none}
+#previewPhoto{display:block;width:auto;height:auto;max-width:min(878px,calc(calc(100vw / var(--app-zoom,1)) - 46px));max-height:calc(calc(90dvh / var(--app-zoom,1)) - 20px);object-fit:contain;margin:auto;border-radius:inherit;transform-origin:center;transform:translate3d(var(--photo-x,0px),var(--photo-y,0px),0) scale(var(--photo-zoom,1));-webkit-user-drag:none}
 #tools{gap:2px}
 #tools>button{min-width:40px;flex:1;padding:4px}
 #tools .history-actions{display:flex;gap:1px;margin-left:auto;flex-shrink:0}
@@ -409,18 +410,8 @@ body[data-density=compact] .note-open{padding-block:7px}
 @media(hover:none),(pointer:coarse){#foldersBack:hover:not(:disabled),#back:hover:not(:disabled),#settings .settings-back:hover:not(:disabled){background:transparent}#foldersBack:active:not(:disabled),#back:active:not(:disabled),#settings .settings-back:active:not(:disabled){background:var(--hover)}}
 
 /* Fonts are packaged locally; system typography remains the default. */
-@font-face{font-family:'Notepad Roboto';src:url('./fonts/roboto-regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:'Notepad Roboto';src:url('./fonts/roboto-italic.ttf') format('truetype');font-weight:400;font-style:italic;font-display:swap}
-@font-face{font-family:'Notepad Roboto';src:url('./fonts/roboto-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
-@font-face{font-family:'Notepad Roboto';src:url('./fonts/roboto-bold-italic.ttf') format('truetype');font-weight:700;font-style:italic;font-display:swap}
-@font-face{font-family:'Notepad Lora';src:url('./fonts/lora-regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:'Notepad Lora';src:url('./fonts/lora-italic.ttf') format('truetype');font-weight:400;font-style:italic;font-display:swap}
-@font-face{font-family:'Notepad Lora';src:url('./fonts/lora-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
-@font-face{font-family:'Notepad Lora';src:url('./fonts/lora-bold-italic.ttf') format('truetype');font-weight:700;font-style:italic;font-display:swap}
 @font-face{font-family:'Notepad DM Mono';src:url('./fonts/dm-mono-regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:'Notepad DM Mono';src:url('./fonts/dm-mono-italic.ttf') format('truetype');font-weight:400;font-style:italic;font-display:swap}
-body[data-font=roboto]{font-family:'Notepad Roboto',system-ui,sans-serif}
-body[data-font=lora]{font-family:'Notepad Lora',serif}
 body[data-font=dm-mono]{font-family:'Notepad DM Mono',ui-monospace,monospace}
 .font-preview{font-size:15px;margin:0;color:var(--muted);line-height:1.5}
 
@@ -492,6 +483,7 @@ body[data-density=compact] #notes .note-row.title-only .note-open{padding-block:
 #menu.editor-action-menu #menuItems{display:flex;flex-direction:column;gap:0}
 #menu.editor-action-menu #menuItems button{min-height:46px;justify-content:flex-start;padding:10px 12px;border-radius:10px;white-space:normal;font-weight:500}
 #menu.editor-action-menu #menuItems button svg{width:21px;height:21px;flex:none}
+#menu #menuItems button[aria-pressed=true].settings-option,#menu #menuItems button[aria-pressed=true].settings-option:hover:not(:disabled){background:var(--tint);color:var(--on-tint)}
 #menu.editor-action-menu .dialog-head button{display:none}
 
 /* Touch devices can retain :hover after a tap; only formatting state gets a fill. */
@@ -580,11 +572,6 @@ body[data-font=google-sans]{font-family:'Notepad Google Sans',system-ui,sans-ser
 @font-face{font-family:'Notepad Google Sans Code';src:url('./fonts/google-sans-code-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
 @font-face{font-family:'Notepad Google Sans Code';src:url('./fonts/google-sans-code-bold-italic.ttf') format('truetype');font-weight:700;font-style:italic;font-display:swap}
 body[data-font=google-sans-code]{font-family:'Notepad Google Sans Code',ui-monospace,monospace}
-@font-face{font-family:'Notepad JetBrains Mono';src:url('./fonts/jetbrains-mono-regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:'Notepad JetBrains Mono';src:url('./fonts/jetbrains-mono-italic.ttf') format('truetype');font-weight:400;font-style:italic;font-display:swap}
-@font-face{font-family:'Notepad JetBrains Mono';src:url('./fonts/jetbrains-mono-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
-@font-face{font-family:'Notepad JetBrains Mono';src:url('./fonts/jetbrains-mono-bold-italic.ttf') format('truetype');font-weight:700;font-style:italic;font-display:swap}
-body[data-font=jetbrains-mono]{font-family:'Notepad JetBrains Mono',ui-monospace,monospace}
 @font-face{font-family:'Notepad Geist';src:url('./fonts/geist-regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:'Notepad Geist';src:url('./fonts/geist-italic.ttf') format('truetype');font-weight:400;font-style:italic;font-display:swap}
 @font-face{font-family:'Notepad Geist';src:url('./fonts/geist-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
@@ -595,17 +582,20 @@ body[data-font=geist]{font-family:'Notepad Geist',system-ui,sans-serif}
 #settings .settings-dropdown .dropdown-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #settings .settings-dropdown svg{width:16px;height:16px;transform:rotate(-90deg);color:var(--muted)}
 #settings .settings-choices .settings-dropdown{width:100%}
-#settings .palette-preview{display:flex;align-items:center;gap:8px;min-height:54px;width:100%;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-.palette-preview-surface{flex:1;padding:8px;border-radius:8px;background:var(--paper);color:var(--ink)}
-.palette-preview-accent{padding:8px;border-radius:8px;background:var(--tint);color:var(--on-tint)}
+#settings .palette-label-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+#settings .palette-label-row .settings-field-label{margin:0}
+.palette-preview-accent{padding:4px 10px;border-radius:8px;font-size:13px;background:var(--tint);color:var(--on-tint)}
 #settings .zoom-setting{width:100%;display:flex;flex-direction:column;gap:8px}
-#settings .zoom-setting label{justify-content:space-between;min-height:28px}
+#settings .zoom-heading{display:flex;align-items:center;gap:8px;width:100%}
+#settings .zoom-heading label{flex:1;min-height:28px;width:auto}
+#settings #zoomValue{font-variant-numeric:tabular-nums}
+#settings #resetZoom{min-width:36px;min-height:36px;padding:8px;border-radius:10px}
+#settings #resetZoom svg{width:17px;height:17px}
 #settings #appZoom{width:100%;accent-color:var(--accent);margin:0;min-height:28px}
-#photoViewer{background:transparent;border-color:transparent;box-shadow:none;overflow:visible;isolation:isolate}
+#photoViewer{background:transparent;border-color:transparent;box-shadow:none;isolation:isolate}
 #photoViewer[open]{animation:none;transition:none;opacity:1;transform:none}
 #photoViewer::backdrop,#photoViewer[open]::backdrop{background:transparent;opacity:0;transition:none}
 #photoTint{position:fixed;inset:0;background:#10151070;opacity:0;z-index:-1;pointer-events:none}
-#photoStage{transform-origin:center;will-change:transform}
 .photo-preview-origin{visibility:hidden!important}
 #photoViewer.photo-closing{pointer-events:none}
 #updateProgressFill{width:var(--download-end,0px);transition:width 380ms cubic-bezier(.2,.7,.2,1)}

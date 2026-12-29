@@ -6,10 +6,11 @@ const html=read('dist/index.html'),css=read('dist/style.css'),app=read('dist/app
 const native=read('android/app/src/nativePreview/java/com/memento/notes/MainActivity.kt');
 const host=read('android/app/src/main/java/com/memento/notes/NotesHostActivity.java');
 const choices=Array.from(html.match(/<select id="font">([^]*?)<\/select>/)[1].matchAll(/<option value="([^"]+)">/g),m=>m[1]);
-assert.deepEqual(choices,['system','google-sans','geist','roboto','lora','dm-mono','jetbrains-mono','google-sans-code']);
+assert.deepEqual(choices,['system','google-sans','geist','dm-mono','google-sans-code']);
 assert.equal(emptyState().prefs.font,'system');
 for(const choice of choices){assert.equal(normalizeFont(choice),choice);}
 assert.equal(normalizeFont(undefined),'system');assert.equal(normalizeFont('../../private'),'system');
+for(const removed of ['lora','roboto','jetbrains-mono']){assert.equal(normalizeFont(removed),'system');assert.ok(!readdirSync(new URL('../dist/fonts/',import.meta.url)).some(f=>f.startsWith(removed+'-')));assert.ok(!css.includes('body[data-font='+removed+']'));assert.ok(!sw.includes('fonts/'+removed+'-'));assert.ok(!host.includes('fonts/'+removed+'-'));}
 const state=emptyState();state.prefs.font='lora';assert.equal(snapshot(state).prefs,undefined);
 for(const family of choices.slice(1)){
  assert.ok(css.includes('body[data-font='+family+']'));
@@ -23,4 +24,4 @@ for(const family of choices.slice(1)){
 assert.match(app,/state\.prefs\.font=normalizeFont/);
 assert.match(native,/CompositionLocalProvider\(LocalNotebookFont provides notebookFont\(current\.font\),LocalDensity provides Density\(/);
 assert.match(host,/asset\.endsWith\("\.ttf"\)\?"font\/ttf"/);
-console.log('PASS eight offline font choices, defaults, licenses, all font assets, and Android/Windows parity');
+console.log('PASS five offline font choices, defaults, licenses, all font assets, and Android/Windows parity');

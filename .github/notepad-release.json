@@ -1,7 +1,7 @@
 {
-  "tag": "v0.28.0",
-  "title": "Notepad v0.28 \u2014 New Year Edition",
-  "version_code": 34,
+  "tag": "v0.29.0",
+  "title": "Notepad v0.29 \u2014 New Year Edition",
+  "version_code": 35,
   "attempt": 1,
-  "notes": "## Happy New Year \u2014 2027\n\n- Android and Windows: Markdown callouts with semantic colors, titles, aliases and collapsible content; ==highlight== renders as highlighted text.\n- Android and Windows: image previews close to the exact image bounds with the background tint synchronized throughout the transition.\n- Android: double-tap an image preview to zoom; Windows: click to zoom, click again to fit, with zoom-in and zoom-out cursors.\n- Android and Windows: return to the previous scroll position in All Notes or a folder when closing a note.\n- New Year edition: a thicker static snow cap and the special What's New appearance through January 31, 2027.\n\nInstall over the existing version. Back up notes before updating."
+  "notes": "## Happy New Year \u2014 2027\n\n- Android and Windows: faster first unlock of newly synced locked notes by reusing sync recovery metadata and briefly preparing the recovery key in memory; authentication is still required.\n- Android and Windows: cancelling fingerprint or Windows Hello authentication keeps the note locked without a misleading cloud account warning.\n- Android and Windows: full-viewport image zoom and panning, retaining the origin-aware return animation.\n- Android and Windows: remove Lora, Roboto and JetBrains Mono, use a compact zoom reset icon, highlight selected dropdown rows with theme colors and move the Accent preview beside the palette label.\n- New Year edition: keep the special What's New appearance through January 31, 2027.\n\nInstall over the existing version. Back up notes before updating."
 }

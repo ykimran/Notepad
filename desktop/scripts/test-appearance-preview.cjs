@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
-const version='0.28.0';
+const version='0.29.0';
 const roots={android:path.resolve(__dirname,'../../dist'),windows:path.resolve(__dirname,'../frontend')};
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.ttf':'font/ttf'};
 const server=http.createServer((req,res)=>{
@@ -32,7 +32,19 @@ const server=http.createServer((req,res)=>{
   await page.goto('http://127.0.0.1:'+server.address().port+'/'+platform+'/');
   if(mobile){await page.locator('#localAccount').click();await page.locator('#foldersBack').click();}
   await page.locator('#settingsBtn').click();await page.locator('#settingsMenu [data-page=appearance]').click();
-  const select=async(id,label)=>{await page.locator('#'+id+' .settings-dropdown').click();await page.locator('#menuItems').getByRole('button',{name:label,exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#menu').open);};
+  const select=async(id,label)=>{
+   await page.locator('#'+id+' .settings-dropdown').click();
+   const chosen=page.locator('#menuItems button.settings-option[aria-pressed=true]');
+   assert.equal(await chosen.count(),1,'exactly one selected settings row');
+   assert.equal(await page.locator('#menuItems svg').count(),0,'no check icon or indented text');
+   assert.ok(await chosen.evaluate(e=>getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)'));
+   await page.locator('#menuItems').getByRole('button',{name:label,exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#menu').open);
+  };
+  assert.equal(await page.locator('#font option').count(),5);
+  assert.equal(await page.locator('.palette-preview-surface').count(),0);
+  assert.equal(await page.locator('.palette-label-row .palette-preview-accent').textContent(),'Accent');
+  assert.equal(await page.locator('#resetZoom svg use').getAttribute('href'),'#i-rotate-ccw');
+  assert.equal(await page.locator('#resetZoom').isDisabled(),true);
   await select('modeChoices','Light');await select('colorChoices','Ruby');
   assert.equal(await page.locator('body').getAttribute('data-color'),'ruby');
   const color=key=>page.evaluate(key=>getComputedStyle(document.body).getPropertyValue('--'+key).trim(),key);

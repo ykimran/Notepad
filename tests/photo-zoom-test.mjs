@@ -19,7 +19,8 @@ stageEvents.pointerdown(touch(2,100,100));stageEvents.pointerdown(touch(3,200,10
 stageEvents.pointerup(touch(2,50,100));stageEvents.pointermove(touch(3,270,120));assert.equal(x(),20);assert.equal(y(),20);stageEvents.pointercancel(touch(3,270,120));assert.ok(!classes.has('panning'));
 zoom.reset();assert.equal(scale(),1);assert.equal(x(),0);assert.equal(y(),0);assert.ok(!classes.has('zoomed'));assert.equal(capture.size,0);
 wheel(-Math.log(2)/.0025,225,100);assert.ok(Math.abs(scale()-2)<.00001);assert.ok(Math.abs(x()+75)<.00001,'wheel anchors to cursor');
-assert.match(css,/#photoStage\{[^}]*overflow:hidden[^}]*touch-action:none/);
+assert.match(css,/#photoStage\{[^}]*width:100%;height:100%;overflow:hidden[^}]*touch-action:none/);
+assert.match(css,/#photoFrame\{[^}]*width:max-content/);
 assert.match(css,/#previewPhoto\{[^}]*transform:translate3d\(/);
 assert.match(app,/function showPhoto\(a,origin=null\)\{\s*photoZoom.reset\(\)/);
 console.log('PASS preview wheel/pinch zoom, anchor preservation, pan bounds, cancel and reopen reset');
@@ -30,7 +31,7 @@ zoom.reset();tap('mouse',10,225,100);assert.equal(scale(),2.5);assert.ok(x()<0);
 tap('touch',12,150,100);assert.equal(scale(),1);tap('touch',13,150,100);assert.equal(scale(),2.5);
 tap('touch',14,150,100);tap('touch',15,150,100);assert.equal(scale(),1);
 tap('mouse',16,150,100);stageEvents.pointerdown(pointer('pointerdown','mouse',17,150,100));stageEvents.pointermove(pointer('pointermove','mouse',17,185,120));stageEvents.pointerup(pointer('pointerup','mouse',17,185,120));assert.equal(scale(),2.5,'panning must never toggle click zoom');
-const geometry=vm.createContext({photoOrigin:{isConnected:true,getBoundingClientRect:()=>({left:55,top:70,width:110,height:88})},photoStage:{currentCSSZoom:1.25,getBoundingClientRect:()=>({left:100,top:200,width:220,height:176})},getComputedStyle:()=>({borderTopLeftRadius:'12px'})});
+const geometry=vm.createContext({photoOrigin:{isConnected:true,getBoundingClientRect:()=>({left:55,top:70,width:110,height:88})},photoFrame:{currentCSSZoom:1.25,getBoundingClientRect:()=>({left:100,top:200,width:220,height:176})},getComputedStyle:()=>({borderTopLeftRadius:'12px'})});
 vm.runInContext(app.slice(app.indexOf('function photoTransform()'),app.indexOf('function stopPhotoAnimations()')),geometry);
 assert.equal(geometry.photoTransform().transform,'translate(-80px,-139.2px) scale(0.5,0.5)');
 assert.equal(geometry.photoTransform().borderRadius,'24px / 24px');

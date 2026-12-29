@@ -2,6 +2,17 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.29",
+  "date": "2026-12-29",
+  "notes": [
+    "Android and Windows: faster first unlock of newly synced locked notes by reusing sync recovery metadata and briefly preparing the recovery key in memory; authentication is still required.",
+    "Android and Windows: cancelling fingerprint or Windows Hello authentication keeps the note locked without a misleading cloud account warning.",
+    "Android and Windows: full-viewport image zoom and panning, retaining the origin-aware return animation.",
+    "Android and Windows: remove Lora, Roboto and JetBrains Mono, use a compact zoom reset icon, highlight selected dropdown rows with theme colors and move the Accent preview beside the palette label.",
+    "New Year edition: keep the special What's New appearance through January 31, 2027."
+  ]
+},
+{
   "tag": "v0.28",
   "date": "2026-12-29",
   "notes": [
@@ -389,6 +400,11 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.29.0':[
+  {icon:'lock',title:'Unlock with less waiting',description:'Newly synced protected notes prepare recovery during sync. Cancelling fingerprint or Windows Hello leaves the note locked without a cloud warning.'},
+  {icon:'image',title:'More room to zoom',description:'Zoom and pan across the whole photo viewer instead of the original image box.'},
+  {icon:'palette',title:'Cleaner appearance settings',description:'Tonal dropdown selections, a compact reset icon and a simpler accent preview. Five focused font choices.'}
+ ],
  '0.28.0':[
   {icon:'highlight',title:'More expressive notes',description:'Type ==highlight== or use Obsidian-compatible callouts with colored titles and collapsible sections.'},
   {icon:'image',title:'A seamless photo preview',description:'Zoom with a double-tap on Android or a click on Windows. Images return to their exact position as the tint fades.'},
