@@ -45,11 +45,11 @@ import javax.crypto.spec.GCMParameterSpec;
 public class NotesHostActivity extends ComponentActivity {
     private static final String ORIGIN = "https://appassets.androidplatform.net/";
     private static final String DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
-    private static final int GOOGLE_REQUEST=301, PICK_FILE=302, SAVE_FILE=303;
+    private static final int GOOGLE_REQUEST=301, PICK_FILE=302, SAVE_FILE=303, BACKUP_DIRECTORY=304;
     private static final String DROPBOX_KEY = BuildConfig.DROPBOX_APP_KEY;
     private static final String[] DROPBOX_SCOPES={"files.content.read","files.content.write","files.metadata.read"};
     private static final DbxRequestConfig DBX_CONFIG=DbxRequestConfig.newBuilder("Notepad/0.4").build();
-    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","checklist.js","model.js","lock.js","cloud.js","changelog.js","backup.js","markdown-import.js","markdown-format.js","marked.esm.js","manifest.webmanifest","icon-192.png","icon-512.png","sidebar-hide.png","sidebar-show.png","sw.js","fonts/dm-mono-italic.ttf","fonts/dm-mono-regular.ttf","fonts/google-sans-regular.ttf","fonts/google-sans-italic.ttf","fonts/google-sans-bold.ttf","fonts/google-sans-bold-italic.ttf","fonts/google-sans-code-regular.ttf","fonts/google-sans-code-italic.ttf","fonts/google-sans-code-bold.ttf","fonts/google-sans-code-bold-italic.ttf","fonts/geist-regular.ttf","fonts/geist-italic.ttf","fonts/geist-bold.ttf","fonts/geist-bold-italic.ttf"));
+    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","checklist.js","model.js","lock.js","cloud.js","changelog.js","backup.js","backup-store.js","markdown-import.js","markdown-format.js","marked.esm.js","manifest.webmanifest","icon-192.png","icon-512.png","sidebar-hide.png","sidebar-show.png","sw.js","fonts/dm-mono-italic.ttf","fonts/dm-mono-regular.ttf","fonts/google-sans-regular.ttf","fonts/google-sans-italic.ttf","fonts/google-sans-bold.ttf","fonts/google-sans-bold-italic.ttf","fonts/google-sans-code-regular.ttf","fonts/google-sans-code-italic.ttf","fonts/google-sans-code-bold.ttf","fonts/google-sans-code-bold-italic.ttf","fonts/geist-regular.ttf","fonts/geist-italic.ttf","fonts/geist-bold.ttf","fonts/geist-bold-italic.ttf"));
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private final Map<String,Export> exports=new HashMap<>();
     private static final long MAX_EXPORT=250_000_000;
@@ -419,7 +419,65 @@ public class NotesHostActivity extends ComponentActivity {
     }
     void setNotebookForeground(boolean active){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoForeground?.("+active+")",null);}
     void appLockStatus(boolean enabled,String message){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoAppLockStatus?.("+enabled+","+JSONObject.quote(message)+")",null);}
+    boolean canShowFingerprintDialog(){return web!=null&&!isFinishing()&&!isDestroyed()&&startupRevealed&&(appLock==null||!appLock.locked());}
+    void fingerprintDialog(String title,String message){
+        if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoFingerprintDialog?.("+(title==null?"null":JSONObject.quote(title))+","+JSONObject.quote(message)+")",null);
+    }
+    private String backupLocation(){
+        try{
+            String path=prefs.getString("backup.tree",""),token=prefs.getString("backup.tree.token","");
+            JSONObject result=new JSONObject();result.put("id",token);result.put("label",path.isEmpty()?"":android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(path)));return result.toString();
+        }catch(Exception e){return "{}";}
+    }
+    private void backupLocationChanged(){
+        if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoBackupLocationChanged?.("+backupLocation()+")",null);
+    }
+    private static boolean backupFileName(String name){
+        return name!=null&&name.length()<=140&&name.matches("notepad-backup-[a-zA-Z0-9-]+\\.json");
+    }
     private class Bridge {
+        @JavascriptInterface public String getBackupLocation(){return backupLocation();}
+        @JavascriptInterface public void chooseBackupLocation(){
+            runOnUiThread(()->{
+                try{Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(intent,BACKUP_DIRECTORY);}
+                catch(Exception e){Toast.makeText(NotesHostActivity.this,"No folder picker available.",Toast.LENGTH_SHORT).show();backupLocationChanged();}
+            });
+        }
+        @JavascriptInterface public void clearBackupLocation(){prefs.edit().remove("backup.tree").remove("backup.tree.token").apply();runOnUiThread(NotesHostActivity.this::backupLocationChanged);}
+        @JavascriptInterface public synchronized boolean finishBackupExport(String id,String locationToken){
+            Export e=exports.remove(id);if(e==null)return false;Uri dest=null;
+            try{
+                String path=prefs.getString("backup.tree",""),token=prefs.getString("backup.tree.token","");
+                if(path.isEmpty()||!token.equals(locationToken)||!backupFileName(e.name))return false;
+                Uri tree=Uri.parse(path),parent=android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,android.provider.DocumentsContract.getTreeDocumentId(tree));
+                dest=android.provider.DocumentsContract.createDocument(getContentResolver(),parent,"application/json",e.name);
+                if(dest==null)return false;
+                try(InputStream in=new FileInputStream(e.file);OutputStream out=getContentResolver().openOutputStream(dest,"w")){
+                    if(out==null)throw new IOException();byte[] buffer=new byte[64*1024];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+                }
+                return true;
+            }catch(Exception ex){if(dest!=null)try{android.provider.DocumentsContract.deleteDocument(getContentResolver(),dest);}catch(Exception ignored){}return false;}
+            finally{e.file.delete();}
+        }
+        @JavascriptInterface public boolean removeBackupCopy(String name,String locationToken){
+            if(!backupFileName(name)||!locationToken.equals(prefs.getString("backup.tree.token","")))return false;
+            try{
+                Uri tree=Uri.parse(prefs.getString("backup.tree","")),children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree,android.provider.DocumentsContract.getTreeDocumentId(tree));
+                String[] columns={android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME};
+                try(android.database.Cursor c=getContentResolver().query(children,columns,null,null,null)){
+                    if(c==null)return false;
+                    while(c.moveToNext())if(name.equals(c.getString(1)))return android.provider.DocumentsContract.deleteDocument(getContentResolver(),android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,c.getString(0)));
+                    return true;
+                }
+            }catch(Exception e){return false;}
+        }
+        @JavascriptInterface public void cancelFingerprintDialog(){runOnUiThread(()->noteVault.cancelCustomFingerprint());}
+        @JavascriptInterface public void useSystemFingerprint(){runOnUiThread(()->noteVault.useSystemFingerprint());}
+        @JavascriptInterface public boolean customFingerprintEnabled(){return noteVault!=null&&noteVault.customFingerprintEnabled();}
+        @JavascriptInterface public boolean biometricPrewarmEnabled(){return noteVault!=null&&noteVault.prewarmEnabled();}
+        @JavascriptInterface public void setBiometricPrewarm(boolean enabled){runOnUiThread(()->noteVault.setPrewarmEnabled(enabled));}
+        @JavascriptInterface public void setCustomFingerprint(boolean enabled){runOnUiThread(()->noteVault.setCustomFingerprint(enabled));}
+
         @JavascriptInterface public String peekShare(){
             if(appLock!=null&&appLock.locked())return "";
             synchronized(pendingShares){JSONObject s=pendingShares.peekFirst();return s==null?"":s.toString();}
@@ -496,6 +554,8 @@ public class NotesHostActivity extends ComponentActivity {
                         startupRevealed=true;root.removeCallbacks(startupTimeout);
                         if(startupError!=null){root.removeView(startupError);startupError=null;}
                         web.setAlpha(1f);
+                        // Warm only after the first frame has been revealed.
+                        root.postDelayed(()->{if(!isDestroyed()&&noteVault!=null)noteVault.prewarm();},3000);
                     }
                 });
             });
@@ -542,6 +602,18 @@ public class NotesHostActivity extends ComponentActivity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==BACKUP_DIRECTORY){
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null){
+                try{
+                    Uri tree=data.getData();int flags=data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    if((flags&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)==0)throw new SecurityException("Folder is read only");
+                    getContentResolver().takePersistableUriPermission(tree,flags);
+                    String former=prefs.getString("backup.tree","");
+                    if(!former.equals(tree.toString()))prefs.edit().putString("backup.tree",tree.toString()).putString("backup.tree.token",UUID.randomUUID().toString()).apply();
+                }catch(Exception e){Toast.makeText(this,"Could not access the selected folder.",Toast.LENGTH_SHORT).show();}
+            }
+            backupLocationChanged();return;
+        }
         if(request==AppLock.CREDENTIAL_REQUEST){if(appLock!=null)appLock.credentialResult(result);return;}
         if(request==AppUpdater.INSTALL_PERMISSION_REQUEST){if(updater!=null)updater.permissionResult();return;}
         if(request==GOOGLE_REQUEST){String id=googlePendingId;googlePendingId="";if(!id.equals(activeAuthId))return;if(result!=RESULT_OK){authError(id,"Google authorization canceled.",true);return;}try{googleResult(id,Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data));}catch(Exception e){authError(id,"Google authorization failed. Try again.",false);}}

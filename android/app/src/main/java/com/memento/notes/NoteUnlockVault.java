@@ -39,10 +39,35 @@ final class NoteUnlockVault {
     private CancellationSignal signal;
     private Result pending;
     private int generation;
+    // Independent switches make both experiments reversible without changing
+    // keys, ciphertext, recovery tokens, or the existing platform prompt.
+    private boolean customFingerprint=true;
+    private boolean prewarmEnabled=true;
+    private static final java.util.concurrent.atomic.AtomicBoolean warmed=new java.util.concurrent.atomic.AtomicBoolean();
+    private Runnable systemFallback;
+    private boolean customPromptOpen;
+    void prewarm() {
+        if(!prewarmEnabled||!warmed.compareAndSet(false,true))return;
+        // No key creation, secret access, authentication, UI work or I/O on the main thread.
+        Thread t=new Thread(()->{try {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            canBiometric();keyStore();Cipher.getInstance("AES/GCM/NoPadding");
+        }catch(Exception ignored){}}, "notepad-biometric-warmup");t.start();
+    }
+    boolean customFingerprintEnabled(){return prefs.getBoolean("experimental.customFingerprint",true);}
+    boolean prewarmEnabled(){return prefs.getBoolean("experimental.prewarm",true);}
+    void setCustomFingerprint(boolean enabled){customFingerprint=enabled;prefs.edit().putBoolean("experimental.customFingerprint",enabled).apply();}
+    void setPrewarmEnabled(boolean enabled){prewarmEnabled=enabled;prefs.edit().putBoolean("experimental.prewarm",enabled).apply();if(enabled)prewarm();}
+    void useSystemFingerprint(){Runnable fallback=systemFallback;if(customPromptOpen&&fallback!=null)fallback.run();}
+    void cancelCustomFingerprint(){if(customPromptOpen)cancel();}
+    private void closeCustomFingerprint(){
+        systemFallback=null;
+        if(customPromptOpen){customPromptOpen=false;activity.fingerprintDialog(null,"");}
+    }
 
     NoteUnlockVault(NotesHostActivity activity) {
         this.activity = activity;
-        prefs = activity.getSharedPreferences("memento-note-unlock-vault", Context.MODE_PRIVATE);
+        prefs = activity.getSharedPreferences("memento-note-unlock-vault", Context.MODE_PRIVATE);customFingerprint=customFingerprintEnabled();prewarmEnabled=prewarmEnabled();
     }
 
     private static String identity(String id, String salt) throws Exception {
@@ -162,7 +187,7 @@ final class NoteUnlockVault {
     void cancel() { finish("cancel",null); }
     private void finish(String status,String secret) {
         if(pending==null)return;
-        Result result=pending;pending=null;generation++;
+        Result result=pending;pending=null;generation++;closeCustomFingerprint();
         if(dialog!=null){dialog.dismiss();dialog=null;}
         if(signal!=null){signal.cancel();signal=null;}
         result.finish(status,secret);
@@ -292,6 +317,44 @@ final class NoteUnlockVault {
         }catch(Exception e){finish("error",null);}
     }
     private void prompt(String title,String subtitle,Cipher c,java.util.function.Consumer<Cipher> success) {
+        if(!canBiometric()){finish("unavailable",null);return;}
+        // FingerprintManager supplies a hardware-authenticated CryptoObject, not a
+        // JavaScript assertion. Face-only/new sensor devices retain BiometricPrompt.
+        if(customFingerprint&&activity.canShowFingerprintDialog()){
+            try{
+                FingerprintManager fp=activity.getSystemService(FingerprintManager.class);
+                if(fp!=null&&fp.isHardwareDetected()&&fp.hasEnrolledFingerprints()){
+                    final int token=generation;final CancellationSignal cancel=new CancellationSignal();signal=cancel;
+                    systemFallback=()->{
+                        if(token!=generation||pending==null||signal!=cancel)return;
+                        // Invalidate legacy callbacks before starting the secure native prompt.
+                        signal=null;cancel.cancel();closeCustomFingerprint();customFingerprint=false;try{promptSystem(title,subtitle,c,success);}catch(Exception e){finish("error",null);}
+                    };
+                    customPromptOpen=true;activity.fingerprintDialog(title,"Touch your fingerprint sensor");
+                    fp.authenticate(new FingerprintManager.CryptoObject(c),cancel,0,new FingerprintManager.AuthenticationCallback(){
+                        private boolean active(){return generation==token&&pending!=null&&signal==cancel;}
+                        @Override public void onAuthenticationSucceeded(FingerprintManager.AuthenticationResult result){
+                            if(!active())return;
+                            if(result.getCryptoObject()==null||result.getCryptoObject().getCipher()==null){finish("error",null);return;}
+                            signal=null;closeCustomFingerprint();success.accept(result.getCryptoObject().getCipher());
+                        }
+                        @Override public void onAuthenticationFailed(){if(active())activity.fingerprintDialog(title,"Fingerprint not recognized. Try again.");}
+                        @Override public void onAuthenticationHelp(int code,CharSequence message){if(active())activity.fingerprintDialog(title,message==null?"Try again.":message.toString());}
+                        @Override public void onAuthenticationError(int code,CharSequence message){
+                            if(!active())return;
+                            if(code==FingerprintManager.FINGERPRINT_ERROR_CANCELED){finish("cancel",null);return;}
+                            Runnable fallback=systemFallback;if(fallback!=null)fallback.run();else finish("error",null);
+                        }
+                    },new android.os.Handler(android.os.Looper.getMainLooper()));
+                    return;
+                }
+            }catch(Exception unsupported){
+                CancellationSignal old=signal;signal=null;if(old!=null)old.cancel();closeCustomFingerprint();
+            }
+        }
+        promptSystem(title,subtitle,c,success);
+    }
+    private void promptSystem(String title,String subtitle,Cipher c,java.util.function.Consumer<Cipher> success) {
         if(!canBiometric()){finish("unavailable",null);return;}
         int token=generation;CancellationSignal cancel=new CancellationSignal();signal=cancel;
         BiometricPrompt.Builder builder=new BiometricPrompt.Builder(activity).setTitle(title).setSubtitle(subtitle)

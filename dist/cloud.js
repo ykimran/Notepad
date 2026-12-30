@@ -163,3 +163,33 @@ async function cloudWriteNamed(provider,name,data,files){
  }
 }
 
+
+// Backup names are deliberately disjoint from memento-v1-* live sync snapshots.
+const BACKUP_PREFIX='notepad-backup-v1-';
+const backupName=/^notepad-backup-v1-(\d{13})-[a-zA-Z0-9_-]+\.json$/;
+export async function cloudBackupList(){
+ if(!connected('google'))throw Error('Connect Google Drive first.');
+ const result=[];let pageToken='';
+ do{
+  const q=new URLSearchParams({spaces:'appDataFolder',q:"name contains '"+BACKUP_PREFIX+"' and trashed = false",fields:'nextPageToken,files(id,name,size,createdTime)',pageSize:'1000'});
+  if(pageToken)q.set('pageToken',pageToken);
+  const r=await (await request(googleBase+'?'+q)).json();
+  for(const file of r.files||[]){const match=backupName.exec(file.name);if(match)result.push({id:file.id,name:file.name,created:Number(match[1]),size:Number(file.size)||0});}
+  pageToken=r.nextPageToken||'';
+ }while(pageToken);
+ return result;
+}
+export async function cloudBackupWrite(data){
+ if(!connected('google'))throw Error('Connect Google Drive first.');
+ if(new TextEncoder().encode(JSON.stringify(data)).byteLength>60_000_000)throw Error('Backup exceeds 60 MB.');
+ const name=BACKUP_PREFIX+Date.now()+'-'+crypto.randomUUID()+'.json';
+ await cloudWriteNamed('google',name,data,[]);
+}
+export async function cloudBackupRead(id){
+ const items=await cloudBackupList();const file=items.find(item=>item.id===id);if(!file)throw Error('Backup no longer exists.');
+ return cloudRead('google',file);
+}
+export async function cloudBackupDelete(id){
+ const items=await cloudBackupList();if(!items.some(item=>item.id===id))throw Error('Backup no longer exists.');
+ await request(googleBase+'/'+encodeURIComponent(id),{method:'DELETE'});
+}

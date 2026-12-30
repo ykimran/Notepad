@@ -6,7 +6,7 @@ const script=readFileSync(new URL('../dist/app.js',import.meta.url),'utf8');
 const css=readFileSync(new URL('../dist/style.css',import.meta.url),'utf8');
 const desktop=readFileSync(new URL('../desktop/ui/desktop.css',import.meta.url),'utf8');
 const html=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
-const nodes={editing:{hidden:false},noteScroll:{scrollHeight:900,clientHeight:500,scrollTop:0},noteDates:{hidden:false,offsetHeight:42},wordCount:{},characterCount:{},noteStats:{},noteStatsToggle:{checked:true},editorModified:{},editorModifiedDate:{},date:{},createdDate:{},createdDateRow:{}};
+const nodes={editing:{hidden:false},noteScroll:{scrollHeight:900,clientHeight:500,scrollTop:0},noteDates:{hidden:false,offsetHeight:42},wordCount:{},characterCount:{},noteStats:{},noteStatsMode:{value:"both"},editorModified:{},editorModifiedDate:{},date:{},createdDate:{},createdDateRow:{}};
 const classes=new Set(),handlers={},style={},dataset={desktop:'false'};
 Object.assign(nodes.editing,{classList:{contains:k=>classes.has(k),remove:k=>classes.delete(k),toggle:(k,v)=>v?classes.add(k):classes.delete(k)},style:{setProperty:(k,v)=>style[k]=v}});
 nodes.noteScroll.addEventListener=(n,f)=>handlers[n]=f;
@@ -53,17 +53,19 @@ console.log('PASS live body-only word/character counts, blank note, Unicode, sin
 
 assert.equal(state.prefs.showNoteStats,true);
 assert.equal(nodes.noteStats.hidden,false);
-assert.match(html,/<label class="switch-label">Word &amp; character count<input id="noteStatsToggle" type="checkbox" checked>/);
-vm.runInContext(script.match(/\$\('noteStatsToggle'\)\.onchange=.*?;\};/)[0],ctx);
-nodes.noteStatsToggle.checked=false;nodes.noteStatsToggle.onchange();
+assert.match(html,/<label>Word &amp; character count<select id="noteStatsMode">/);
+vm.runInContext(script.match(/\$\('noteStatsMode'\)\.onchange=.*?;\};/)[0],ctx);
+nodes.noteStatsMode.value="hidden";nodes.noteStatsMode.onchange();
 assert.equal(state.prefs.showNoteStats,false);assert.equal(nodes.noteStats.hidden,true);assert.equal(saves,1);
 Object.defineProperty(editor,'innerText',{get(){throw Error('Must not read text when counter is disabled');},configurable:true});
 ctx.updateNoteStats();
 Object.defineProperty(editor,'innerText',{value:'Now visible again',configurable:true});
-nodes.noteStatsToggle.checked=true;nodes.noteStatsToggle.onchange();
+nodes.noteStatsMode.value="both";nodes.noteStatsMode.onchange();
 assert.equal(state.prefs.showNoteStats,true);assert.equal(nodes.noteStats.hidden,false);assert.equal(nodes.wordCount.textContent,'3 words');assert.equal(saves,2);
-delete state.prefs.showNoteStats;ctx.updateNoteStats();assert.equal(nodes.noteStats.hidden,false);
-assert.match(script,/\$\('noteStatsToggle'\)\.checked=p\.showNoteStats!==false/);
+nodes.noteStatsMode.value='words';nodes.noteStatsMode.onchange();assert.equal(nodes.wordCount.hidden,false);assert.equal(nodes.characterCount.hidden,true);
+nodes.noteStatsMode.value='characters';nodes.noteStatsMode.onchange();assert.equal(nodes.wordCount.hidden,true);assert.equal(nodes.characterCount.hidden,false);
+delete state.prefs.noteStatsMode;delete state.prefs.showNoteStats;ctx.updateNoteStats();assert.equal(nodes.noteStats.hidden,false);
+assert.match(script,/\$\('noteStatsMode'\)\.value=noteStatsMode\(\)/);
 console.log('PASS saved counter visibility, defaults for older installations, instant toggle, and disabled counting');
 
 assert.match(css,/\.note-stats\{position:absolute;right:4px;bottom:0;/);

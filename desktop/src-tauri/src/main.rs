@@ -17,6 +17,7 @@ use tauri_plugin_dialog::DialogExt;
 
 struct Desktop {
     storage: Arc<Storage>,
+    backup_location_file: PathBuf,
     auth: Arc<Auth>,
     portable: bool,
     closing: AtomicBool,
@@ -58,6 +59,73 @@ async fn desktop_save_file(app: tauri::AppHandle, name: String, data: String) ->
             Ok(true)
         } else {Ok(false)}
     }).await.map_err(|_| "Export failed".to_string())?
+}
+fn backup_directory(config:&Path) -> Option<PathBuf> {
+    let value=std::fs::read_to_string(config).ok()?;
+    if value.is_empty(){None}else{Some(PathBuf::from(value))}
+}
+fn backup_filename(name:&str)->bool {
+    name.len()<=140 && name.starts_with("notepad-backup-") && name.ends_with(".json")
+        && name[..name.len()-5].bytes().all(|c|c.is_ascii_alphanumeric()||c==b'-')
+}
+fn backup_location(config:&Path)->serde_json::Value{
+    let path=backup_directory(config).map(|p|p.to_string_lossy().into_owned()).unwrap_or_default();
+    serde_json::json!({"id":path,"label":path})
+}
+#[tauri::command]
+fn desktop_backup_location(state: State<'_, Desktop>)->serde_json::Value{
+    backup_location(&state.backup_location_file)
+}
+#[tauri::command]
+async fn desktop_choose_backup_location(app:tauri::AppHandle,state:State<'_,Desktop>)->Result<serde_json::Value,String>{
+    let config=state.backup_location_file.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(folder)=app.dialog().file().blocking_pick_folder(){
+            let path=folder.into_path().map_err(|_|"Invalid backup directory")?;
+            if !path.is_dir(){return Err("Invalid backup directory".into());}
+            let value=path.to_str().ok_or("Invalid directory path")?;
+            std::fs::write(&config,value).map_err(|e|e.to_string())?;
+        }
+        Ok(backup_location(&config))
+    }).await.map_err(|_|"Folder selection failed".to_string())?
+}
+#[tauri::command]
+fn desktop_clear_backup_location(state:State<'_,Desktop>)->Result<serde_json::Value,String>{
+    match std::fs::remove_file(&state.backup_location_file){
+        Ok(())=>{},Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{},Err(e)=>return Err(e.to_string())
+    }
+    Ok(backup_location(&state.backup_location_file))
+}
+#[tauri::command]
+async fn desktop_write_backup_copy(state:State<'_,Desktop>,name:String,location:String,data:String)->Result<(),String>{
+    if !backup_filename(&name)||data.len()>80_000_000{return Err("Invalid backup file".into());}
+    let config=state.backup_location_file.clone();
+    tauri::async_runtime::spawn_blocking(move||{
+        let dir=backup_directory(&config).ok_or("No backup location selected")?;
+        if dir.to_string_lossy().as_ref()!=location.as_str(){return Err("Backup location changed".into());}
+        let bytes=STANDARD.decode(data).map_err(|_|"Invalid backup data")?;
+        if bytes.len()>60_000_000{return Err("Backup exceeds 60 MB".into());}
+        let target=dir.join(&name);
+        if target.exists(){return Err("Backup file already exists".into());}
+        let temp=dir.join(format!("{name}.partial"));
+        use std::io::Write;
+        let mut f=std::fs::OpenOptions::new().write(true).create_new(true).open(&temp).map_err(|e|e.to_string())?;
+        let result=f.write_all(&bytes).and_then(|_|f.sync_all());drop(f);
+        if let Err(e)=result.and_then(|_|std::fs::rename(&temp,&target)){let _=std::fs::remove_file(&temp);return Err(e.to_string());}
+        Ok(())
+    }).await.map_err(|_|"Backup write failed".to_string())?
+}
+#[tauri::command]
+async fn desktop_remove_backup_copy(state:State<'_,Desktop>,name:String,location:String)->Result<(),String>{
+    if !backup_filename(&name){return Err("Invalid backup name".into());}
+    let config=state.backup_location_file.clone();
+    tauri::async_runtime::spawn_blocking(move||{
+        let dir=backup_directory(&config).ok_or("No backup location selected")?;
+        if dir.to_string_lossy().as_ref()!=location.as_str(){return Err("Backup location changed".into());}
+        match std::fs::remove_file(dir.join(name)){
+            Ok(())=>Ok(()),Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Ok(()),Err(e)=>Err(e.to_string())
+        }
+    }).await.map_err(|_|"Backup removal failed".to_string())?
 }
 #[tauri::command]
 fn desktop_open_url(url: String) -> Result<(),String> {
@@ -169,7 +237,7 @@ fn main() {
             })?;
             let profile=dir.join("webview");
             std::fs::create_dir_all(&profile)?;
-            app.manage(Desktop{storage:Arc::new(store),auth:Arc::new(Auth::new(portable,&dir)),portable,closing:AtomicBool::new(false),updater:Arc::new(updater::Updater::new()),note_vault:Arc::new(note_vault::Vault::new(&dir))});
+            app.manage(Desktop{storage:Arc::new(store),backup_location_file:dir.join("backup-location.txt"),auth:Arc::new(Auth::new(portable,&dir)),portable,closing:AtomicBool::new(false),updater:Arc::new(updater::Updater::new()),note_vault:Arc::new(note_vault::Vault::new(&dir))});
             let window=WebviewWindowBuilder::new(app,"main",WebviewUrl::App("index.html".into()))
                 .title(if portable {"Notepad (Portable)"} else {"Notepad"})
                 .decorations(false)
@@ -200,7 +268,7 @@ fn main() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![desktop_info,desktop_read,desktop_write,desktop_save_file,desktop_open_url,desktop_auth_present,desktop_clear_auth,desktop_google_auth,desktop_dropbox_auth,desktop_refresh_auth,desktop_authenticate_folder,desktop_note_has,desktop_note_auth,desktop_note_forget,desktop_note_sync_recovery,desktop_check_updates,desktop_download_update,desktop_install_update,desktop_finish_close])
+        .invoke_handler(tauri::generate_handler![desktop_info,desktop_read,desktop_write,desktop_save_file,desktop_backup_location,desktop_choose_backup_location,desktop_clear_backup_location,desktop_write_backup_copy,desktop_remove_backup_copy,desktop_open_url,desktop_auth_present,desktop_clear_auth,desktop_google_auth,desktop_dropbox_auth,desktop_refresh_auth,desktop_authenticate_folder,desktop_note_has,desktop_note_auth,desktop_note_forget,desktop_note_sync_recovery,desktop_check_updates,desktop_download_update,desktop_install_update,desktop_finish_close])
         .run(tauri::generate_context!())
         .expect("Notepad could not start");
 }

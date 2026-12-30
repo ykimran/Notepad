@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
-const version='0.29.0';
+const version='0.30.0';
 const roots={android:path.resolve(__dirname,'../../dist'),windows:path.resolve(__dirname,'../frontend')};
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.ttf':'font/ttf'};
 const server=http.createServer((req,res)=>{
@@ -26,6 +26,7 @@ const server=http.createServer((req,res)=>{
     if(name==='desktop_write'){store=args.notebook;return null;}
     if(name==='desktop_check_updates')return null;
     if(name==='desktop_auth_present')return false;
+    if(name==='desktop_backup_location')return {id:'',label:''};
     throw Error('Unexpected test command '+name);
    }}};
   },{mobile,version});
@@ -68,7 +69,42 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>window.mementoUpdateStatus('Downloading · 45%',true));
   assert.equal(await page.locator('#updateProgress').getAttribute('aria-valuenow'),'45');
   assert.equal(await page.locator('#updateProgressFill').getAttribute('width'),'144');
+  await page.locator('#settings .settings-back:visible').click();
+  await page.locator('#settingsMenu [data-page=editing]').click();
+  const toolOrder=selector=>page.locator(selector+' button').evaluateAll(items=>items.map(b=>b.querySelector('use')?.getAttribute('href')));
+  assert.deepEqual(await toolOrder('#previewToolScroll'),await toolOrder('#toolScroll'));
+  assert.deepEqual(await toolOrder('#toolbarPreview .history-actions'),await toolOrder('#tools .history-actions'));
+  await page.locator('#configureToolbarSettings').click();
+  await page.locator('#enabledTools [data-tool=bold]').getByRole('button',{name:'Remove Bold'}).click();
+  await page.locator('#toolbarConfig [data-close]').click();
+  await page.locator('#configureToolbarSettings').waitFor({state:'visible'});
+  assert.deepEqual(await toolOrder('#previewToolScroll'),await toolOrder('#toolScroll'));
+  assert.equal(await page.locator('#previewToolScroll [data-tool=bold]').count(),0);
+  await page.locator('#markdownToggle').uncheck();
+  await page.locator('#listContinueToggle').uncheck();
+  await page.locator('#noteStatsMode + .settings-dropdown').click();
+  await page.locator('#menuItems').getByRole('button',{name:'Words',exact:true}).click();
+  await page.waitForFunction(()=>!document.querySelector('#menu').open);
+  assert.equal(await page.locator('#noteStatsMode').inputValue(),'words');
+  await page.locator('#settings .settings-back:visible').click();
+  await page.locator('#settingsMenu [data-page=backup]').click();
+  await page.locator('#backupNowLocal').click();
+  await page.waitForFunction(()=>!document.querySelector('#lastBackupLocal').textContent.includes('Never'));
+  await page.locator('#manageBackupLocal').click();
+  await page.locator('#backupEntries .backup-row').first().waitFor();
+  assert.equal(await page.locator('#backupEntries .backup-row').count(),1);
+  await page.locator('#backupEntries .backup-row button').click();
+  await page.locator('#menuItems').getByRole('button',{name:'Delete',exact:true}).click();
+  await page.locator('#confirmActionCancel').click();
+  assert.equal(await page.locator('#backupEntries .backup-row').count(),1);
+  await page.locator('#backupEntries .backup-row button').click();
+  await page.locator('#menuItems').getByRole('button',{name:'Delete',exact:true}).click();
+  await page.locator('#confirmActionAccept').click();
+  await page.locator('#backupEntries .backup-row').waitFor({state:'detached'});
+  await page.locator('#backupTabCloud').click();
+  await page.waitForFunction(()=>document.querySelector('#backupSummary').textContent.includes('Connect Google Drive'));
+  await page.locator('#backupManager [data-close]').click();
   assert.deepEqual(errors,[]);
-  await page.close();console.log('PASS '+platform+' palette migration, expressive colors only, dropdown padding/position, global zoom, static New Year snow and progress');
+  await page.close();console.log('PASS '+platform+' palette migration, expressive colors only, dropdown padding/position, global zoom, static New Year snow, progress, live toolbar preview, editing controls, backup creation, tabs and custom confirmation');
  }
 } catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();server.close();}})();

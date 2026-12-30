@@ -102,7 +102,7 @@ export async function completeDropboxCode(code){
 }
 ''')
 # Drop browser redirect handling, unnecessary in the Tauri shell.
-s = segment(s, 'export async function handleRedirect(){','async function request(', 'export async function handleRedirect(){return false;}\n')
+s = segment(s, 'export async function handleRedirect(){','let refreshInFlight=', 'export async function handleRedirect(){return false;}\n')
 # Recovery keys are uploaded inside the native vault, not exposed via sync IPC.
 s=replacement(s,"async function cloudWriteNamed(provider,name,data,files){", """export async function cloudWriteDesktopNoteRecovery(provider,id,salt){
  if(!connected(provider))throw Error('Connect your account first.');

@@ -8,7 +8,7 @@ function scenario(){
  const status=[],writes=[],toasts=[],reads=[];
  const ctx=vm.createContext({
   state:{prefs:{provider:'google',google:'account',autoSync:true},records:{},lastSync:{},device:'test'},
-  busy:false,syncFailed:false,cloudSessionEpoch:0,navigator:{onLine:true},foreground:()=>active,
+  busy:false,backupBusy:false,backupRestoring:false,syncFailed:false,cloudSessionEpoch:0,navigator:{onLine:true},foreground:()=>active,
   connected:()=>connected,hasStoredAuth:()=>false,reauthorizationRequired:()=>false,flushDraft:async()=>true,
   queue:Promise.resolve(),cloudList:()=>new Promise(r=>{resolveList=r;}),isNoteSnapshot:()=>true,
   cloudRead:async(p,file)=>{reads.push(file.id);return {records:file.records||{}};},safeRecords:data=>data.records,mergeRecords:(a,b)=>({...a,...b}),
@@ -16,7 +16,7 @@ function scenario(){
   structuredClone,crypto:globalThis.crypto,TextEncoder,Uint8Array,mergeBodyBlocks(){},pruneSyncHistory(){},autoResolveNotes(){},rememberSyncBases(){},migrateFolderLocks(){},reconcileNoteProtection(){},renderFolders(){},renderList(){},persist:async()=>{},
   nativeAccountRecovery:()=>false,snapshot:s=>({records:s.records}),cloudReceipt:()=>({ok:true}),
   cloudWrite:async(p,device,data)=>writes.push({p,device,data}),
-  syncUI:msg=>status.push(msg),toast:msg=>toasts.push(msg),schedulePoll(){},
+  syncUI:msg=>status.push(msg),toast:msg=>toasts.push(msg),schedulePoll(){},scheduleBackupCheck(){},
  });
  vm.runInContext(src,ctx);
  return {ctx,status,writes,toasts,reads,background(){active=false;},foreground(){active=true;},list(files=[]){resolveList(files);},ready:()=>new Promise(r=>setImmediate(r)),disconnect(){ctx.cloudSessionEpoch++;connected=false;}};

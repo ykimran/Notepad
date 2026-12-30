@@ -2,6 +2,17 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.30",
+  "date": "2026-12-30",
+  "notes": [
+    "Android and Windows: Notepad-styled confirmation dialogs and an actual editing toolbar preview.",
+    "Editing settings: Markdown shortcuts, automatic list continuation, count mode and cursor position.",
+    "Cloud and local recovery snapshots: opt-in automatic backup, retention, backup manager, import preview, merge and replace.",
+    "Android: experimental in-app fingerprint UI with secure native fallback, and optional post-launch biometric preparation.",
+    "New Year edition: retain festive appearance through January 31, 2027."
+  ]
+},
+{
   "tag": "v0.29",
   "date": "2026-12-29",
   "notes": [
@@ -400,6 +411,11 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.30.0':[
+  {icon:'clock',title:'Backups you can manage',description:'Create and restore separate local and Google Drive snapshots, with automatic schedules and retention.'},
+  {icon:'edit',title:'Make editing yours',description:'Preview your actual toolbar, select count and cursor behaviour, and control Markdown shortcuts.'},
+  {icon:'lock',title:'Experimental fingerprint experience',description:'Android can use a themed fingerprint dialog with the secure system prompt as fallback. Both experiments can be turned off.'}
+ ],
  '0.29.0':[
   {icon:'lock',title:'Unlock with less waiting',description:'Newly synced protected notes prepare recovery during sync. Cancelling fingerprint or Windows Hello leaves the note locked without a cloud warning.'},
   {icon:'image',title:'More room to zoom',description:'Zoom and pan across the whole photo viewer instead of the original image box.'},

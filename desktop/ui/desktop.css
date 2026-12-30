@@ -65,9 +65,9 @@ body[data-desktop=true] #noteScroll{transform:none;scrollbar-gutter:stable}
 body[data-desktop=true] #noteContent{width:min(100%,840px);margin:0 auto;padding:12px 12px 20px}
 body[data-desktop=true] #title{font-size:26px}
 body[data-desktop=true] #body{font-size:16px;line-height:1.6}
-body[data-desktop=true] #tools{width:100%;max-width:870px;margin-inline:auto;min-height:38px}
-body[data-desktop=true] #tools button{width:33px;min-width:33px;min-height:34px;flex-basis:33px;border-radius:8px}
-body[data-desktop=true] #tools button svg{width:18px;height:18px}
+body[data-desktop=true] #tools,body[data-desktop=true] #toolbarPreview{width:100%;max-width:870px;margin-inline:auto;min-height:38px}
+body[data-desktop=true] #tools button,body[data-desktop=true] #toolbarPreview button{width:33px;min-width:33px;min-height:34px;flex-basis:33px;border-radius:8px}
+body[data-desktop=true] #tools button svg,body[data-desktop=true] #toolbarPreview button svg{width:18px;height:18px}
 body[data-desktop=true] .folder-sync{font-size:11px}
 body[data-desktop=true] #settings{max-height:min(calc(85vh / var(--app-zoom,1)),760px)}
 body[data-desktop=true] .settings-header{min-height:52px}
@@ -130,6 +130,7 @@ body[data-desktop=true] .scroll-active:not(#toolScroll){scrollbar-color:var(--sc
 /* Formatting stays above the document on Windows. */
 body[data-desktop=true] #editor>.topbar{order:0}
 body[data-desktop=true] #tools{order:1;border-top:0;border-bottom:1px solid var(--line);margin-bottom:10px}
+body[data-desktop=true] #toolbarPreview{border-top:0;border-bottom:1px solid var(--line)}
 /* Contextual formatting is directly below the main toolbar. */
 body[data-desktop=true] #tableTools{order:2;width:100%;max-width:870px;margin-inline:auto;border-top:0;border-bottom:1px solid var(--line);margin-top:-10px;margin-bottom:10px;overflow-y:hidden}
 @media(prefers-reduced-motion:no-preference){
