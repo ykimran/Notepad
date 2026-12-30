@@ -2509,7 +2509,6 @@ async function readBackupLocation(){
 }
 async function chooseBackupFolder(){
  if(!backupLocationSupported()||backupPickerPending)return false;
- if(!await confirmAction('Choose backup folder','Routine backups include ordinary notes in readable form, including notes protected only by a folder lock. Individually encrypted notes remain encrypted. Choose a private folder.','Choose folder'))return false;
  try{
   if(window.MementoNative?.chooseBackupLocation){
    return await new Promise(resolve=>{backupPickerPending=resolve;renderBackupLocation();window.MementoNative.chooseBackupLocation();});

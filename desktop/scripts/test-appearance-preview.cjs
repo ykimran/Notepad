@@ -18,8 +18,8 @@ const server=http.createServer((req,res)=>{
   await page.clock.setFixedTime(new Date(2027,0,15,12));
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(({mobile,version})=>{
-   if(mobile){let location={id:'',label:''};window.MementoNative={getBackupLocation:()=>JSON.stringify(location),chooseBackupLocation(){location={id:'test-folder',label:'Internal storage/Test'};queueMicrotask(()=>window.mementoBackupLocationChanged(location));},beginExport:()=> 'test-backup',appendExport:()=>true,finishBackupExport:()=>true,removeBackupCopy:()=>true,configuration:()=>JSON.stringify({version,packageName:'com.memento.notes',imeInsets:true,systemDark:false}),setAppearance(){},setSystemBarScrim(){},setDrawerSwipeMode(){},checkForUpdates(){}};return;}
-   let location={id:'',label:''};let store=JSON.stringify({schema:1,device:'test-device',seq:0,records:{},prefs:{accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
+   if(mobile){let location={id:'',label:''},pickCount=0;window.MementoNative={getBackupLocation:()=>JSON.stringify(location),chooseBackupLocation(){if(++pickCount>1)location={id:'test-folder',label:'Internal storage/Test'};queueMicrotask(()=>window.mementoBackupLocationChanged(location));},beginExport:()=> 'test-backup',appendExport:()=>true,finishBackupExport:()=>true,removeBackupCopy:()=>true,configuration:()=>JSON.stringify({version,packageName:'com.memento.notes',imeInsets:true,systemDark:false}),setAppearance(){},setSystemBarScrim(){},setDrawerSwipeMode(){},checkForUpdates(){}};return;}
+   let location={id:'',label:''},pickCount=0;let store=JSON.stringify({schema:1,device:'test-device',seq:0,records:{},prefs:{accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
    window.__TAURI__={core:{invoke:async(name,args)=>{
     if(name==='desktop_info')return {version,portable:false,googleClientId:null};
     if(name==='desktop_read')return store;
@@ -27,7 +27,7 @@ const server=http.createServer((req,res)=>{
     if(name==='desktop_check_updates')return null;
     if(name==='desktop_auth_present')return false;
     if(name==='desktop_backup_location')return location;
-    if(name==='desktop_choose_backup_location'){location={id:'C:/Test',label:'C:/Test'};return location;}
+    if(name==='desktop_choose_backup_location'){if(++pickCount>1)location={id:'C:/Test',label:'C:/Test'};return location;}
     if(name==='desktop_write_backup_copy'||name==='desktop_remove_backup_copy')return null;
     throw Error('Unexpected test command '+name);
    }}};
@@ -95,11 +95,9 @@ const server=http.createServer((req,res)=>{
   await page.locator('#settings .settings-back:visible').click();
   await page.locator('#settingsMenu [data-page=backup]').click();
   assert.equal(await page.locator('#backupLocationLabel').innerText(),'No folder selected');
-  await page.locator('#autoBackupLocal').check();
-  await page.locator('#confirmActionCancel').click();
+  await page.locator('#autoBackupLocal').click();
   await page.waitForFunction(()=>!document.querySelector('#autoBackupLocal').checked&&!document.querySelector('#autoBackupLocal').disabled);
   await page.locator('#backupNowLocal').click();
-  await page.locator('#confirmActionAccept').click();
   await page.waitForFunction(()=>document.querySelector('#backupLocationLabel').textContent!=='No folder selected');
   assert.equal(await page.locator('#chooseBackupLocation span').innerText(),'Change folder');
   await page.waitForFunction(()=>!document.querySelector('#lastBackupLocal').textContent.includes('Never'));

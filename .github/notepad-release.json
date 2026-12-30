@@ -2,6 +2,6 @@
   "tag": "v0.32.0",
   "title": "Notepad v0.32 — New Year Edition",
   "version_code": 38,
-  "attempt": 1,
+  "attempt": 2,
   "notes": "## Happy New Year — 2027\n\n- Google Sans is now the default font. Liberation Serif replaces Geist; System and the two mono choices remain.\n- Editing: insert preset callouts directly from the customizable formatting toolbar.\n- Android: Notepad fingerprint prompt is a regular Privacy & security option. App lock uses the integrated fingerprint screen and themed enable/disable prompts, with device credential fallback and red mismatch feedback. Preparation remains experimental.\n- Local backup requires a chosen accessible folder; show the folder path and pause automatic backup if writing fails. Routine backup actions do not demand separate note authentication; individually encrypted notes remain encrypted.\n- Manual JSON and Markdown exports include decrypted locked notes only after consent and successful authentication. Export info explains content, migration and plaintext risks. Corrected import/export icons and forward chevrons.\n- About: Check for updates and What’s new buttons in the information card, with download status and animated progress. Latest changelog and New Year styling retained through January 31.\n\nInstall over the existing version. Keep a backup before updating. Portable exports are unencrypted."
 }
