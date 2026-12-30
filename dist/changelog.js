@@ -2,6 +2,18 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.32",
+  "date": "2026-12-31",
+  "notes": [
+    "Google Sans is now the default font. Liberation Serif replaces Geist; System and the two mono choices remain.",
+    "Editing: insert preset callouts directly from the customizable formatting toolbar.",
+    "Android: Notepad fingerprint prompt is a regular Privacy & security option. App lock uses the integrated fingerprint screen and themed enable/disable prompts, with device credential fallback and red mismatch feedback. Preparation remains experimental.",
+    "Local backup requires a chosen accessible folder; show the folder path and pause automatic backup if writing fails. Routine backup actions do not demand separate note authentication; individually encrypted notes remain encrypted.",
+    "Manual JSON and Markdown exports include decrypted locked notes only after consent and successful authentication. Export info explains content, migration and plaintext risks. Corrected import/export icons and forward chevrons.",
+    "About: Check for updates and What’s new buttons in the information card, with download status and animated progress. Latest changelog and New Year styling retained through January 31."
+  ]
+},
+{
   "tag": "v0.31",
   "date": "2026-12-30",
   "notes": [
@@ -423,6 +435,12 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.32.0':[
+  {icon:'palette',title:'A new default and a classic serif',description:'Google Sans is the default. Choose Liberation Serif, System or a mono font in Appearance.'},
+  {icon:'callout',title:'Callouts at your fingertips',description:'Pick a preset callout from the formatting toolbar.'},
+  {icon:'lock',title:'Integrated app lock',description:'Authenticate on the Notepad lock screen or use your device credential.'},
+  {icon:'download',title:'Portable notes and simpler backups',description:'Choose a local backup folder, or export notes with encrypted content decrypted after authentication.'}
+ ],
  '0.31.0':[
   {icon:'palette',title:'Refined settings',description:'Tonal account and About cards, a compact changelog and smoother page transitions.'},
   {icon:'cloud',title:'Simpler cloud backups',description:'Daily snapshots when notes change, with the latest seven retained.'},

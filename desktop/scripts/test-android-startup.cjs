@@ -18,10 +18,10 @@ const server=http.createServer((req,res)=>{
  const origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,channel:process.env.CHROMIUM_CHANNEL||undefined,args:['--no-sandbox']});
  for(const cfg of [
-  {mode:'dark',amoled:false,systemDark:false,dark:true,bg:'#222c22',font:'lora',expectedFont:'system'},
-  {mode:'dark',amoled:true,systemDark:false,dark:true,bg:'#000',font:'roboto',expectedFont:'system'},
-  {mode:'light',amoled:false,systemDark:true,dark:false,bg:'#f5f8f2',font:'jetbrains-mono',expectedFont:'system'},
-  {mode:'system',amoled:false,systemDark:true,dark:true,bg:'#222c22',font:'geist',expectedFont:'geist'},
+  {mode:'dark',amoled:false,systemDark:false,dark:true,bg:'#222c22',font:'lora',expectedFont:'google-sans'},
+  {mode:'dark',amoled:true,systemDark:false,dark:true,bg:'#000',font:'roboto',expectedFont:'google-sans'},
+  {mode:'light',amoled:false,systemDark:true,dark:false,bg:'#f5f8f2',font:'jetbrains-mono',expectedFont:'google-sans'},
+  {mode:'system',amoled:false,systemDark:true,dark:true,bg:'#222c22',font:'geist',expectedFont:'google-sans'},
   {mode:'system',amoled:false,systemDark:false,dark:false,bg:'#f5f8f2',font:'google-sans',expectedFont:'google-sans'}
  ]){
   const context=await browser.newContext({viewport:{width:390,height:780},isMobile:true,hasTouch:true,colorScheme:cfg.systemDark?'dark':'light'});
@@ -83,12 +83,12 @@ const server=http.createServer((req,res)=>{
   await page.touchscreen.tap(380,400);await page.waitForFunction(()=>document.querySelector('#main').dataset.view==='list'&&!document.querySelector('#main').classList.contains('drawer-closing'));
   const frames=await page.evaluate(()=>window.frames);assert.ok(frames.length);
   for(const frame of frames)assert.deepEqual(frame,{count:'133 notes',dark:cfg.dark,font:cfg.expectedFont,color:'sage'});
-  // Verify progress uses an accessible bar, not visible percentages.
+  // Verify progress uses an accessible bar and visible percentages.
   await page.evaluate(()=>window.mementoUpdateStatus('Downloading v0.21.2 · 40%',true));
   assert.equal(await page.locator('#updateProgress').getAttribute('aria-valuenow'),'40');
   assert.equal(await page.locator('#updateProgressFill').getAttribute('width'),'128');
   assert.equal(await page.locator('#updateTrackStart').getAttribute('x'),'135');
-  assert.doesNotMatch(await page.locator('#updateStatus').textContent(),/%/);
+  assert.match(await page.locator('#updateStatus').textContent(),/40%/);
   await page.evaluate(()=>window.mementoUpdateStatus('Update verified.',false));assert.equal(await page.locator('#updateProgress').getAttribute('hidden'),'');
   assert.deepEqual(errors,[]);await context.close();
   console.log('PASS cold frontend startup: '+JSON.stringify(cfg));

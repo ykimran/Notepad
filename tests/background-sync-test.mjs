@@ -8,7 +8,7 @@ function scenario(){
  const status=[],writes=[],toasts=[],reads=[];
  const ctx=vm.createContext({
   state:{prefs:{provider:'google',google:'account',autoSync:true},records:{},lastSync:{},device:'test'},
-  busy:false,backupBusy:false,backupRestoring:false,syncFailed:false,cloudSessionEpoch:0,navigator:{onLine:true},foreground:()=>active,
+  busy:false,exportBusy:false,backupBusy:false,backupRestoring:false,syncFailed:false,cloudSessionEpoch:0,navigator:{onLine:true},foreground:()=>active,
   connected:()=>connected,hasStoredAuth:()=>false,reauthorizationRequired:()=>false,flushDraft:async()=>true,
   queue:Promise.resolve(),cloudList:()=>new Promise(r=>{resolveList=r;}),isNoteSnapshot:()=>true,
   cloudRead:async(p,file)=>{reads.push(file.id);return {records:file.records||{}};},safeRecords:data=>data.records,mergeRecords:(a,b)=>({...a,...b}),

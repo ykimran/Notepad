@@ -6,13 +6,13 @@ const html=read('dist/index.html'),css=read('dist/style.css'),app=read('dist/app
 const native=read('android/app/src/nativePreview/java/com/memento/notes/MainActivity.kt');
 const host=read('android/app/src/main/java/com/memento/notes/NotesHostActivity.java');
 const choices=Array.from(html.match(/<select id="font">([^]*?)<\/select>/)[1].matchAll(/<option value="([^"]+)">/g),m=>m[1]);
-assert.deepEqual(choices,['system','google-sans','geist','dm-mono','google-sans-code']);
-assert.equal(emptyState().prefs.font,'system');
+assert.deepEqual(choices,['google-sans','system','liberation-serif','dm-mono','google-sans-code']);
+assert.equal(emptyState().prefs.font,'google-sans');
 for(const choice of choices){assert.equal(normalizeFont(choice),choice);}
-assert.equal(normalizeFont(undefined),'system');assert.equal(normalizeFont('../../private'),'system');
-for(const removed of ['lora','roboto','jetbrains-mono']){assert.equal(normalizeFont(removed),'system');assert.ok(!readdirSync(new URL('../dist/fonts/',import.meta.url)).some(f=>f.startsWith(removed+'-')));assert.ok(!css.includes('body[data-font='+removed+']'));assert.ok(!sw.includes('fonts/'+removed+'-'));assert.ok(!host.includes('fonts/'+removed+'-'));}
+assert.equal(normalizeFont(undefined),'google-sans');assert.equal(normalizeFont('../../private'),'google-sans');
+for(const removed of ['lora','roboto','jetbrains-mono','geist']){assert.equal(normalizeFont(removed),'google-sans');assert.ok(!readdirSync(new URL('../dist/fonts/',import.meta.url)).some(f=>f.startsWith(removed+'-')));assert.ok(!css.includes('body[data-font='+removed+']'));assert.ok(!sw.includes('fonts/'+removed+'-'));assert.ok(!host.includes('fonts/'+removed+'-'));}
 const state=emptyState();state.prefs.font='lora';assert.equal(snapshot(state).prefs,undefined);
-for(const family of choices.slice(1)){
+for(const family of choices.filter(c=>c!=='system')){
  assert.ok(css.includes('body[data-font='+family+']'));
  assert.ok(existsSync(new URL('../dist/fonts/'+family+'-OFL.txt',import.meta.url)));
  for(const style of ['regular','italic',...(family==='dm-mono'?[]:['bold','bold-italic'])]){

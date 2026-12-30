@@ -44,7 +44,7 @@ nodes.checkUpdate.click=()=>pressed++;
 const context=vm.createContext({
  $:id=>nodes[id],androidHost:false,nativeListEligible:()=>false,reducedMotion:{matches:false},setTimeout:(f,ms)=>{timers.set(++timerId,{f,ms});return timerId;},clearTimeout:id=>timers.delete(id),startupReady:true,foreground:()=>foreground,document:{querySelector:()=>dialog?{}:null,querySelectorAll:()=>[]},
  window:{MementoNative:{checkUpdateAvailability(){checks++;}}},nativeAvailable:()=>true,publishNativeList(){},
- flushDraft:async()=>save,showSettings:()=>opens++,openSettingsPage:p=>assert.equal(p,'updates'),queueMicrotask
+ flushDraft:async()=>save,showSettings:()=>opens++,openSettingsPage:p=>assert.equal(p,'about'),queueMicrotask
 });
 vm.runInContext(app.slice(app.indexOf('let updateCheckStarted='),app.indexOf("$('checkUpdate').onclick=")),context);
 context.startAutomaticUpdateCheck();context.startAutomaticUpdateCheck();assert.equal(checks,1);

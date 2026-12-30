@@ -62,7 +62,7 @@ async fn desktop_save_file(app: tauri::AppHandle, name: String, data: String) ->
 }
 fn backup_directory(config:&Path) -> Option<PathBuf> {
     let value=std::fs::read_to_string(config).ok()?;
-    if value.is_empty(){None}else{Some(PathBuf::from(value))}
+    if value.is_empty(){None}else{let path=PathBuf::from(value);if path.is_dir(){Some(path)}else{None}}
 }
 fn backup_filename(name:&str)->bool {
     name.len()<=140 && name.starts_with("notepad-backup-") && name.ends_with(".json")

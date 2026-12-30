@@ -49,7 +49,7 @@ public class NotesHostActivity extends ComponentActivity {
     private static final String DROPBOX_KEY = BuildConfig.DROPBOX_APP_KEY;
     private static final String[] DROPBOX_SCOPES={"files.content.read","files.content.write","files.metadata.read"};
     private static final DbxRequestConfig DBX_CONFIG=DbxRequestConfig.newBuilder("Notepad/0.4").build();
-    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","checklist.js","model.js","lock.js","cloud.js","changelog.js","backup.js","backup-store.js","markdown-import.js","markdown-format.js","marked.esm.js","manifest.webmanifest","icon-192.png","icon-512.png","sidebar-hide.png","sidebar-show.png","sw.js","fonts/dm-mono-italic.ttf","fonts/dm-mono-regular.ttf","fonts/google-sans-regular.ttf","fonts/google-sans-italic.ttf","fonts/google-sans-bold.ttf","fonts/google-sans-bold-italic.ttf","fonts/google-sans-code-regular.ttf","fonts/google-sans-code-italic.ttf","fonts/google-sans-code-bold.ttf","fonts/google-sans-code-bold-italic.ttf","fonts/geist-regular.ttf","fonts/geist-italic.ttf","fonts/geist-bold.ttf","fonts/geist-bold-italic.ttf"));
+    private static final Set<String> ALLOWED_ASSETS=new HashSet<>(Arrays.asList("index.html","style.css","app.js","history.js","checklist.js","model.js","lock.js","cloud.js","changelog.js","backup.js","backup-store.js","markdown-import.js","markdown-format.js","marked.esm.js","manifest.webmanifest","icon-192.png","icon-512.png","sidebar-hide.png","sidebar-show.png","sw.js","fonts/dm-mono-italic.ttf","fonts/dm-mono-regular.ttf","fonts/google-sans-regular.ttf","fonts/google-sans-italic.ttf","fonts/google-sans-bold.ttf","fonts/google-sans-bold-italic.ttf","fonts/google-sans-code-regular.ttf","fonts/google-sans-code-italic.ttf","fonts/google-sans-code-bold.ttf","fonts/google-sans-code-bold-italic.ttf","fonts/liberation-serif-regular.ttf","fonts/liberation-serif-italic.ttf","fonts/liberation-serif-bold.ttf","fonts/liberation-serif-bold-italic.ttf"));
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private final Map<String,Export> exports=new HashMap<>();
     private static final long MAX_EXPORT=250_000_000;
@@ -419,6 +419,8 @@ public class NotesHostActivity extends ComponentActivity {
     }
     void setNotebookForeground(boolean active){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoForeground?.("+active+")",null);}
     void appLockStatus(boolean enabled,String message){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoAppLockStatus?.("+enabled+","+JSONObject.quote(message)+")",null);}
+    boolean notepadFingerprintSelected(){return noteVault!=null&&noteVault.customFingerprintEnabled();}
+    void appLockFingerprintDialog(String title,String message,boolean failed){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoFingerprintDialog?.("+(title==null?"null":JSONObject.quote(title))+","+JSONObject.quote(message)+","+failed+",true)",null);}
     boolean canShowFingerprintDialog(){return web!=null&&!isFinishing()&&!isDestroyed()&&startupRevealed&&(appLock==null||!appLock.locked());}
     void fingerprintDialog(String title,String message){fingerprintDialog(title,message,false);}
     void fingerprintDialog(String title,String message,boolean failed){
@@ -427,7 +429,11 @@ public class NotesHostActivity extends ComponentActivity {
     private String backupLocation(){
         try{
             String path=prefs.getString("backup.tree",""),token=prefs.getString("backup.tree.token","");
-            JSONObject result=new JSONObject();result.put("id",token);result.put("label",path.isEmpty()?"":android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(path)));return result.toString();
+            Uri uri=path.isEmpty()?null:Uri.parse(path);boolean writable=false;
+            if(uri!=null)for(android.content.UriPermission permission:getContentResolver().getPersistedUriPermissions())if(uri.equals(permission.getUri())&&permission.isWritePermission()){writable=true;break;}
+            String label="";
+            if(writable){String doc=android.provider.DocumentsContract.getTreeDocumentId(uri);if("com.android.externalstorage.documents".equals(uri.getAuthority())){String[] parts=doc.split(":",2);label=("primary".equals(parts[0])?"Internal storage":parts[0])+(parts.length>1&&!parts[1].isEmpty()?"/"+parts[1]:"");}else{label=doc;}}
+            JSONObject result=new JSONObject();result.put("id",writable?token:"");result.put("label",label);return result.toString();
         }catch(Exception e){return "{}";}
     }
     private void backupLocationChanged(){
@@ -472,7 +478,7 @@ public class NotesHostActivity extends ComponentActivity {
                 }
             }catch(Exception e){return false;}
         }
-        @JavascriptInterface public void cancelFingerprintDialog(){runOnUiThread(()->noteVault.cancelCustomFingerprint());}
+        @JavascriptInterface public void cancelFingerprintDialog(){runOnUiThread(()->{if(appLock!=null)appLock.cancelCustom();if(noteVault!=null)noteVault.cancelCustomFingerprint();});}
         @JavascriptInterface public boolean canPreviewCustomFingerprint(){return noteVault!=null&&noteVault.canPreviewCustomFingerprint();}
         @JavascriptInterface public boolean customFingerprintEnabled(){return noteVault!=null&&noteVault.customFingerprintEnabled();}
         @JavascriptInterface public boolean biometricPrewarmEnabled(){return noteVault!=null&&noteVault.prewarmEnabled();}
@@ -486,6 +492,8 @@ public class NotesHostActivity extends ComponentActivity {
         @JavascriptInterface public void acknowledgeShare(String id){
             synchronized(pendingShares){JSONObject s=pendingShares.peekFirst();if(s!=null&&s.optString("id").equals(id))pendingShares.removeFirst();}
         }
+        @JavascriptInterface public void appLockUseDevicePin(){runOnUiThread(()->{if(appLock!=null)appLock.useDevicePin();});}
+        @JavascriptInterface public void setAppLockStyle(String accent,String font){if(accent==null||!accent.matches("#[0-9a-fA-F]{6}")||font==null)return;runOnUiThread(()->{if(appLock!=null)appLock.setStyle(Color.parseColor(accent),font);});}
         @JavascriptInterface public boolean appLockEnabled(){return appLock!=null&&appLock.enabled();}
         @JavascriptInterface public String appLockDelay(){return appLock==null?"immediate":appLock.delay();}
         @JavascriptInterface public void setAppLockDelay(String delay){runOnUiThread(()->{if(appLock!=null)appLock.setDelay(delay);});}
@@ -610,7 +618,7 @@ public class NotesHostActivity extends ComponentActivity {
                     if((flags&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)==0)throw new SecurityException("Folder is read only");
                     getContentResolver().takePersistableUriPermission(tree,flags);
                     String former=prefs.getString("backup.tree","");
-                    if(!former.equals(tree.toString()))prefs.edit().putString("backup.tree",tree.toString()).putString("backup.tree.token",UUID.randomUUID().toString()).apply();
+                    if(!former.equals(tree.toString())||prefs.getString("backup.tree.token","").isEmpty())prefs.edit().putString("backup.tree",tree.toString()).putString("backup.tree.token",UUID.randomUUID().toString()).apply();
                 }catch(Exception e){Toast.makeText(this,"Could not access the selected folder.",Toast.LENGTH_SHORT).show();}
             }
             backupLocationChanged();return;

@@ -43,9 +43,9 @@ s=replacement(s,'<header class="topbar"><button id="foldersBack"', '<header clas
 s=replacement(s,'<h1 id="heading">All Notes</h1>','<div class="pane-heading"><h1 id="heading">All Notes</h1><button id="desktopRefresh" type="button" class="icon-btn" aria-label="Sync now" title="Sync now"><svg aria-hidden="true"><use href="#i-refresh"/></svg></button><button id="newNote" class="icon-btn" aria-label="Create note" title="New note"><svg aria-hidden="true"><use href="#i-plus"/></svg></button></div>')
 s=replacement(s,'<button id="newNote" class="compose" aria-label="Create note"><svg><use href="#i-plus"/></svg></button>','')
 # Desktop-only Settings category; shortcut data is rendered from desktop.js.
-s=replacement(s,'<button type="button" data-page="updates">','<button type="button" data-page="shortcuts"><svg aria-hidden="true"><use href="#i-keyboard"/></svg><span>Keyboard shortcuts</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="updates">')
+s=replacement(s,'<button type="button" data-page="about">','<button type="button" data-page="shortcuts"><svg aria-hidden="true"><use href="#i-keyboard"/></svg><span>Keyboard shortcuts</span><svg class="settings-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" data-page="about">')
 s=replacement(s,'<symbol id="i-edit"','<symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></symbol><symbol id="i-edit"')
-s=replacement(s,'<section id="appUpdates"', '<section class="settings-section" data-settings="shortcuts"><h3><svg aria-hidden="true"><use href="#i-keyboard"/></svg>Keyboard shortcuts</h3><dl id="desktopShortcutList" aria-label="Keyboard shortcuts"></dl><p class="muted">Shift + N works outside text fields.</p></section><section id="appUpdates"')
+s=replacement(s,'<section class="settings-section" id="aboutSettings"', '<section class="settings-section" data-settings="shortcuts"><h3><svg aria-hidden="true"><use href="#i-keyboard"/></svg>Keyboard shortcuts</h3><dl id="desktopShortcutList" aria-label="Keyboard shortcuts"></dl><p class="muted">Shift + N works outside text fields.</p></section><section class="settings-section" id="aboutSettings"')
 # No generic advanced-settings drawer: standard Google accounts need no developer settings.
 # Keep manual configuration inline when Dropbox or a custom/unbundled Google client requires it.
 s=replacement(s,'<details id="syncAdvanced" class="settings-details" hidden><summary>Account setup</summary>','<div id="syncAdvanced" class="settings-details" hidden>')
@@ -121,7 +121,7 @@ function openDb(){return desktop.init();}
 function readDb(){return desktop.read();}
 ''')
 s=replacement(s,"function downloadData(data,name){if(nativeAvailable()", "function downloadData(data,name){if(data.startsWith('data:')){fetch(data).then(r=>r.blob()).then(blob=>downloadBlob(blob,name)).catch(()=>toast('Could not save attachment'));return;}if(nativeAvailable()")
-s=segment(s,"async function downloadBlob(blob,name){","$('exportZip').onclick",'''async function downloadBlob(blob,name){try{if(await desktop.saveBlob(blob,name))toast('File saved');}catch(e){toast('Export failed: '+e.message);}}
+s=segment(s,"async function downloadBlob(blob,name){","// Export a separate plaintext snapshot",'''async function downloadBlob(blob,name){try{if(await desktop.saveBlob(blob,name))toast('File saved');}catch(e){toast('Export failed: '+e.message);}}
 ''')
 s=replacement(s,"else window.open(href,'_blank','noopener,noreferrer');","else desktop.open(href).catch(e=>toast(e.message));")
 s=replacement(s,"$('developerWebsite').onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink('https://ykimran.github.io');}};","$('developerWebsite').onclick=e=>{e.preventDefault();desktop.open('https://ykimran.github.io').catch(e=>toast(e.message));};")
@@ -170,7 +170,7 @@ async function authenticateFolder(purpose='open'){
 assert s.count("if(nativeAvailable()&&window.MementoNative.authenticateFolder)items.push(")==2
 s=s.replace("if(nativeAvailable()&&window.MementoNative.authenticateFolder)items.push(","items.push(")
 s=replacement(s,"if(!startupReady||!nativeAvailable()||!state||!foreground()", "if(!startupReady||!state||!foreground()")
-s=replacement(s,"function showSettings(){$('aboutVersion').textContent","function showSettings(){$('appUpdates').hidden=false;$('install').hidden=true;$('installHint').hidden=true;$('aboutVersion').textContent")
+s=replacement(s,"function showSettings(){$('aboutVersion').textContent","function showSettings(){$('checkUpdate').hidden=false;$('install').hidden=true;$('installHint').hidden=true;$('aboutVersion').textContent")
 s=replacement(s,"function hasStoredAuth(p){","function hasStoredAuth(p){return desktop.hasStoredAuth(p,state?.prefs?.[p]);\n")
 s=segment(s,"function hasStoredAuth(p){","function canSync()", "function hasStoredAuth(p){return desktop.hasStoredAuth(p,state?.prefs?.[p]);}\n")
 s=segment(s,"function updateCloudPanel(){","function resetCloudReceipts()",'''function desktopGoogleFieldVisibility(){
@@ -231,7 +231,7 @@ async function startDesktopAutomaticUpdateCheck(){
  try{
   nextDesktopUpdate=await desktop.checkUpdates();
   if(nextDesktopUpdate){
-   $('checkUpdate').textContent='Download update';
+   ($('checkUpdate').querySelector?.('span')||$('checkUpdate')).textContent='Download update';
    window.mementoUpdateStatus('Version '+nextDesktopUpdate.version+' available.',false);
    window.mementoUpdateAvailable(nextDesktopUpdate.version);
   }
@@ -246,14 +246,14 @@ $('checkUpdate').onclick=async()=>{
    window.mementoUpdateStatus('Checking for updates…',true);
    nextDesktopUpdate=await desktop.checkUpdates();
    if(!nextDesktopUpdate){window.mementoUpdateStatus('You have the latest version.',false);return;}
-   button.textContent='Download update';
+   (button.querySelector?.('span')||button).textContent='Download update';
    window.mementoUpdateStatus('Version '+nextDesktopUpdate.version+' available.',false);
    return;
   }
   if(!desktopUpdateReady){
    window.mementoUpdateStatus('Downloading update…',true);
    await desktop.downloadUpdate(nextDesktopUpdate.version,p=>window.mementoUpdateStatus('Downloading · '+Math.floor(p.received*100/p.total)+'%',true));
-   desktopUpdateReady=true;button.textContent='Install and restart';
+   desktopUpdateReady=true;(button.querySelector?.('span')||button).textContent='Install and restart';
    window.mementoUpdateStatus('Update verified. Your notes will be kept.',false);
    return;
   }

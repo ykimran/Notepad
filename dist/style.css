@@ -570,11 +570,11 @@ body[data-font=google-sans]{font-family:'Notepad Google Sans',system-ui,sans-ser
 @font-face{font-family:'Notepad Google Sans Code';src:url('./fonts/google-sans-code-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
 @font-face{font-family:'Notepad Google Sans Code';src:url('./fonts/google-sans-code-bold-italic.ttf') format('truetype');font-weight:700;font-style:italic;font-display:swap}
 body[data-font=google-sans-code]{font-family:'Notepad Google Sans Code',ui-monospace,monospace}
-@font-face{font-family:'Notepad Geist';src:url('./fonts/geist-regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:'Notepad Geist';src:url('./fonts/geist-italic.ttf') format('truetype');font-weight:400;font-style:italic;font-display:swap}
-@font-face{font-family:'Notepad Geist';src:url('./fonts/geist-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
-@font-face{font-family:'Notepad Geist';src:url('./fonts/geist-bold-italic.ttf') format('truetype');font-weight:700;font-style:italic;font-display:swap}
-body[data-font=geist]{font-family:'Notepad Geist',system-ui,sans-serif}
+@font-face{font-family:'Notepad Liberation Serif';src:url('./fonts/liberation-serif-regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Notepad Liberation Serif';src:url('./fonts/liberation-serif-italic.ttf') format('truetype');font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:'Notepad Liberation Serif';src:url('./fonts/liberation-serif-bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'Notepad Liberation Serif';src:url('./fonts/liberation-serif-bold-italic.ttf') format('truetype');font-weight:700;font-style:italic;font-display:swap}
+body[data-font=liberation-serif]{font-family:'Notepad Liberation Serif',serif}
 :root{--app-zoom:1}
 #settings .settings-dropdown{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;min-width:122px;max-width:100%;padding:8px 16px 8px 12px;border:1px solid var(--settings-outline);border-radius:10px;background:var(--paper);font-size:14px;text-align:left;color:var(--ink)}
 #settings .settings-dropdown .dropdown-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -696,3 +696,6 @@ body[data-android=true] #toolbarConfig.nested-settings-toolbar::backdrop{backgro
 body.dark #fingerprintDialog.fingerprint-failed .fingerprint-glyph{color:#ffb4ab;background:#6b2726}
 body.dark #fingerprintDialog.fingerprint-failed #fingerprintMessage{color:#ffb4ab}
 @media(prefers-reduced-motion:reduce){#fingerprintDialog .fingerprint-glyph,#fingerprintMessage{transition:none}}
+
+/* v0.32: shared About card, export info and forward navigation */
+.about-update-buttons{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.about-update-buttons .settings-pill{margin:0;flex:1 1 auto;justify-content:center}.about-updates{display:grid;gap:8px}.about-updates #updateStatus:empty{display:none}.export-action-row{display:flex;align-items:center;gap:6px}.export-action-row .backup-action{flex:1;min-width:0}.export-info{flex:none;color:var(--accent)}.backup-action>svg:last-child{transform:rotate(180deg)}

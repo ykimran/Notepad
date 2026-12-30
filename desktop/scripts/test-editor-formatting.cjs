@@ -203,6 +203,13 @@ async function exercise(browser,platform){
   await setBody('<div>Text -</div>');await select('Text -',6,6);await type(' ');assert.equal(await body.locator('ul').count(),0);
   await setBody('<div>- suffix</div>');await select('- suffix',1,1);await type(' ');assert.equal(await body.locator('ul').count(),0);
   await setBody('');await type('- ');await type('[ ] ');assert.equal(await body.locator('input').count(),0);
+  // Preset picker inserts an editable semantic callout without custom types.
+  await setBody('');await press('callout');
+  assert.equal(await page.locator('#menuItems button').count(),10);
+  await page.locator('#menuItems').getByRole('button',{name:'Warning',exact:true}).click();
+  await page.waitForSelector('#body blockquote[data-callout=warning]');
+  assert.equal(await body.locator('[data-callout-title]').innerText(),'Warning');
+  await type('Preset body');assert.match(await body.locator('[data-callout-body]').innerText(),/Preset body/);
   // Live Markdown highlight and callout conversion; ordinary quote/code untouched.
   await setBody('');await type('==**Important**==');await page.waitForSelector('#body mark strong');
   assert.equal(await body.locator('mark').innerText(),'Important');

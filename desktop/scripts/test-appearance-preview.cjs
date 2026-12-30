@@ -18,15 +18,17 @@ const server=http.createServer((req,res)=>{
   await page.clock.setFixedTime(new Date(2027,0,15,12));
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(({mobile,version})=>{
-   if(mobile){window.MementoNative={configuration:()=>JSON.stringify({version,packageName:'com.memento.notes',imeInsets:true,systemDark:false}),setAppearance(){},setSystemBarScrim(){},setDrawerSwipeMode(){},checkForUpdates(){}};return;}
-   let store=JSON.stringify({schema:1,device:'test-device',seq:0,records:{},prefs:{accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
+   if(mobile){let location={id:'',label:''};window.MementoNative={getBackupLocation:()=>JSON.stringify(location),chooseBackupLocation(){location={id:'test-folder',label:'Internal storage/Test'};queueMicrotask(()=>window.mementoBackupLocationChanged(location));},beginExport:()=> 'test-backup',appendExport:()=>true,finishBackupExport:()=>true,removeBackupCopy:()=>true,configuration:()=>JSON.stringify({version,packageName:'com.memento.notes',imeInsets:true,systemDark:false}),setAppearance(){},setSystemBarScrim(){},setDrawerSwipeMode(){},checkForUpdates(){}};return;}
+   let location={id:'',label:''};let store=JSON.stringify({schema:1,device:'test-device',seq:0,records:{},prefs:{accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
    window.__TAURI__={core:{invoke:async(name,args)=>{
     if(name==='desktop_info')return {version,portable:false,googleClientId:null};
     if(name==='desktop_read')return store;
     if(name==='desktop_write'){store=args.notebook;return null;}
     if(name==='desktop_check_updates')return null;
     if(name==='desktop_auth_present')return false;
-    if(name==='desktop_backup_location')return {id:'',label:''};
+    if(name==='desktop_backup_location')return location;
+    if(name==='desktop_choose_backup_location'){location={id:'C:/Test',label:'C:/Test'};return location;}
+    if(name==='desktop_write_backup_copy'||name==='desktop_remove_backup_copy')return null;
     throw Error('Unexpected test command '+name);
    }}};
   },{mobile,version});
@@ -61,7 +63,7 @@ const server=http.createServer((req,res)=>{
   await select('colorChoices','Cobalt');assert.equal(await color('tint'),'#dce2ff');
   await page.locator('#resetZoom').click();assert.equal(await page.locator('#zoomValue').textContent(),'100%');
   // New Year snow is static, only shown for the current What’s New popup.
-  await page.locator('#settings .settings-back:visible').click();await page.locator('#settingsMenu [data-page=updates]').click();
+  await page.locator('#settings .settings-back:visible').click();await page.locator('#settingsMenu [data-page=about]').click();
   await page.locator('#whatsNewButton').click();await page.locator('#newYearGreeting').waitFor({state:'visible'});
   assert.equal(await page.locator('#whatsNewDialog').getAttribute('class').then(x=>x.includes('new-year-edition')),true);
   assert.equal(await page.locator('.snow-one').evaluate(e=>getComputedStyle(e).animationName),'none');
@@ -92,7 +94,14 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.locator('#noteStatsMode').inputValue(),'words');
   await page.locator('#settings .settings-back:visible').click();
   await page.locator('#settingsMenu [data-page=backup]').click();
+  assert.equal(await page.locator('#backupLocationLabel').innerText(),'No folder selected');
+  await page.locator('#autoBackupLocal').check();
+  await page.locator('#confirmActionCancel').click();
+  await page.waitForFunction(()=>!document.querySelector('#autoBackupLocal').checked&&!document.querySelector('#autoBackupLocal').disabled);
   await page.locator('#backupNowLocal').click();
+  await page.locator('#confirmActionAccept').click();
+  await page.waitForFunction(()=>document.querySelector('#backupLocationLabel').textContent!=='No folder selected');
+  assert.equal(await page.locator('#chooseBackupLocation span').innerText(),'Change folder');
   await page.waitForFunction(()=>!document.querySelector('#lastBackupLocal').textContent.includes('Never'));
   await page.locator('#manageBackupLocal').click();
   await page.locator('#backupEntries .backup-row').first().waitFor();
@@ -113,6 +122,11 @@ const server=http.createServer((req,res)=>{
   await page.locator('#settings .settings-back:visible').click();
   await page.locator('#settingsMenu [data-page=about]').click();
   assert.equal(await page.locator('.about-card #aboutVersion').innerText(),'Version '+version);
+  assert.equal(await page.locator('.about-card #checkUpdate').count(),1);
+  assert.equal(await page.locator('.about-card #whatsNewButton').count(),1);
+  assert.equal(await page.locator('.about-card #updateProgress').count(),1);
+  assert.equal(await page.locator('#settingsMenu [data-page=updates]').count(),0);
+
   assert.equal(await page.locator('#changelogEntries .changelog-release').count(),1);
   assert.equal(await page.locator('#olderChangelog').getAttribute('aria-hidden'),'true');
   await page.locator('#toggleChangelog').click();

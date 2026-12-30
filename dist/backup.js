@@ -131,14 +131,20 @@ export function createNoteMarkdownExport(value,title){
 }
 export function createMarkdownArchive(state,snapshot,listVersions,noteTitle){
  if(Object.values(state.records).some(r=>r.kind==='note'&&r.heads.some(h=>!h.value.deleted&&h.value.lock)&&r.heads.some(h=>!h.value.deleted&&!h.value.lock)))throw Error('Unlock conflicting locked notes before exporting Markdown.');
- const entries=[{name:'memento-backup.json',data:JSON.stringify(snapshot(state))},{name:'README.txt',data:'Notepad backup\nIndividual Markdown notes and attachments are portable. Import the ZIP in Notepad to restore original formatting, folders and revision history. Locked notes have placeholder Markdown files; encrypted contents and attachments remain in the JSON restore file.\n'}];
+ const entries=[{name:'memento-backup.json',data:JSON.stringify(snapshot(state))},{name:'README.txt',data:'Notepad backup\nIndividual Markdown notes and attachments are portable. Import the ZIP in Notepad to restore original formatting, folders and revision history. If a note remains encrypted, its Markdown file is a placeholder and its encrypted contents remain in the JSON restore file. Portable exports prepared by Notepad contain decrypted note bodies and should be kept private.\n'}];
  const folders=new Map(),used=new Set();
  for(const f of listVersions(state,'folder'))if(!f.value.deleted&&!folders.has(f.id))folders.set(f.id,safeName(f.value.name)+'--'+f.id.slice(0,8));
  for(const n of listVersions(state,'note')){
   const v=n.value;if(v.deleted)continue;const dir=v.trashed?'Recently Deleted':folders.get(v.folder)||'All Notes';
   const stem=safeName(noteTitle(v))+'--'+n.id.slice(0,8)+(n.conflict?'--'+n.rev.slice(0,8):'');let path=dir+'/'+stem+'.md',i=1;while(used.has(path))path=dir+'/'+stem+'-'+(++i)+'.md';used.add(path);
   if(v.lock){entries.push({name:path,data:'# '+escapeMd(noteTitle(v).replace(/\n/g,' '))+'\n\nLocked note. Import this backup into Notepad and unlock it with its password.\n'});continue;}
-  let md='# '+escapeMd(noteTitle(v).replace(/\n/g,' '))+'\n\n'+htmlToMarkdown(v.body);
+  let imageIndex=0;
+  let md='# '+escapeMd(noteTitle(v).replace(/\n/g,' '))+'\n\n'+htmlToMarkdown(v.body,(data,alt)=>{
+   const mime=/^data:image\/(png|jpeg|gif|webp);base64,/.exec(data)?.[1];
+   if(!mime)return '[Embedded image in full backup]';
+   const relative='attachments/'+n.id+'-'+n.rev+'-inline-'+(++imageIndex)+'.'+(mime==='jpeg'?'jpg':mime);
+   entries.push({name:dir+'/'+relative,data:decodeData(data)});return '!['+escapeMd(alt||'Image')+']('+relative.split('/').map(encodeURIComponent).join('/')+')';
+  });
   for(const a of v.attachments||[]){const name=safeName(a.name,'attachment'),relative='attachments/'+n.id.slice(0,8)+'-'+a.id.slice(0,8)+'-'+name,absolute=dir+'/'+relative;if(!used.has(absolute)){entries.push({name:absolute,data:decodeData(a.data)});used.add(absolute);}md+='\n\n'+(a.type.startsWith('image/')?'!':'')+'['+escapeMd(name)+']('+relative.split('/').map(encodeURIComponent).join('/')+')';}
   entries.push({name:path,data:md.trim()+'\n'});
  }
