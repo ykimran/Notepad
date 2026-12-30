@@ -33,7 +33,7 @@
 <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
 <symbol id="i-restore" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
-<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+<symbol id="i-unlink" viewBox="0 0 24 24"><path d="M10 13a4 4 0 0 0 6 1l3-3a4 4 0 0 0-6-6l-1 1M14 11a4 4 0 0 0-6-1l-3 3a4 4 0 0 0 6 6l1-1M3 3l18 18"/></symbol><symbol id="i-cloud-upload" viewBox="0 0 24 24"><path d="M12 16v-7m-3 3 3-3 3 3M7 17H6a5 5 0 1 1 1-10 7 7 0 0 1 13 4 3 3 0 0 1-1 6h-2"/></symbol><symbol id="i-hard-drive" viewBox="0 0 24 24"><path d="M5 4h14l3 10v5H2v-5L5 4Zm-3 10h20M6 17h.01M10 17h.01"/></symbol><symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
 <symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></symbol>
 <symbol id="i-italic" viewBox="0 0 24 24"><line x1="19" x2="10" y1="4" y2="4"/><line x1="14" x2="5" y1="20" y2="20"/><line x1="15" x2="9" y1="4" y2="20"/></symbol>
 <symbol id="i-underline" viewBox="0 0 24 24"><path d="M6 4v6a6 6 0 0 0 12 0V4"/><line x1="4" x2="20" y1="20" y2="20"/></symbol>
@@ -135,16 +135,17 @@
 </section>
 <section class="settings-section" data-settings="account">
 <h3><svg aria-hidden="true"><use href="#i-cloud"/></svg>Account &amp; sync</h3>
-<p id="accountLabel" class="settings-description">Local account · notes stay on this device.</p>
+<div class="settings-card account-card">
+<div class="account-card-info"><p id="accountLabel" class="settings-description"></p><p id="accountConnection" class="muted"></p>
 <p id="accountEmail" class="muted" aria-live="polite" hidden><svg id="accountEmailCheck" class="sync-ok" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="11"/><path d="m7 12 3.5 3.5 6.5-7"/></svg><span id="accountEmailText"></span></p><button type="button" id="accountEmailRetry" class="account-email-retry" hidden>Retry email lookup</button>
+</div><div class="settings-button-stack account-card-actions">
 <button id="accountBtn" class="settings-pill">Choose account</button>
-<div id="cloudConfig" hidden>
-<div class="settings-button-stack">
 <button id="connect" class="settings-pill settings-primary">Connect account</button>
-<button id="disconnect" class="settings-pill" hidden>Disconnect</button>
-<button id="syncNow" class="settings-pill" hidden>Sync now</button>
+<button id="syncNow" class="settings-pill" hidden><svg aria-hidden="true"><use href="#i-refresh"/></svg><span>Sync now</span></button>
+<button id="disconnect" class="settings-pill" hidden><svg aria-hidden="true"><use href="#i-unlink"/></svg><span>Disconnect</span></button>
 <button id="dropboxCode" class="settings-pill" hidden>Enter Dropbox code</button>
-</div>
+</div></div>
+<div id="cloudConfig" hidden>
 <label class="switch-label">Sync automatically while open<input id="autoSync" type="checkbox"></label>
 <p id="syncStatus" role="status" class="muted"></p>
 </div>
@@ -157,15 +158,15 @@
 <h3><svg aria-hidden="true"><use href="#i-download"/></svg>Backup and transfer</h3>
 <h4>Import &amp; export</h4><button type="button" id="import" class="backup-action"><svg aria-hidden="true"><use href="#i-download"/></svg><span><strong>Import or merge notes</strong><small>JSON or Markdown ZIP</small></span><svg aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" id="export" class="backup-action"><svg aria-hidden="true"><use href="#i-download"/></svg><span><strong>Notepad backup</strong><small>Export JSON backup</small></span><svg aria-hidden="true"><use href="#i-chevron"/></svg></button><button type="button" id="exportZip" class="backup-action"><svg aria-hidden="true"><use href="#i-download"/></svg><span><strong>Markdown archive</strong><small>Export Markdown ZIP</small></span><svg aria-hidden="true"><use href="#i-chevron"/></svg></button><h4>Cloud backup</h4><p id="backupCloudStatus" class="settings-description"></p>
 <label class="switch-label">Automatic cloud backup<input type="checkbox" id="autoBackupCloud"></label>
-<div class="backup-options" id="backupOptionsCloud" hidden><label>Backup frequency<select id="backupFrequencyCloud"><option value="1">Daily</option><option value="7">Weekly</option><option value="30">Monthly</option></select></label><label>Keep last<select id="backupRetentionCloud"><option value="3">3 backups</option><option value="5">5 backups</option><option value="10">10 backups</option><option value="20">20 backups</option></select></label></div>
+<p class="muted" id="backupCloudPolicy">Daily when changes exist · Keeps the latest 7 backups.</p>
 
-<button type="button" id="manageBackupCloud" class="backup-action"><svg aria-hidden="true"><use href="#i-clock"/></svg><span><strong>Manage cloud backups</strong><small>Browse and restore snapshots</small></span><svg aria-hidden="true"><use href="#i-chevron"/></svg></button>
-<p id="lastBackupCloud" class="muted">Last backup: Never</p><button type="button" class="settings-pill" id="backupNowCloud">Back up now</button><h4>Local backup</h4>
+<button type="button" id="manageBackupCloud" class="backup-action"><svg aria-hidden="true"><use href="#i-cloud"/></svg><span><strong>Manage cloud backups</strong><small>Browse and restore snapshots</small></span><svg aria-hidden="true"><use href="#i-chevron"/></svg></button>
+<p id="lastBackupCloud" class="muted">Last backup: Never</p><button type="button" class="settings-pill" id="backupNowCloud"><svg aria-hidden="true"><use href="#i-cloud-upload"/></svg><span>Back up now</span></button><h4>Local backup</h4>
 <label class="switch-label">Automatic local backup<input type="checkbox" id="autoBackupLocal"></label>
 <div class="backup-options" id="backupOptionsLocal" hidden><label>Backup frequency<select id="backupFrequencyLocal"><option value="1">Daily</option><option value="7">Weekly</option><option value="30">Monthly</option></select></label><label>Keep last<select id="backupRetentionLocal"><option value="3">3 backups</option><option value="5">5 backups</option><option value="10">10 backups</option><option value="20">20 backups</option></select></label></div>
-<div class="backup-location"><p class="settings-field-label">Backup location</p><p id="backupLocationLabel" class="muted">App-managed storage</p><div id="backupLocationActions" class="confirm-buttons" hidden><button type="button" class="settings-pill" id="chooseBackupLocation">Choose folder</button><button type="button" class="settings-pill" id="resetBackupLocation" hidden>Use default</button></div></div>
-<button type="button" id="manageBackupLocal" class="backup-action"><svg aria-hidden="true"><use href="#i-clock"/></svg><span><strong>Manage local backups</strong><small>Browse and restore snapshots</small></span><svg aria-hidden="true"><use href="#i-chevron"/></svg></button>
-<p id="lastBackupLocal" class="muted">Last backup: Never</p><button type="button" class="settings-pill" id="backupNowLocal">Back up now</button><div class="settings-button-stack"><button id="install" class="settings-pill">Install app</button>
+<div class="backup-location"><p class="settings-field-label">Backup location</p><p id="backupLocationLabel" class="muted">App-managed storage</p><div id="backupLocationActions" class="confirm-buttons" hidden><button type="button" class="settings-pill" id="chooseBackupLocation"><svg aria-hidden="true"><use href="#i-folder"/></svg><span>Choose folder</span></button><button type="button" class="settings-pill" id="resetBackupLocation" hidden><svg aria-hidden="true"><use href="#i-rotate-ccw"/></svg><span>Use default</span></button></div></div>
+<button type="button" id="manageBackupLocal" class="backup-action"><svg aria-hidden="true"><use href="#i-hard-drive"/></svg><span><strong>Manage local backups</strong><small>Browse and restore snapshots</small></span><svg aria-hidden="true"><use href="#i-chevron"/></svg></button>
+<p id="lastBackupLocal" class="muted">Last backup: Never</p><button type="button" class="settings-pill" id="backupNowLocal"><svg aria-hidden="true"><use href="#i-hard-drive"/></svg><span>Back up now</span></button><div class="settings-button-stack"><button id="install" class="settings-pill">Install app</button>
 </div>
 <p id="installHint" class="muted" hidden></p>
 
@@ -175,7 +176,7 @@
 <label class="switch-label">App lock<input type="checkbox" id="appLockToggle"></label>
 <div id="appLockTiming" hidden><p class="settings-field-label">Lock after</p><select id="appLockDelay" hidden aria-label="Lock after"><option value="immediate">Immediately</option><option value="1min">1 minute</option><option value="5min">5 minutes</option><option value="restart">App restart</option></select><div id="lockChoices" class="settings-choices" role="group" aria-label="Lock after"></div></div>
 <p id="appLockStatus" class="muted" role="status">Require device authentication when opening Notepad.</p>
-<div id="biometricExperiments" hidden><h4>Experimental</h4><label class="switch-label">Custom fingerprint dialog<input type="checkbox" id="customFingerprintToggle"></label><label class="switch-label">Prepare fingerprint after launch<input type="checkbox" id="biometricPrewarmToggle"></label><p class="muted">Turn either option off to use the previous authentication behaviour.</p></div>
+<div id="biometricExperiments" hidden><h4>Experimental</h4><label>Fingerprint prompt<select id="customFingerprintToggle"><option value="custom">Notepad (Experimental)</option><option value="system">Android system</option></select></label><label class="switch-label">Prepare fingerprint after launch<input type="checkbox" id="biometricPrewarmToggle"></label><p class="muted">The Android system prompt is used automatically when the custom prompt is unsupported.</p></div>
 </section>
 <section class="settings-section" data-settings="editing">
 <h3><svg aria-hidden="true"><use href="#i-edit"/></svg>Editing</h3>
@@ -195,12 +196,12 @@
 </section>
 <section class="settings-section" id="aboutSettings" data-settings="about">
 <h3><svg aria-hidden="true"><use href="#i-info"/></svg>About</h3>
-<div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.30.0</p></div></div>
+<div class="settings-card about-card"><div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.31.0</p></div></div>
 <p class="settings-description">Developed by <a id="developerWebsite" class="developer-link" href="https://ykimran.github.io/" rel="noopener noreferrer">Imran Yakub</a></p>
 <a id="notepadWebsite" class="settings-website" href="https://ykimran.github.io/notepad/" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-link"/></svg>ykimran.github.io/notepad/</a>
 <a id="privacyWebsite" class="settings-website" href="https://ykimran.github.io/notepad/privacy.html" rel="noopener noreferrer">Privacy policy</a>
 <p class="settings-description">Kotlin &amp; Jetpack Compose for native lists. Java for Android integration. HTML, CSS &amp; JavaScript for the editor and settings.</p>
-<div class="settings-changelog"><h4>Changelog</h4><div id="changelogEntries"></div></div>
+</div><div class="settings-changelog"><h4>Changelog</h4><div id="changelogEntries"></div><button type="button" id="toggleChangelog" class="settings-pill" aria-controls="olderChangelog" aria-expanded="false" hidden><span>See more</span><svg aria-hidden="true"><use href="#i-chevron"/></svg></button><div id="olderChangelog" aria-hidden="true" inert><div id="olderChangelogEntries"></div></div></div>
 </section>
 </div></dialog>
 <dialog id="account"><div class="dialog-head"><h2>Choose account</h2><button data-close class="action">Close</button></div><p class="muted">Use your notes offline, or sign in to sync to your own cloud.</p>
@@ -208,7 +209,7 @@
 <dialog id="menu" aria-labelledby="menuTitle"><div id="menuSurface"><div class="dialog-head"><h2 id="menuTitle"></h2><button data-close class="action">Close</button></div><div id="menuItems" class="menu-items"></div><div id="menuTip" role="status" aria-live="polite" hidden></div></div></dialog>
 <dialog id="whatsNewDialog" aria-labelledby="whatsNewTitle"><div class="dialog-head"><h2 id="whatsNewTitle">What’s new</h2><button type="button" data-close class="action" autofocus>Done</button></div>
 <div id="newYearGreeting" class="new-year-greeting" hidden><strong>Here’s to a fresh start in 2027!</strong><span>New year. New colors. Same Notepad.</span><i aria-hidden="true" class="snowflake snow-one"></i><i aria-hidden="true" class="snowflake snow-two"></i><i aria-hidden="true" class="snowflake snow-three"></i></div>
-<p id="whatsNewVersion" class="muted">Version 0.30.0</p>
+<p id="whatsNewVersion" class="muted">Version 0.31.0</p>
 <ul id="whatsNewList" class="release-notes"></ul></dialog>
 <dialog id="permanentDeleteDialog" aria-labelledby="permanentDeleteTitle"><h2 id="permanentDeleteTitle">Delete permanently?</h2><p id="permanentDeleteText"></p><div class="confirm-actions"><button type="button" data-close class="action" autofocus>Cancel</button><button type="button" id="confirmPermanentDelete" class="danger-confirm">Delete permanently</button></div></dialog>
 <dialog id="photoViewer" aria-label="Photo preview"><div id="photoStage"><div id="photoFrame"><img id="previewPhoto" alt="" draggable="false"></div></div><div id="photoTint" aria-hidden="true"></div></dialog>
@@ -226,7 +227,7 @@
 <dialog id="confirmAction" aria-labelledby="confirmActionTitle"><div class="dialog-head"><h2 id="confirmActionTitle"></h2></div><p id="confirmActionMessage" class="muted"></p><div class="confirm-buttons"><button type="button" id="confirmActionCancel" class="secondary">Cancel</button><button type="button" id="confirmActionAccept" class="primary">Continue</button></div></dialog>
 <dialog id="backupManager" aria-labelledby="backupManagerTitle"><div class="dialog-head"><h2 id="backupManagerTitle">Backups</h2><button data-close class="action">Done</button></div><div class="backup-tabs" role="tablist"><button type="button" role="tab" id="backupTabLocal">On this device</button><button type="button" role="tab" id="backupTabCloud">Google Drive</button></div><p id="backupSummary" class="muted" role="status"></p><div id="backupEntries"></div><button class="secondary" type="button" id="backupRestoreFile">Restore from a file…</button></dialog>
 <dialog id="restoreChoices" aria-labelledby="restoreChoicesTitle"><div class="dialog-head"><h2 id="restoreChoicesTitle">Restore backup</h2></div><p id="restoreSummary" class="muted"></p><p class="muted">Merge adds missing notes and preserves existing versions. Replace restores the snapshot and removes notes not in it. Protected notes still require their existing authentication or recovery key.</p><button type="button" id="restoreMerge" class="primary">Merge</button><button type="button" id="restoreReplace" class="secondary">Replace</button><button type="button" id="restoreCancel" class="secondary">Cancel</button></dialog>
-<dialog id="fingerprintDialog" aria-labelledby="fingerprintTitle"><div class="dialog-head"><h2 id="fingerprintTitle">Unlock note</h2></div><div class="fingerprint-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 11a9 9 0 0 1 18 0v2M6 14v-3a6 6 0 0 1 12 0v4c0 2-.4 4-1.5 6M9 19c1-2 1-4 1-7a2 2 0 0 1 4 0c0 5-.7 8-2 10M3 15v2M6 17l-.5 3M21 16l-.5 3"/></svg></div><p id="fingerprintMessage" class="muted" role="status">Touch your fingerprint sensor</p><div class="confirm-buttons"><button type="button" id="fingerprintCancel" class="secondary">Cancel</button><button type="button" id="fingerprintNative" class="secondary">Use system prompt</button></div></dialog>
+<dialog id="fingerprintDialog" aria-labelledby="fingerprintTitle"><div class="dialog-head"><h2 id="fingerprintTitle">Unlock note</h2></div><div class="fingerprint-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 11a9 9 0 0 1 18 0v2M6 14v-3a6 6 0 0 1 12 0v4c0 2-.4 4-1.5 6M9 19c1-2 1-4 1-7a2 2 0 0 1 4 0c0 5-.7 8-2 10M3 15v2M6 17l-.5 3M21 16l-.5 3"/></svg></div><p id="fingerprintMessage" class="muted" role="status">Touch your fingerprint sensor</p><div class="confirm-buttons"><button type="button" id="fingerprintCancel" class="secondary">Cancel</button></div></dialog>
 <div id="updateBanner" role="status" hidden><div class="update-message"><strong>Update available</strong><span id="updateBannerVersion"></span></div><button id="updateBannerAction" type="button">Update</button><button id="dismissUpdateBanner" type="button" aria-label="Dismiss update notice"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
 <div id="startupError" role="alert" hidden><p>Local storage could not be opened. Your notes have not been reset.</p><button id="startupRetry" class="primary" type="button">Try again</button></div>
 <div id="toast" role="status" hidden></div>

@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
-const version='0.30.0';
+const version=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../package.json'),'utf8')).version;
 const roots={android:path.resolve(__dirname,'../../dist'),windows:path.resolve(__dirname,'../frontend')};
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.ttf':'font/ttf'};
 const server=http.createServer((req,res)=>{
@@ -74,10 +74,14 @@ const server=http.createServer((req,res)=>{
   const toolOrder=selector=>page.locator(selector+' button').evaluateAll(items=>items.map(b=>b.querySelector('use')?.getAttribute('href')));
   assert.deepEqual(await toolOrder('#previewToolScroll'),await toolOrder('#toolScroll'));
   assert.deepEqual(await toolOrder('#toolbarPreview .history-actions'),await toolOrder('#tools .history-actions'));
+  await page.locator('#configureToolbarSettings').scrollIntoViewIfNeeded();
+  const editingScroll=await page.locator('#configureToolbarSettings').evaluate(e=>e.closest('.settings-content').scrollTop);
   await page.locator('#configureToolbarSettings').click();
+  if(mobile)assert.equal(await page.locator('#settings').evaluate(e=>e.open&&e.dataset.page==='editing'),true);
   await page.locator('#enabledTools [data-tool=bold]').getByRole('button',{name:'Remove Bold'}).click();
   await page.locator('#toolbarConfig [data-close]').click();
   await page.locator('#configureToolbarSettings').waitFor({state:'visible'});
+  if(mobile){assert.equal(await page.locator('#configureToolbarSettings').evaluate(e=>e.closest('.settings-content').scrollTop),editingScroll);await page.locator('#configureToolbarSettings').click();await page.evaluate(()=>window.mementoBack());assert.equal(await page.locator('#toolbarConfig').evaluate(e=>e.open),false);assert.equal(await page.locator('#settings').evaluate(e=>e.open&&e.dataset.page==='editing'),true);}
   assert.deepEqual(await toolOrder('#previewToolScroll'),await toolOrder('#toolScroll'));
   assert.equal(await page.locator('#previewToolScroll [data-tool=bold]').count(),0);
   await page.locator('#markdownToggle').uncheck();
@@ -104,6 +108,18 @@ const server=http.createServer((req,res)=>{
   await page.locator('#backupTabCloud').click();
   await page.waitForFunction(()=>document.querySelector('#backupSummary').textContent.includes('Connect Google Drive'));
   await page.locator('#backupManager [data-close]').click();
+  assert.equal(await page.locator('#backupFrequencyCloud').count(),0);
+  assert.ok((await page.locator('#backupCloudPolicy').textContent()).includes('latest 7'));
+  await page.locator('#settings .settings-back:visible').click();
+  await page.locator('#settingsMenu [data-page=about]').click();
+  assert.equal(await page.locator('.about-card #aboutVersion').innerText(),'Version '+version);
+  assert.equal(await page.locator('#changelogEntries .changelog-release').count(),1);
+  assert.equal(await page.locator('#olderChangelog').getAttribute('aria-hidden'),'true');
+  await page.locator('#toggleChangelog').click();
+  assert.equal(await page.locator('#olderChangelog').getAttribute('aria-hidden'),'false');
+  assert.ok(await page.locator('#olderChangelogEntries .changelog-release').count()>1);
+  await page.locator('#toggleChangelog').click();
+  assert.equal(await page.locator('#olderChangelog').getAttribute('aria-hidden'),'true');
   assert.deepEqual(errors,[]);
   await page.close();console.log('PASS '+platform+' palette migration, expressive colors only, dropdown padding/position, global zoom, static New Year snow, progress, live toolbar preview, editing controls, backup creation, tabs and custom confirmation');
  }

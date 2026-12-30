@@ -2,6 +2,18 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.31",
+  "date": "2026-12-30",
+  "notes": [
+    "Android and Windows: consistent Settings back controls, tonal Account & sync and About cards, and action icons. The complete latest changelog is visible; expand to see older releases.",
+    "Cloud backup: optional daily recovery snapshots only when notes change, retaining the latest seven; manual backups, restore and local backup settings remain available.",
+    "Android: toolbar customization slides in and out like a Settings section, retaining the Editing page and its scroll position.",
+    "Windows: Settings dialog smoothly morphs to the selected section’s height.",
+    "Android experimental fingerprint: choose Notepad or Android system prompt from Privacy & security, faster dialog presentation and red retry feedback for 1.5 seconds. Hardware-backed authentication and automatic system fallback remain.",
+    "New Year edition: retain the festive What's New appearance through January 31, 2027."
+  ]
+},
+{
   "tag": "v0.30",
   "date": "2026-12-30",
   "notes": [
@@ -411,6 +423,11 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.31.0':[
+  {icon:'palette',title:'Refined settings',description:'Tonal account and About cards, a compact changelog and smoother page transitions.'},
+  {icon:'cloud',title:'Simpler cloud backups',description:'Daily snapshots when notes change, with the latest seven retained.'},
+  {icon:'lock',title:'More responsive fingerprint prompt',description:'Choose the experimental Notepad prompt or Android system prompt in Privacy & security. Failed attempts have red retry feedback.'}
+ ],
  '0.30.0':[
   {icon:'clock',title:'Backups you can manage',description:'Create and restore separate local and Google Drive snapshots, with automatic schedules and retention.'},
   {icon:'edit',title:'Make editing yours',description:'Preview your actual toolbar, select count and cursor behaviour, and control Markdown shortcuts.'},

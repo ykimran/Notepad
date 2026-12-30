@@ -41,7 +41,8 @@ final class NoteUnlockVault {
     private int generation;
     // Independent switches make both experiments reversible without changing
     // keys, ciphertext, recovery tokens, or the existing platform prompt.
-    private boolean customFingerprint=true;
+    private volatile boolean customFingerprint=true;
+    private static volatile boolean fingerprintHardwareReady;
     private boolean prewarmEnabled=true;
     private static final java.util.concurrent.atomic.AtomicBoolean warmed=new java.util.concurrent.atomic.AtomicBoolean();
     private Runnable systemFallback;
@@ -51,14 +52,18 @@ final class NoteUnlockVault {
         // No key creation, secret access, authentication, UI work or I/O on the main thread.
         Thread t=new Thread(()->{try {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
-            canBiometric();keyStore();Cipher.getInstance("AES/GCM/NoPadding");
+            fingerprintHardwareReady=hasFingerprintHardware();canBiometric();keyStore();Cipher.getInstance("AES/GCM/NoPadding");
         }catch(Exception ignored){}}, "notepad-biometric-warmup");t.start();
     }
     boolean customFingerprintEnabled(){return prefs.getBoolean("experimental.customFingerprint",true);}
     boolean prewarmEnabled(){return prefs.getBoolean("experimental.prewarm",true);}
     void setCustomFingerprint(boolean enabled){customFingerprint=enabled;prefs.edit().putBoolean("experimental.customFingerprint",enabled).apply();}
     void setPrewarmEnabled(boolean enabled){prewarmEnabled=enabled;prefs.edit().putBoolean("experimental.prewarm",enabled).apply();if(enabled)prewarm();}
-    void useSystemFingerprint(){Runnable fallback=systemFallback;if(customPromptOpen&&fallback!=null)fallback.run();}
+    boolean canPreviewCustomFingerprint(){return customFingerprintEnabled()&&fingerprintHardwareReady;}
+    private boolean hasFingerprintHardware(){
+        try{FingerprintManager fp=activity.getSystemService(FingerprintManager.class);return fp!=null&&fp.isHardwareDetected()&&fp.hasEnrolledFingerprints();}
+        catch(Exception ignored){return false;}
+    }
     void cancelCustomFingerprint(){if(customPromptOpen)cancel();}
     private void closeCustomFingerprint(){
         systemFallback=null;
@@ -262,30 +267,51 @@ final class NoteUnlockVault {
     }
     void unlock(String id,String salt,Result result) {
         if(!start(result))return;
-        try {
-            String identity=identity(id,salt);
-            if(!canBiometric()){finish("unavailable",null);return;}
-            String stored=prefs.getString(identity+".bio",null);
-            if(stored!=null){
-                try {
-                    byte[][] data=blob(stored);
+        final int token=generation;
+        final String identity;
+        try{identity=identity(id,salt);}catch(Exception e){finish("recovery",null);return;}
+        if(canPreviewCustomFingerprint()&&activity.canShowFingerprintDialog()){
+            customPromptOpen=true;activity.fingerprintDialog("Unlock note","Preparing fingerprint…");
+        }
+        // Existing-key initialization can block on Android Keystore IPC. Keep it
+        // off the UI thread so the dialog and cancellation stay responsive.
+        new Thread(()->{
+            boolean supported=canBiometric();
+            fingerprintHardwareReady=hasFingerprintHardware();
+            activity.runOnUiThread(()->{
+                if(generation!=token||pending==null)return;
+                if(!supported){finish("unavailable",null);return;}
+                if(customFingerprint&&fingerprintHardwareReady&&!customPromptOpen&&activity.canShowFingerprintDialog()){
+                    customPromptOpen=true;activity.fingerprintDialog("Unlock note","Preparing fingerprint…");
+                }
+            });
+            if(!supported)return;
+            byte[][] data=null;Cipher prepared=null;
+            try{
+                String stored=prefs.getString(identity+".bio",null);
+                if(stored!=null){
+                    data=blob(stored);
                     SecretKey key=(SecretKey)keyStore().getKey(bioAlias(identity),null);
-                    Cipher c=cipher(Cipher.DECRYPT_MODE,key,identity,data[0]);
-                    prompt("Unlock note","Use your fingerprint",c,authenticated->{
+                    prepared=cipher(Cipher.DECRYPT_MODE,key,identity,data[0]);
+                }
+            }catch(Exception ignored){/* Invalidated keys still require fresh authentication via recovery. */}
+            final byte[][] encrypted=data;final Cipher challenge=prepared;
+            activity.runOnUiThread(()->{
+                if(generation!=token||pending==null)return;
+                if(challenge==null){recoverLocal(identity);return;}
+                try{
+                    prompt("Unlock note","Use your fingerprint",challenge,authenticated->{
                         try{
-                            String secret=unseal(authenticated,data[1],identity);
+                            String secret=unseal(authenticated,encrypted[1],identity);
                             SharedPreferences.Editor update=prefs.edit();
                             if(isRecoveryKey(secret)&&!prefs.contains(identity+".recovery"))update.putString(identity+".recovery",protectRecovery(identity,secret)).putBoolean(identity+".account",true);
-                            // A successful biometric unwrap migrates the old PIN without prompting.
                             if(!removeLegacyPin(update,identity).commit())throw new IllegalStateException();
                             finish("ok",secret);
                         }catch(Exception e){recoverLocal(identity);}
                     });
-                    return;
-                }catch(Exception ignored){/* Invalidated key: the recovery copy still requires a fresh fingerprint. */}
-            }
-            recoverLocal(identity);
-        }catch(Exception e){finish("recovery",null);}
+                }catch(Exception e){recoverLocal(identity);}
+            });
+        },"notepad-unlock-prepare").start();
     }
     // Only used on an explicit request to migrate a legacy PIN-only note
     // that has neither a usable biometric key nor a cached/account recovery key.
@@ -328,7 +354,7 @@ final class NoteUnlockVault {
                     systemFallback=()->{
                         if(token!=generation||pending==null||signal!=cancel)return;
                         // Invalidate legacy callbacks before starting the secure native prompt.
-                        signal=null;cancel.cancel();closeCustomFingerprint();customFingerprint=false;try{promptSystem(title,subtitle,c,success);}catch(Exception e){finish("error",null);}
+                        signal=null;cancel.cancel();closeCustomFingerprint();try{promptSystem(title,subtitle,c,success);}catch(Exception e){finish("error",null);}
                     };
                     customPromptOpen=true;activity.fingerprintDialog(title,"Touch your fingerprint sensor");
                     fp.authenticate(new FingerprintManager.CryptoObject(c),cancel,0,new FingerprintManager.AuthenticationCallback(){
@@ -338,7 +364,7 @@ final class NoteUnlockVault {
                             if(result.getCryptoObject()==null||result.getCryptoObject().getCipher()==null){finish("error",null);return;}
                             signal=null;closeCustomFingerprint();success.accept(result.getCryptoObject().getCipher());
                         }
-                        @Override public void onAuthenticationFailed(){if(active())activity.fingerprintDialog(title,"Fingerprint not recognized. Try again.");}
+                        @Override public void onAuthenticationFailed(){if(active())activity.fingerprintDialog(title,"Fingerprint not recognized. Try again.",true);}
                         @Override public void onAuthenticationHelp(int code,CharSequence message){if(active())activity.fingerprintDialog(title,message==null?"Try again.":message.toString());}
                         @Override public void onAuthenticationError(int code,CharSequence message){
                             if(!active())return;
@@ -352,7 +378,7 @@ final class NoteUnlockVault {
                 CancellationSignal old=signal;signal=null;if(old!=null)old.cancel();closeCustomFingerprint();
             }
         }
-        promptSystem(title,subtitle,c,success);
+        closeCustomFingerprint();promptSystem(title,subtitle,c,success);
     }
     private void promptSystem(String title,String subtitle,Cipher c,java.util.function.Consumer<Cipher> success) {
         if(!canBiometric()){finish("unavailable",null);return;}

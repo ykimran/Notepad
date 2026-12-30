@@ -277,7 +277,7 @@ s=replacement(s,"\ninit();",'''let desktopSyncOnFocus=false;
 window.addEventListener('notepad-desktop-auth-changed',()=>{if(state){syncUI();scheduleSync();}});
 window.addEventListener('notepad-desktop-error',e=>toast(e.detail||'Desktop operation failed'));
 desktop.bindSettingsBack(()=>{if(photoViewer.open){closePhoto();return true;}if(!settings.open)return false;if(settingsPage)openSettingsPage('');else settings.close();return true;});
-window.addEventListener('focus',()=>{nativeForeground=true;if(state){updateGoogleAccountEmail();if(desktopSyncOnFocus){desktopSyncOnFocus=false;sync();}else scheduleSync();maybeOfferUpdate();startAutomaticUpdateCheck();}});
+window.addEventListener('focus',()=>{nativeForeground=true;if(state){updateGoogleAccountEmail();if(desktopSyncOnFocus){desktopSyncOnFocus=false;sync();}else scheduleSync();scheduleBackupCheck();maybeOfferUpdate();startAutomaticUpdateCheck();}});
 window.addEventListener('blur',()=>{nativeForeground=false;cancelSyncTimers();});
 window.notepadNativeFocusChanged=active=>{
  if(!active&&state&&!pickingAttachment&&!desktopFolderAuthPending){

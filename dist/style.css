@@ -218,8 +218,8 @@ body.dark #body span:is([style*="background-color: rgb(255, 226, 154)"],[style*=
 :is(#settings,#account,#toolbarConfig,#whatsNewDialog) :is(input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]),#settings #accountEmailCheck:not([hidden]) + #accountEmailText{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .settings-header{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 18px;flex-shrink:0;background:var(--bg)}
 .settings-header h2{font-size:23px;font-weight:650;letter-spacing:-.5px;margin:0;line-height:1.25}
-#settings .settings-back{color:var(--accent);width:48px;min-width:48px;min-height:44px;padding:5px;border-radius:12px}
-#settings .settings-back svg{width:28px;height:28px}
+#settings :is(.settings-back,.settings-home-back,.settings-detail-back){color:var(--accent);width:48px;min-width:48px;height:44px;min-height:44px;padding:5px;border-radius:12px;flex-shrink:0}
+#settings :is(.settings-back,.settings-home-back,.settings-detail-back) svg{width:28px;height:28px}
 .settings-content{overflow:auto;min-height:0;overscroll-behavior:contain;padding:0 22px 26px;scrollbar-width:thin}
 .settings-section{padding:21px 0 24px;border-bottom:1px solid var(--settings-outline);display:flex;flex-direction:column;align-items:flex-start;gap:14px}
 .settings-section:first-child{padding-top:9px}
@@ -407,7 +407,7 @@ body[data-density=compact] .note-open{padding-block:7px}
   main:is([data-view=list],[data-view=folders]) #drawerScrim{transition:opacity var(--motion-page) var(--motion-soft)}
  }
 }
-@media(hover:none),(pointer:coarse){#foldersBack:hover:not(:disabled),#back:hover:not(:disabled),#settings .settings-back:hover:not(:disabled){background:transparent}#foldersBack:active:not(:disabled),#back:active:not(:disabled),#settings .settings-back:active:not(:disabled){background:var(--hover)}}
+@media(hover:none),(pointer:coarse){#foldersBack:hover:not(:disabled),#back:hover:not(:disabled),#settings :is(.settings-back,.settings-home-back,.settings-detail-back):hover:not(:disabled){background:transparent}#foldersBack:active:not(:disabled),#back:active:not(:disabled),#settings :is(.settings-back,.settings-home-back,.settings-detail-back):active:not(:disabled){background:var(--hover)}}
 
 /* Fonts are packaged locally; system typography remains the default. */
 @font-face{font-family:'Notepad DM Mono';src:url('./fonts/dm-mono-regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
@@ -501,8 +501,6 @@ body[data-android=true] #settings .settings-page{position:absolute;inset:0;displ
 body[data-android=true] #settings .settings-content{padding:0 18px calc(24px + env(safe-area-inset-bottom))}
 body[data-android=true] #settings .settings-detail-page{transform:translateX(100%);z-index:1}
 body[data-android=true] #settings[data-detail-open=true] .settings-detail-page{transform:translateX(0)}
-body[data-android=true] #settings :is(.settings-home-back,.settings-detail-back){color:var(--accent);width:48px;min-width:48px;min-height:44px;padding:5px;border-radius:12px}
-body[data-android=true] #settings :is(.settings-home-back,.settings-detail-back) svg{width:28px;height:28px}
 @media(prefers-reduced-motion:no-preference){
  /* Discrete display/overlay transitions retain a closing native dialog in the
     top layer until its exit completes. On older engines, the opening
@@ -656,3 +654,45 @@ body.dark #body mark{background:#a47e29;color:#fff5da}
 #restoreChoices>button{width:100%;margin-top:8px}
 
 .backup-location{width:100%;display:grid;gap:6px}.backup-location .confirm-buttons{justify-content:flex-start;margin-top:0}
+
+/* Shared tonal cards and compact icon actions. */
+.settings-card{width:100%;padding:14px;border:1px solid var(--settings-outline);border-radius:16px;background:color-mix(in srgb,var(--paper) 92%,var(--accent) 8%);min-width:0}
+.account-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.account-card-info,.about-card{display:flex;flex-direction:column;gap:10px;min-width:0}
+#settings #accountLabel{font-weight:600;line-height:1.3}
+#settings #accountEmail{margin:0}
+#settings #accountConnection{margin:0}
+.account-card-actions{width:auto;gap:8px;align-items:stretch;justify-self:end}
+#settings .account-card-actions .settings-pill{width:100%;padding:8px 12px;min-height:40px;font-size:13px;white-space:nowrap;align-self:stretch}
+#settings .settings-pill svg{width:17px;height:17px;flex-shrink:0;color:var(--accent)}
+#settings .settings-pill{gap:7px}
+#settings .settings-primary svg{color:inherit}
+@media(max-width:320px){.account-card{grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:10px}#settings .account-card-actions .settings-pill{padding:7px 9px;font-size:12px}}
+.settings-changelog{border-top:0;padding-top:0;margin-top:2px}
+#olderChangelog{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden}
+#olderChangelog.expanded{grid-template-rows:1fr;opacity:1;visibility:visible}
+#olderChangelogEntries{overflow:hidden;min-height:0}
+#toggleChangelog{margin-top:12px}
+#toggleChangelog svg{transform:rotate(-90deg)}
+#toggleChangelog[aria-expanded=true] svg{transform:rotate(90deg)}
+@media(prefers-reduced-motion:no-preference){#olderChangelog{transition:grid-template-rows .3s var(--motion-soft),opacity .2s ease,visibility .3s}#toggleChangelog svg{transition:transform .2s ease}}
+/* Same full-size horizontal page motion as Settings, above the stationary Editing page. */
+body[data-android=true] #toolbarConfig.nested-settings-toolbar{position:fixed;inset:0;width:100%;max-width:100%;height:calc(100dvh / var(--app-zoom,1));max-height:calc(100dvh / var(--app-zoom,1));margin:0;border:0;border-radius:0;background:var(--bg);box-shadow:none;padding:14px 18px}
+body[data-android=true] #toolbarConfig.nested-settings-toolbar::backdrop{background:transparent;opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ body[data-android=true] #toolbarConfig.nested-settings-toolbar[open]{animation:settings-slide-in var(--motion-page) var(--motion-soft) both}
+ @supports(transition-behavior:allow-discrete){
+  body[data-android=true] #toolbarConfig.nested-settings-toolbar{animation:none;opacity:1;transform:translateX(100%);pointer-events:none;transition:transform var(--motion-page) var(--motion-soft),display var(--motion-page) allow-discrete,overlay var(--motion-page) allow-discrete}
+  body[data-android=true] #toolbarConfig.nested-settings-toolbar[open]{animation:none;opacity:1;transform:translateX(0);pointer-events:auto;transition-duration:var(--motion-page)}
+  @starting-style{body[data-android=true] #toolbarConfig.nested-settings-toolbar[open]{transform:translateX(100%)}}
+ }
+}
+/* Fingerprint feedback is immediate; only the color transition is animated. */
+#fingerprintDialog[open]{animation:none;opacity:1;transform:none;transition:none}
+#fingerprintDialog[open]::backdrop{opacity:1;transition:none}
+#fingerprintDialog .fingerprint-glyph,#fingerprintMessage{transition:color .18s ease,background-color .18s ease}
+#fingerprintDialog.fingerprint-failed .fingerprint-glyph{color:#ba1a1a;background:#ffdad6}
+#fingerprintDialog.fingerprint-failed #fingerprintMessage{color:#ba1a1a}
+body.dark #fingerprintDialog.fingerprint-failed .fingerprint-glyph{color:#ffb4ab;background:#6b2726}
+body.dark #fingerprintDialog.fingerprint-failed #fingerprintMessage{color:#ffb4ab}
+@media(prefers-reduced-motion:reduce){#fingerprintDialog .fingerprint-glyph,#fingerprintMessage{transition:none}}

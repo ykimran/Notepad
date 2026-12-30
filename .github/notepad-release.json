@@ -1,7 +1,7 @@
 {
-  "tag": "v0.30.0",
-  "title": "Notepad v0.30 \u2014 New Year Edition",
-  "version_code": 36,
+  "tag": "v0.31.0",
+  "title": "Notepad v0.31 — New Year Edition",
+  "version_code": 37,
   "attempt": 1,
-  "notes": "## Happy New Year \u2014 2027\n\n- Android and Windows: Notepad-styled confirmation dialogs and an actual editing toolbar preview.\n- Editing settings: Markdown shortcuts, automatic list continuation, count mode and cursor position.\n- Cloud and local recovery snapshots: opt-in automatic backup, retention, backup manager, import preview, merge and replace.\n- Android: experimental in-app fingerprint UI with secure native fallback, and optional post-launch biometric preparation.\n- New Year edition: retain festive appearance through January 31, 2027.\n\nInstall over the existing version. Back up notes before updating. Experimental fingerprint support depends on device hardware."
+  "notes": "## Happy New Year — 2027\n\n- Android and Windows: consistent Settings back controls, tonal Account & sync and About cards, and action icons. The complete latest changelog is visible; expand to see older releases.\n- Cloud backup: optional daily recovery snapshots only when notes change, retaining the latest seven; manual backups, restore and local backup settings remain available.\n- Android: toolbar customization slides in and out like a Settings section, retaining the Editing page and its scroll position.\n- Windows: Settings dialog smoothly morphs to the selected section’s height.\n- Android experimental fingerprint: choose Notepad or Android system prompt from Privacy & security, faster dialog presentation and red retry feedback for 1.5 seconds. Hardware-backed authentication and automatic system fallback remain.\n- New Year edition: retain the festive What's New appearance through January 31, 2027.\n\nInstall over the existing version. Keep a backup before updating. Experimental fingerprint support depends on your device."
 }

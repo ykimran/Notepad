@@ -60,5 +60,5 @@ for(const id of ['settings','account','toolbarConfig','whatsNewDialog']){
 }
 assert.match(css,/:is\(#settings,#account,#toolbarConfig,#whatsNewDialog\) :is\(input:not\(\[type=checkbox\]\):not\(\[type=radio\]\),textarea,\[contenteditable=true\]\)/);
 assert.match(css,/#settings #accountEmailCheck:not\(\[hidden\]\) \+ #accountEmailText\{-webkit-user-select:text;user-select:text/);
-assert.match(app,/linked\?' · Connected'/);
+assert.match(app,/accountConnection'\)\.textContent=[^;]*linked\?'Connected'/);
 console.log('PASS settings text selection scope, known email exception and Connected capitalization');

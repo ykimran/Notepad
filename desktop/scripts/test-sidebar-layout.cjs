@@ -360,7 +360,10 @@ const server=http.createServer((req,res)=>{
   await account.locator('#accountEmailRetry').click();
   await account.waitForFunction(()=>document.querySelector('#accountEmail').textContent==='connected@example.com');
   assert.ok(await account.locator('#accountEmail').isVisible());
-  assert.equal(await account.locator('#accountLabel').innerText(),'Google Drive · Connected');
+  assert.equal(await account.locator('#accountLabel').innerText(),'Google Drive');
+  assert.equal(await account.locator('#accountConnection').innerText(),'Connected');
+  const syncRect=await account.locator('#syncNow').boundingBox(),disconnectRect=await account.locator('#disconnect').boundingBox();
+  assert.equal(syncRect.x,disconnectRect.x);assert.equal(syncRect.width,disconnectRect.width);assert.ok(syncRect.y<disconnectRect.y);
   assert.ok(await account.locator('#accountEmailCheck').isVisible());
   for(const selector of ['#settingsTitle','#accountLabel','#syncStatus','label:has(#autoSync)','#disconnect']){
    assert.equal(await account.locator(selector).evaluate(el=>getComputedStyle(el).userSelect),'none',selector);

@@ -420,8 +420,9 @@ public class NotesHostActivity extends ComponentActivity {
     void setNotebookForeground(boolean active){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoForeground?.("+active+")",null);}
     void appLockStatus(boolean enabled,String message){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoAppLockStatus?.("+enabled+","+JSONObject.quote(message)+")",null);}
     boolean canShowFingerprintDialog(){return web!=null&&!isFinishing()&&!isDestroyed()&&startupRevealed&&(appLock==null||!appLock.locked());}
-    void fingerprintDialog(String title,String message){
-        if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoFingerprintDialog?.("+(title==null?"null":JSONObject.quote(title))+","+JSONObject.quote(message)+")",null);
+    void fingerprintDialog(String title,String message){fingerprintDialog(title,message,false);}
+    void fingerprintDialog(String title,String message,boolean failed){
+        if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoFingerprintDialog?.("+(title==null?"null":JSONObject.quote(title))+","+JSONObject.quote(message)+","+failed+")",null);
     }
     private String backupLocation(){
         try{
@@ -472,7 +473,7 @@ public class NotesHostActivity extends ComponentActivity {
             }catch(Exception e){return false;}
         }
         @JavascriptInterface public void cancelFingerprintDialog(){runOnUiThread(()->noteVault.cancelCustomFingerprint());}
-        @JavascriptInterface public void useSystemFingerprint(){runOnUiThread(()->noteVault.useSystemFingerprint());}
+        @JavascriptInterface public boolean canPreviewCustomFingerprint(){return noteVault!=null&&noteVault.canPreviewCustomFingerprint();}
         @JavascriptInterface public boolean customFingerprintEnabled(){return noteVault!=null&&noteVault.customFingerprintEnabled();}
         @JavascriptInterface public boolean biometricPrewarmEnabled(){return noteVault!=null&&noteVault.prewarmEnabled();}
         @JavascriptInterface public void setBiometricPrewarm(boolean enabled){runOnUiThread(()->noteVault.setPrewarmEnabled(enabled));}
