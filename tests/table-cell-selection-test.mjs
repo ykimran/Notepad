@@ -38,5 +38,5 @@ for(const [id,label] of [['rowAddAbove','Add row above'],['rowAdd','Add row belo
 const menu=app.slice(app.indexOf('function tableMenu('),app.indexOf('const tableInsertButtons='));
 assert.doesNotMatch(menu,/Add row|Add column/);for(const label of ['Delete row','Delete column','Delete table'])assert.ok(menu.includes(label));
 assert.match(app,/\['rowAddAbove','rowAbove'\],\['rowAdd','rowBelow'\],\['columnAddLeft','columnLeft'\],\['columnAdd','columnRight'\]/);
-assert.match(app,/tooltip\(label,tooltipAnchor\(\)\)/);assert.match(app,/button\.closest\?\.\('#tableTools'\)/);
+assert.match(app,/tooltip\(label,tooltipAnchor\(\)\)/);assert.match(app,/const tooltipAnchor=\(\)=>button/);assert.match(app,/button\.addEventListener\('pointerenter'/);
 console.log('PASS direct insert icons, accessibility labels, shared long-press tooltip and delete-only table menu');

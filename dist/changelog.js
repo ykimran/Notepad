@@ -2,6 +2,18 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.33",
+  "date": "2026-12-31",
+  "notes": [
+    "Android: use a Notepad PIN or fingerprint. The lock-screen PIN button expands into a keypad; existing users securely set a PIN after authentication.",
+    "Editing: distinct callout colors and icons, preset icons in menus, change an existing callout by clicking its icon, preserve the body, and fix mixed-format Markdown highlights.",
+    "Editing: insert images inline and continue writing below them. HTTPS URLs are recognized automatically. Links place the cursor and show Open and Edit; Ctrl+click opens a link on Windows.",
+    "Security: dismiss note-specific popups immediately when a protected note locks. Fix the What's New outside-dismiss interaction regression.",
+    "UI: even button heights and centered labels, square Settings back button, centered backup-tab hover, aligned export information, readable export descriptions, and hover tooltips on Windows.",
+    "Motion: relaxed download progress and table toolbar, wheel scrolling in toolbar previews, consistent folder actions, and a slightly thicker static snow cap that follows the popup edge through January 31."
+  ]
+},
+{
   "tag": "v0.32",
   "date": "2026-12-31",
   "notes": [
@@ -435,6 +447,14 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.33.0':[
+  {icon:'lock',title:'Notepad PIN',description:'Use your fingerprint or your own PIN to unlock the Android app.'},
+  {icon:'callout',title:'More expressive callouts',description:'Distinct styles, preset switching and more reliable Markdown highlights.'},
+  {icon:'image',title:'Keep writing after an image',description:'Images sit in the note at the cursor, with space to continue typing.'},
+  {icon:'link',title:'Links on your terms',description:'HTTPS links are recognized automatically. Use Open, Edit or Ctrl+click on Windows.'},
+  {icon:'palette',title:'Polished controls',description:'Smoother motion, aligned settings and reliable popup dismissal.'}
+ ],
+
  '0.32.0':[
   {icon:'palette',title:'A new default and a classic serif',description:'Google Sans is the default. Choose Liberation Serif, System or a mono font in Appearance.'},
   {icon:'callout',title:'Callouts at your fingertips',description:'Pick a preset callout from the formatting toolbar.'},

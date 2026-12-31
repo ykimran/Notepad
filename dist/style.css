@@ -218,7 +218,7 @@ body.dark #body span:is([style*="background-color: rgb(255, 226, 154)"],[style*=
 :is(#settings,#account,#toolbarConfig,#whatsNewDialog) :is(input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]),#settings #accountEmailCheck:not([hidden]) + #accountEmailText{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .settings-header{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 18px;flex-shrink:0;background:var(--bg)}
 .settings-header h2{font-size:23px;font-weight:650;letter-spacing:-.5px;margin:0;line-height:1.25}
-#settings :is(.settings-back,.settings-home-back,.settings-detail-back){color:var(--accent);width:48px;min-width:48px;height:44px;min-height:44px;padding:5px;border-radius:12px;flex-shrink:0}
+#settings :is(.settings-back,.settings-home-back,.settings-detail-back){color:var(--accent);width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:12px;flex-shrink:0}
 #settings :is(.settings-back,.settings-home-back,.settings-detail-back) svg{width:28px;height:28px}
 .settings-content{overflow:auto;min-height:0;overscroll-behavior:contain;padding:0 22px 26px;scrollbar-width:thin}
 .settings-section{padding:21px 0 24px;border-bottom:1px solid var(--settings-outline);display:flex;flex-direction:column;align-items:flex-start;gap:14px}
@@ -242,9 +242,9 @@ body.dark #body span:is([style*="background-color: rgb(255, 226, 154)"],[style*=
 #settings #appLockTiming{width:100%}
 #settings .switch-label{justify-content:space-between}
 #settings .switch-label input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;flex-shrink:0;width:44px;height:26px;border-radius:20px;border:1px solid var(--settings-outline);background:var(--line);margin:0;cursor:pointer}
-#settings .switch-label input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--paper);box-shadow:0 1px 3px #0002}
+#settings .switch-label input[type=checkbox]::after{content:"";position:absolute;left:3px;top:50%;transform:translateY(-50%);width:18px;height:18px;border-radius:50%;background:var(--paper);box-shadow:0 1px 3px #0002}
 #settings .switch-label input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
-#settings .switch-label input[type=checkbox]:checked::after{transform:translateX(18px)}
+#settings .switch-label input[type=checkbox]:checked::after{transform:translate(18px,-50%)}
 #settings .switch-label input[type=checkbox]:disabled{opacity:.5}
 #settings .settings-details{color:var(--muted);font-size:13px;width:100%;line-height:1.5}
 #settings .settings-details summary{cursor:pointer;padding:4px 0;color:var(--accent)}
@@ -505,24 +505,24 @@ body[data-android=true] #settings[data-detail-open=true] .settings-detail-page{t
  /* Discrete display/overlay transitions retain a closing native dialog in the
     top layer until its exit completes. On older engines, the opening
     keyframe fallback still works and close is immediate. */
- dialog:not(#menu,#settings){animation:popup-soft-in var(--motion-popup) var(--motion-soft) both}
+ dialog:not(#menu,#settings,#whatsNewDialog){animation:popup-soft-in var(--motion-popup) var(--motion-soft) both}
  body[data-android=true] #settings[open]{animation:settings-slide-in var(--motion-page) var(--motion-soft) both}
  body[data-android=true] #settings .settings-detail-page{transition:transform var(--motion-page) var(--motion-soft)}
  @keyframes popup-soft-in{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
  @keyframes settings-slide-in{from{transform:translateX(100%)}to{transform:translateX(0)}}
  @supports (transition-behavior:allow-discrete){
-  dialog:not(#menu,#settings){
+  dialog:not(#menu,#settings,#whatsNewDialog){
    animation:none;opacity:0;transform:translateY(8px) scale(.985);pointer-events:none;
    transition:opacity var(--motion-popup-close) var(--motion-soft),transform var(--motion-popup-close) var(--motion-soft),display var(--motion-popup-close) allow-discrete,overlay var(--motion-popup-close) allow-discrete
   }
-  dialog:not(#menu,#settings)[open]{
+  dialog:not(#menu,#settings,#whatsNewDialog)[open]{
    opacity:1;transform:none;pointer-events:auto;
    transition-duration:var(--motion-popup)
   }
-  @starting-style{dialog:not(#menu,#settings)[open]{opacity:0;transform:translateY(8px) scale(.985)}}
-  dialog:not(#menu,#settings)::backdrop{opacity:0;transition:opacity var(--motion-popup-close) var(--motion-soft),display var(--motion-popup-close) allow-discrete,overlay var(--motion-popup-close) allow-discrete}
-  dialog:not(#menu,#settings)[open]::backdrop{opacity:1;transition-duration:var(--motion-popup)}
-  @starting-style{dialog:not(#menu,#settings)[open]::backdrop{opacity:0}}
+  @starting-style{dialog:not(#menu,#settings,#whatsNewDialog)[open]{opacity:0;transform:translateY(8px) scale(.985)}}
+  dialog:not(#menu,#settings,#whatsNewDialog)::backdrop{opacity:0;transition:opacity var(--motion-popup-close) var(--motion-soft),display var(--motion-popup-close) allow-discrete,overlay var(--motion-popup-close) allow-discrete}
+  dialog:not(#menu,#settings,#whatsNewDialog)[open]::backdrop{opacity:1;transition-duration:var(--motion-popup)}
+  @starting-style{dialog:not(#menu,#settings,#whatsNewDialog)[open]::backdrop{opacity:0}}
   body[data-android=true] #settings{
    transform:translateX(100%);pointer-events:none;
    transition:transform var(--motion-page) var(--motion-soft),display var(--motion-page) allow-discrete,overlay var(--motion-page) allow-discrete
@@ -634,8 +634,7 @@ body.dark #body [data-callout-title]{color:color-mix(in srgb,rgb(var(--callout-r
 #body mark{background:#ffe29a;color:#302713;border-radius:2px;padding:0 .06em}
 body.dark #body mark{background:#a47e29;color:#fff5da}
 
-#body :is([data-callout="warning"],[data-callout="caution"],[data-callout="attention"])>[data-callout-title]::before{
- content:"";border:0;border-radius:0;width:19px;height:19px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 2.5 17.5A2.3 2.3 0 0 0 4.5 21h15a2.3 2.3 0 0 0 2-3.5L13.7 3.9a2 2 0 0 0-3.4 0Z'/%3E%3Cpath d='M12 9v4m0 4h.01'/%3E%3C/svg%3E") center/contain no-repeat}
+
 
 #toolbarPreview{display:flex;width:100%;align-items:center;background:var(--paper);border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0}
 #toolbarPreview button{background:transparent;pointer-events:none}
@@ -699,3 +698,44 @@ body.dark #fingerprintDialog.fingerprint-failed #fingerprintMessage{color:#ffb4a
 
 /* v0.32: shared About card, export info and forward navigation */
 .about-update-buttons{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.about-update-buttons .settings-pill{margin:0;flex:1 1 auto;justify-content:center}.about-updates{display:grid;gap:8px}.about-updates #updateStatus:empty{display:none}.export-action-row{display:flex;align-items:center;gap:6px}.export-action-row .backup-action{flex:1;min-width:0}.export-info{flex:none;color:var(--accent)}.backup-action>svg:last-child{transform:rotate(180deg)}
+
+/* v0.33 shared controls */
+#whatsNewDialog[open]{animation:popup-soft-in var(--motion-popup) var(--motion-soft) both}
+#whatsNewDialog:not([open]){display:none!important;pointer-events:none}
+#whatsNewDialog.new-year-edition::before{inset:0 0 auto;height:23px;border-radius:21px 21px 0 0;mask:none;clip-path:polygon(0 0,100% 0,100% 95%,98% 54%,94% 42%,88% 38%,81% 41%,73% 34%,65% 44%,57% 38%,50% 43%,42% 35%,34% 47%,26% 40%,18% 47%,10% 40%,5% 52%,2% 66%,0 95%);background:#f4f6f9}
+#settings :is(.settings-back,.settings-home-back,.settings-detail-back){display:grid;place-items:center;box-sizing:border-box;aspect-ratio:1}
+.confirm-buttons{align-items:center}
+.confirm-buttons :is(.primary,.secondary){min-height:44px;padding:10px 14px;margin:0;display:inline-flex;align-items:center;justify-content:center;line-height:1.25;border:1px solid transparent;box-sizing:border-box}
+.confirm-buttons .secondary{border-color:var(--line)}
+.dialog-head button.action{display:inline-flex;align-items:center;justify-content:center;line-height:1.25;margin:0;min-height:40px}
+.backup-tabs button{position:relative;display:grid;place-items:center;padding:10px 8px;border-bottom:0!important;line-height:1.25;min-height:40px}
+.backup-tabs button[aria-selected=true]::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--accent);pointer-events:none}
+#settings .export-action-row{position:relative;display:block;width:100%}
+#settings .export-action-row .backup-action{width:100%;min-width:0;padding-right:0}
+#settings .export-action-row .backup-action span{flex:1;padding-right:44px}
+#settings .export-action-row .export-info{position:absolute;right:23px;top:50%;transform:translateY(-50%);min-width:40px;width:40px;margin:0}
+
+.export-info-heading{display:block;color:var(--ink);margin-top:10px}
+.export-info-list{margin:6px 0 12px;padding-inline-start:20px;line-height:1.45}
+.export-info-warning{padding:10px;border-radius:10px;background:var(--hover);color:var(--ink);line-height:1.45}
+#updateProgressFill,#updateTrackStart{transition-duration:680ms;transition-timing-function:cubic-bezier(.22,.65,.3,1)}
+.update-progress-wave{animation-duration:3s}
+@media(prefers-reduced-motion:reduce){#updateProgressFill,#updateTrackStart{transition:none}.update-progress-wave{animation:none}#whatsNewDialog[open]{animation:none}}
+#body [data-callout-title]::before{content:"";border:0;border-radius:0;width:19px;height:19px;background:currentColor;mask:var(--callout-mask) center/contain no-repeat}
+#body :is(blockquote,details)[data-callout]{--callout-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210%22%2F%3E%3Cpath%20d%3D%22M12%2016v-4%22%2F%3E%3Cpath%20d%3D%22M12%208h.01%22%2F%3E%3C%2Fsvg%3E")}
+#body :is(blockquote,details)[data-callout="note"]{--callout-rgb:70,120,206;--callout-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21.174%206.812a1%201%200%200%200-3.986-3.987L3.842%2016.174a2%202%200%200%200-.5.83l-1.321%204.352a.5.5%200%200%200%20.623.622l4.353-1.32a2%202%200%200%200%20.83-.497z%22%2F%3E%3Cpath%20d%3D%22m15%205%204%204%22%2F%3E%3C%2Fsvg%3E")}
+#body :is(blockquote,details)[data-callout="info"], #body :is(blockquote,details)[data-callout="abstract"], #body :is(blockquote,details)[data-callout="summary"], #body :is(blockquote,details)[data-callout="tldr"]{--callout-rgb:8,145,178;--callout-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210%22%2F%3E%3Cpath%20d%3D%22M12%2016v-4%22%2F%3E%3Cpath%20d%3D%22M12%208h.01%22%2F%3E%3C%2Fsvg%3E")}
+#body :is(blockquote,details)[data-callout="todo"]{--callout-rgb:99,102,241;--callout-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20width%3D%2218%22%20height%3D%2218%22%20x%3D%223%22%20y%3D%223%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22m9%2012%202%202%204-4%22%2F%3E%3C%2Fsvg%3E")}
+#body :is(blockquote,details)[data-callout="tip"], #body :is(blockquote,details)[data-callout="hint"], #body :is(blockquote,details)[data-callout="important"]{--callout-rgb:13,148,136;--callout-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9%2018h6M10%2022h4M8%2015c0-2-3-3-3-7a7%207%200%200%201%2014%200c0%204-3%205-3%207v1H8z%22%2F%3E%3C%2Fsvg%3E")}
+#body :is(blockquote,details)[data-callout="success"], #body :is(blockquote,details)[data-callout="check"], #body :is(blockquote,details)[data-callout="done"]{--callout-rgb:22,138,68;--callout-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210%22%2F%3E%3Cpath%20d%3D%22m8%2012%203%203%205-6%22%2F%3E%3C%2Fsvg%3E")}
+#body :is(blockquote,details)[data-callout="question"], #body :is(blockquote,details)[data-callout="help"], #body :is(blockquote,details)[data-callout="faq"]{--callout-rgb:174,119,5;--callout-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210%22%2F%3E%3Cpath%20d%3D%22M9%209a3%203%200%200%201%206%201c0%202-3%202-3%204m0%203h.01%22%2F%3E%3C%2Fsvg%3E")}
+#body :is(blockquote,details)[data-callout="warning"], #body :is(blockquote,details)[data-callout="caution"], #body :is(blockquote,details)[data-callout="attention"]{--callout-rgb:205,123,20;--callout-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10.3%203.9%202.5%2017.5A2.3%202.3%200%200%200%204.5%2021h15a2.3%202.3%200%200%200%202-3.5L13.7%203.9a2%202%200%200%200-3.4%200Z%20M12%209v4m0%204h.01%22%2F%3E%3C%2Fsvg%3E")}
+#body :is(blockquote,details)[data-callout="danger"], #body :is(blockquote,details)[data-callout="failure"], #body :is(blockquote,details)[data-callout="fail"], #body :is(blockquote,details)[data-callout="missing"], #body :is(blockquote,details)[data-callout="error"], #body :is(blockquote,details)[data-callout="bug"]{--callout-rgb:197,58,57;--callout-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%2022a8%208%200%200%200%208-8c0-4-2-7-5-10%20.3%204-2%206-3%207-2-2-3-5-2-9-5%204-8%208-8%2012a10%2010%200%200%200%2010%208Z%20M12%2022c-3%200-5-2-5-5%200-2%202-4%205-7%200%203%204%204%204%207a5%205%200%200%201-4%205Z%22%2F%3E%3C%2Fsvg%3E")}
+#body :is(blockquote,details)[data-callout="example"]{--callout-rgb:147,51,234;--callout-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%205h.01%22%2F%3E%3Cpath%20d%3D%22M3%2012h.01%22%2F%3E%3Cpath%20d%3D%22M3%2019h.01%22%2F%3E%3Cpath%20d%3D%22M8%205h13%22%2F%3E%3Cpath%20d%3D%22M8%2012h13%22%2F%3E%3Cpath%20d%3D%22M8%2019h13%22%2F%3E%3C%2Fsvg%3E")}
+#body :is(blockquote,details)[data-callout="quote"], #body :is(blockquote,details)[data-callout="cite"]{--callout-rgb:103,115,126;--callout-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M16%203a2%202%200%200%200-2%202v6a2%202%200%200%200%202%202%201%201%200%200%201%201%201v1a2%202%200%200%201-2%202%201%201%200%200%200-1%201v2a1%201%200%200%200%201%201%206%206%200%200%200%206-6V5a2%202%200%200%200-2-2z%22%2F%3E%3Cpath%20d%3D%22M5%203a2%202%200%200%200-2%202v6a2%202%200%200%200%202%202%201%201%200%200%201%201%201v1a2%202%200%200%201-2%202%201%201%200%200%200-1%201v2a1%201%200%200%200%201%201%206%206%200%200%200%206-6V5a2%202%200%200%200-2-2z%22%2F%3E%3C%2Fsvg%3E")}
+
+.link-quick-open{position:fixed;z-index:25;background:var(--paper);color:var(--accent);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);display:flex;gap:2px;padding:3px}.link-quick-open button{font-weight:550;min-height:32px;line-height:1.2;padding:6px 12px;border-radius:7px;color:var(--accent)}#body a{cursor:text}body[data-desktop=true] #body a:active{cursor:text}
+
+#whatsNewDialog.whats-new-closing{pointer-events:none}#whatsNewDialog.whats-new-closing::backdrop{opacity:0;transition:opacity 210ms ease-out}
+
+#toolPromptForm > button[type=submit]{display:flex;margin:12px 0 0 auto;align-items:center;justify-content:center;min-height:44px;line-height:1.25}

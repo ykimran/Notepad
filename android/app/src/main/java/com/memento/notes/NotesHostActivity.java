@@ -420,7 +420,7 @@ public class NotesHostActivity extends ComponentActivity {
     void setNotebookForeground(boolean active){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoForeground?.("+active+")",null);}
     void appLockStatus(boolean enabled,String message){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoAppLockStatus?.("+enabled+","+JSONObject.quote(message)+")",null);}
     boolean notepadFingerprintSelected(){return noteVault!=null&&noteVault.customFingerprintEnabled();}
-    void appLockFingerprintDialog(String title,String message,boolean failed){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoFingerprintDialog?.("+(title==null?"null":JSONObject.quote(title))+","+JSONObject.quote(message)+","+failed+",true)",null);}
+    void appLockFingerprintDialog(String title,String message,boolean failed){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoFingerprintDialog?.("+(title==null?"null":JSONObject.quote(title))+","+JSONObject.quote(message)+","+failed+","+(appLock!=null&&appLock.hasPin())+")",null);}
     boolean canShowFingerprintDialog(){return web!=null&&!isFinishing()&&!isDestroyed()&&startupRevealed&&(appLock==null||!appLock.locked());}
     void fingerprintDialog(String title,String message){fingerprintDialog(title,message,false);}
     void fingerprintDialog(String title,String message,boolean failed){

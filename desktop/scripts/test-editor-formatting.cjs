@@ -210,6 +210,26 @@ async function exercise(browser,platform){
   await page.waitForSelector('#body blockquote[data-callout=warning]');
   assert.equal(await body.locator('[data-callout-title]').innerText(),'Warning');
   await type('Preset body');assert.match(await body.locator('[data-callout-body]').innerText(),/Preset body/);
+  const previousBody=await body.locator('[data-callout-body]').innerText();
+  const warningColor=await body.locator('[data-callout-title]').evaluate(e=>getComputedStyle(e).color);
+  await body.locator('[data-callout-title]').click({position:{x:9,y:10}});
+  assert.equal(await page.locator('#menuItems button svg').count(),10);
+  await page.locator('#menuItems').getByRole('button',{name:'Danger',exact:true}).click();
+  await page.waitForSelector('#body [data-callout=danger]');
+  assert.equal(await body.locator('[data-callout-title]').innerText(),'Danger');
+  assert.equal(await body.locator('[data-callout-body]').innerText(),previousBody);
+  assert.notEqual(await body.locator('[data-callout-title]').evaluate(e=>getComputedStyle(e).color),warningColor);
+  const richHighlight=await page.evaluate(async()=>{const el=document.createElement('div');el.innerHTML='<p>==<b><i>Title</i></b>==</p><p>==<b>Function:</b> description==</p><pre>==code==</pre>';(await import('./markdown-format.js')).normalizeMarkdownDOM(el);return {markup:el.innerHTML,marks:[...el.querySelectorAll('mark')].map(n=>n.textContent)}});
+  assert.deepEqual(richHighlight.marks,['Title','Function: description']);
+  assert.match(richHighlight.markup,/<mark><b><i>Title<\/i><\/b><\/mark>/);
+  await setBody('<div>https://example.com/path </div>');await type(' ');
+  await page.waitForSelector('#body a[href="https://example.com/path"]');
+  await body.locator('a').click();assert.equal(await page.locator('.link-quick-open').isVisible(),true);
+  await page.locator('.link-quick-open').getByRole('button',{name:'Edit'}).click();await page.locator('#toolPrompt').waitFor({state:'visible'});
+  assert.equal(await page.locator('#toolValue').inputValue(),'https://example.com/path');
+  await page.locator('#toolLabel').fill('Example link');await page.locator('#toolPromptForm').getByRole('button',{name:'Save'}).click();
+  assert.equal(await body.locator('a').count(),1);assert.equal(await body.locator('a').innerText(),'Example link');
+  await page.locator('#title').click();assert.equal(await page.locator('.link-quick-open').isVisible(),false);
   // Live Markdown highlight and callout conversion; ordinary quote/code untouched.
   await setBody('');await type('==**Important**==');await page.waitForSelector('#body mark strong');
   assert.equal(await body.locator('mark').innerText(),'Important');
@@ -305,7 +325,21 @@ async function exercise(browser,platform){
   await page.locator('#photoViewer').waitFor({state:'hidden'});
   assert.equal(await page.locator('.photo-open img').evaluate(e=>getComputedStyle(e).visibility),'visible');
   console.log('PASS '+platform+' photo preview zoom, pan/reset, exact end geometry and synchronized tint');
+  await page.locator('#done').click();
+  if(mobile)await page.locator('#foldersBack').click();
+  await page.locator('#settingsBtn').click();
+  await page.locator('#settingsMenu [data-page=about]').click();
+  await page.locator('#whatsNewButton').click();
+  await page.locator('#whatsNewDialog').waitFor({state:'visible'});
+  const modalRect=await page.locator('#whatsNewDialog').boundingBox();
+  if(modalRect.x>1){await page.mouse.click(modalRect.x/2,modalRect.y+Math.min(20,modalRect.height/2));}
+  else await page.keyboard.press('Escape');
+  await page.locator('#whatsNewDialog').waitFor({state:'hidden'});
+  await page.locator('#settings .settings-back:visible').click();
+  await page.locator('#settingsMenu [data-page=editing]').click();
+  assert.equal(await page.locator('#toolbarPreview').isVisible(),true);
   assert.deepEqual(errors,[]);
+
   console.log('PASS '+platform+' real browser: clear toolbar states, combined marks, cursor changes, typing, rich paste, undo/redo, reopen, lists, indent, headings, checklists and restart');
  }finally{await context.close();}
 }

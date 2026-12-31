@@ -283,7 +283,7 @@ window.notepadNativeFocusChanged=active=>{
  if(!active&&state&&!pickingAttachment&&!desktopFolderAuthPending){
   if(relockFolder())return;
   if(unlocked&&!navigating){
-   $('editing').hidden=true;closePhoto();
+   dismissEditorOverlays();$('editing').hidden=true;
    leaveEditor('list').then(ok=>{if(selected&&unlocked&&foreground())$('editing').hidden=false;});
   }
  }

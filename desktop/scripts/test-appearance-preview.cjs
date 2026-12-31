@@ -64,9 +64,9 @@ const server=http.createServer((req,res)=>{
   await page.locator('#resetZoom').click();assert.equal(await page.locator('#zoomValue').textContent(),'100%');
   // New Year snow is static, only shown for the current What’s New popup.
   await page.locator('#settings .settings-back:visible').click();await page.locator('#settingsMenu [data-page=about]').click();
-  await page.locator('#whatsNewButton').click();await page.locator('#newYearGreeting').waitFor({state:'visible'});
+  await page.locator('#whatsNewButton').click();await page.locator('#whatsNewDialog').waitFor({state:'visible'});assert.equal(await page.locator('#newYearGreeting').isVisible(),false);
   assert.equal(await page.locator('#whatsNewDialog').getAttribute('class').then(x=>x.includes('new-year-edition')),true);
-  assert.equal(await page.locator('.snow-one').evaluate(e=>getComputedStyle(e).animationName),'none');
+  assert.equal(await page.locator('#whatsNewDialog').evaluate(e=>getComputedStyle(e,'::before').animationName),'none');
   await page.locator('#whatsNewDialog [data-close]').click();
   await page.evaluate(()=>window.mementoUpdateStatus('Downloading · 45%',true));
   assert.equal(await page.locator('#updateProgress').getAttribute('aria-valuenow'),'45');

@@ -27,7 +27,7 @@ assert.equal(normalizeFont('system'),'system');
 assert.match(html,/class="settings-card about-card"[\s\S]*id="appUpdates"[\s\S]*id="updateProgress"/);
 assert.doesNotMatch(html,/data-page="updates"|id="resetBackupLocation"/);
 assert.match(html,/id="exportInfo"/);assert.match(html,/id="exportZipInfo"/);
-assert.match(app,/case 'callout':[\s\S]*'Note','Info','Tip','Todo','Success','Question','Warning','Danger','Example','Quote'/);
+assert.match(app,/function calloutPresetItems\(action\)[\s\S]*'Note','Info','Tip','Todo','Success','Question','Warning','Danger','Example','Quote'/);
 assert.match(lock,/fp\.authenticate\(null,signal/);
 assert.match(lock,/cover\.postDelayed\(resetFailure,1500\)/);
 assert.match(lock,/finish\(result==Activity.RESULT_OK\)/);

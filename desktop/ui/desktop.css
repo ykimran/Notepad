@@ -134,7 +134,7 @@ body[data-desktop=true] #toolbarPreview{border-top:0;border-bottom:1px solid var
 /* Contextual formatting is directly below the main toolbar. */
 body[data-desktop=true] #tableTools{order:2;width:100%;max-width:870px;margin-inline:auto;border-top:0;border-bottom:1px solid var(--line);margin-top:-10px;margin-bottom:10px;overflow-y:hidden}
 @media(prefers-reduced-motion:no-preference){
- body[data-desktop=true] #tableTools{opacity:1;max-height:60px;transition:opacity 160ms var(--motion-soft),max-height 160ms var(--motion-soft),padding 160ms var(--motion-soft),margin 160ms var(--motion-soft),display 160ms allow-discrete}
+ body[data-desktop=true] #tableTools{opacity:1;max-height:60px;transition:opacity 220ms var(--motion-soft),max-height 220ms var(--motion-soft),padding 220ms var(--motion-soft),margin 220ms var(--motion-soft),display 220ms allow-discrete}
  body[data-desktop=true] #tableTools[hidden]{opacity:0;max-height:0;padding-block:0;margin-block:0;border-width:0}
  @starting-style{body[data-desktop=true] #tableTools:not([hidden]){opacity:0;max-height:0;padding-block:0;margin-block:0}}
 }
@@ -154,7 +154,7 @@ body[data-desktop=true] #menu.icon-menu #menuItems{gap:2px}
 body[data-desktop=true] #menu.icon-menu #menuItems button{width:42px;height:40px;border-radius:9px}
 body[data-desktop=true] #menu.icon-menu #menuItems button svg{width:19px;height:19px}
 body[data-desktop=true] #menu.icon-menu:not(.context-menu),
-body[data-desktop=true] #menu.icon-menu.context-menu #menuSurface{padding:6px;border-radius:15px}
+body[data-desktop=true] #menu.icon-menu.context-menu #menuSurface{padding:8px;border-radius:18px}
 body[data-desktop=true] #menuTip{font-size:12px;padding:6px 10px;border-radius:8px}
 
 /* Wide tables retain a discoverable horizontal thumb while hovered or scrolling. */
