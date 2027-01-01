@@ -1,46 +1,56 @@
-# Notepad - Free offline notes for Android & Windows
+# Notepad — Free offline notes for Android & Windows
 
-Notepad by Imran Yakub ([ykimran](https://github.com/ykimran)) is a free, open-source, offline-first note-taking app for Android and Windows. Write and organize personal notes, checklists and ideas with rich-text editing, folders, note locking and optional Google Drive or Dropbox synchronization. No separate Notepad account is required.
+Notepad by Imran Yakub ([ykimran](https://github.com/ykimran)) is a free, open-source, offline-first note-taking app. Write, organize and protect your notes on Android and Windows, with optional Google Drive synchronization using your own account. No separate Notepad account is required.
 
 **[Download Notepad](https://github.com/ykimran/Notepad/releases/latest) · [Official website](https://ykimran.github.io/notepad/) · [Report an issue](https://github.com/ykimran/Notepad/issues)**
 
 ## Features
 
-- **Offline-first:** create and edit notes without an internet connection; your notebook is stored locally.
-- **Rich-text editor:** formatting, checklists, editable tables, images and file attachments.
-- **Organization:** folders, pinned notes, search, sorting and a recycle bin.
-- **Protected notes:** encrypt note content and attachments, with biometric or PIN unlock on supported Android devices and Windows Hello on supported Windows devices.
-- **Optional cloud sync:** use your own Google Drive or Dropbox account rather than a separate Notepad cloud server.
-- **Portable notes:** export individual notes as Markdown and export or restore full notebook backups.
-- **Appearance:** system, light, dark and AMOLED themes.
+| | |
+| --- | --- |
+| **Offline first** | Create and edit notes locally without an internet connection. |
+| **Rich-text editing** | Headings, bold, italics, underline, strikethrough, highlights, lists, checklists, editable tables, callouts, links, images and file attachments. |
+| **Writing tools** | Markdown shortcuts, customizable formatting toolbar, word and character count, and Windows keyboard shortcuts. |
+| **Organization** | Folders, pinned notes, search, sorting, drag-and-drop on Windows and a recycle bin. |
+| **Privacy and access** | Individually encrypted notes; folder protection on supported devices; optional app lock with fingerprint and PIN on Android; Windows Hello for supported protected notes and folders. |
+| **Sync** | Optional Google Drive synchronization, manual sync and automatic sync while the app is open. Dropbox is not currently available for new account connections. |
+| **Backup and transfer** | Local snapshots with configurable schedules and retention, Google Drive backups (daily when enabled and changes exist, retaining the latest seven), manual backups, restore and merge, JSON and Markdown ZIP exports. |
+| **Appearance** | System, light and dark modes, supported AMOLED and dynamic color options, accent palettes, Expressive colors, fonts, global zoom and compact layout. |
+| **Updates** | In-app update checks, downloads and changelog. |
 
 ## Download and install
 
-Get the latest Android and Windows builds from [GitHub Releases](https://github.com/ykimran/Notepad/releases/latest).
+Get current builds, checksums and release notes from [GitHub Releases](https://github.com/ykimran/Notepad/releases/latest).
 
-| Platform | Download |
+| Platform | Package |
 | --- | --- |
-| Android (8.0+) | Signed APK |
-| Windows (x64, preview) | Setup installer or portable executable |
+| Android 8.0+ | Signed APK |
+| Windows x64 (preview) | Setup installer or portable executable (WebView2 required) |
 
-Windows packages are currently unsigned and may show a Windows SmartScreen warning. Install updates over the existing version to retain your data. For the portable Windows build, keep the `Notepad-data` directory alongside the executable. Back up important notes before upgrading.
+Install updates over the existing version to retain your data. On Windows, the unsigned packages may trigger a SmartScreen warning; verify the published SHA-256 checksums. Keep the portable executable and its `Notepad-data` directory together. Back up important notes before upgrading.
 
-## Privacy and sync
+## Privacy, sync and backups
 
-Notepad works without a cloud account. Cloud sync is optional and uses your selected Google Drive or Dropbox account. Ordinary notes are not encrypted by the app; note protection encrypts content and attachments, not all metadata. Account-based recovery uses keys stored in the selected cloud account.
+- Offline use does not require a cloud account. Optional sync communicates directly with your selected cloud provider, rather than a developer-hosted notebook server. Google Drive sync uses Notepad's own application-data folder, not your general Drive files.
+- Ordinary notes are not encrypted by Notepad. Individual note protection encrypts note content and attachments, but not all metadata (including titles). App and folder locks restrict access; they do not encrypt the entire notebook.
+- Account-based protected-note recovery can use keys stored in the connected cloud account. This is not end-to-end encryption against the cloud provider or account holder. Keep device and cloud credentials secure.
+- Scheduled backup snapshots preserve individually encrypted notes; ordinary note contents remain readable. Manual full JSON and Markdown ZIP exports can contain decrypted protected notes after authentication and explicit consent. Keep exported files private.
+- Earlier backups, revision snapshots and disconnected devices may retain previous copies. Sync is not a replacement for independent backups.
 
 Read the [Privacy Policy](https://ykimran.github.io/notepad/privacy.html) and [Terms of Service](https://ykimran.github.io/notepad/terms.html) for more information.
 
-## Development
+## Source and development
 
-- Android: SDK 35, JDK 17 and Gradle 8.9.
-- Web preview: serve `dist/` over HTTPS or localhost.
-- Windows desktop preview: Tauri 2; the [active development branch](https://github.com/ykimran/Notepad/tree/biometric-pin-motion) contains the desktop source and newer Android implementation pending merge into the default branch.
+Current Android and Windows release source is on the [biometric-pin-motion branch](https://github.com/ykimran/Notepad/tree/biometric-pin-motion). The default branch contains older source; use the active branch or a specific [release tag](https://github.com/ykimran/Notepad/tags) when building or reviewing the latest implementation.
 
-See [build, signing and cloud sync setup](docs/SETUP.md) and [native migration notes](docs/NATIVE_MIGRATION.md) for development details and testing limitations. For current release features and known limitations, consult the [release notes](https://github.com/ykimran/Notepad/releases).
+- **Android:** Kotlin, Jetpack Compose and Java; Android SDK 35, JDK 17 and Gradle 8.9.
+- **Windows:** Rust and Tauri 2, with WebView2; build from the active branch's `desktop/` directory using `npm install` and `npm run build` with the required Windows build tools.
+- **Shared editor and settings:** HTML, CSS and JavaScript in `dist/`; serve over HTTPS or localhost for a web development preview.
+
+See [build, signing and cloud setup](https://github.com/ykimran/Notepad/blob/biometric-pin-motion/docs/SETUP.md), [Windows build prerequisites](https://github.com/ykimran/Notepad/blob/biometric-pin-motion/docs/WINDOWS_DESKTOP.md) and [automatic releases](https://github.com/ykimran/Notepad/blob/biometric-pin-motion/docs/AUTOMATIC_RELEASES.md). Some setup and migration notes describe earlier versions; refer to current source and release notes for supported features and limitations.
 
 ## Support and license
 
-Developed by Imran Yakub (ykimran). For support or feedback, open a [GitHub issue](https://github.com/ykimran/Notepad/issues).
+Developed by [Imran Yakub](https://ykimran.github.io/). For support and feedback, email [notepad.support@gmail.com](mailto:notepad.support@gmail.com) or open a [GitHub issue](https://github.com/ykimran/Notepad/issues). Please do not include private notes, backup files or credentials in public issues.
 
-Source code is available under the [MIT License](LICENSE).
+Source code is available under the [MIT License](https://github.com/ykimran/Notepad/blob/main/LICENSE).
