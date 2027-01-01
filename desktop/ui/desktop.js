@@ -240,6 +240,7 @@ export const desktop = {
  async read(){const data=await call('desktop_read');return data===null?null:JSON.parse(data);},
  write(notebook){return call('desktop_write',{notebook:JSON.stringify(notebook)});},
  open(url){return call('desktop_open_url',{url});},
+ reportBug(){return call('desktop_report_bug');},
  async saveBlob(blob,name){
   if(blob.size>192_000_000)throw Error('Export exceeds 192 MB.');
   const bytes=new Uint8Array(await blob.arrayBuffer());let binary='';

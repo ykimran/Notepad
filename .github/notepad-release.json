@@ -1,7 +1,7 @@
 {
-  "tag": "v0.33.0",
-  "title": "Notepad v0.33",
-  "version_code": 39,
+  "tag": "v0.34.0",
+  "title": "Notepad v0.34",
+  "version_code": 40,
   "attempt": 1,
-  "notes": "- Android: use a Notepad PIN or fingerprint. The lock-screen PIN button expands into a keypad; existing users securely set a PIN after authentication.\n- Editing: distinct callout colors and icons, preset icons in menus, change an existing callout by clicking its icon, preserve the body, and fix mixed-format Markdown highlights.\n- Editing: insert images inline and continue writing below them. HTTPS URLs are recognized automatically. Links place the cursor and show Open and Edit; Ctrl+click opens a link on Windows.\n- Security: dismiss note-specific popups immediately when a protected note locks. Fix the What's New outside-dismiss interaction regression.\n- UI: even button heights, centered labels and toggle thumbs, square Settings back button, centered backup-tab hover, aligned export information, readable export descriptions, and hover tooltips on Windows.\n- Motion: relaxed download progress and table toolbar, wheel scrolling in toolbar previews, consistent folder actions, and a slightly thicker static snow cap that follows the popup edge through January 31.\n\nInstall over the existing version. Keep a backup before updating. Portable exports are unencrypted."
+  "notes": "- Android: PIN setup and verification use themed circular keypads, masked digits and smooth confirmation. Screenshots and screen recordings are allowed in Notepad's own PIN dialogs; PIN verification and fingerprint security remain unchanged.\n- Android: fix the duplicate update notice when the folder pane is opened. The original native notice keeps its width, position and dismissal timer.\n- Appearance: full-width System, Light and Dark segmented theme selector, and Compact density now applies to folder and navigation rows.\n- Privacy & security: align the experimental fingerprint preparation switch with App lock.\n- About: Bug report opens your email app addressed to Notepad support, with the installed version and platform.\n\nInstall over the existing version. Keep a backup before updating."
 }

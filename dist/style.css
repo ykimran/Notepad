@@ -739,3 +739,25 @@ body.dark #fingerprintDialog.fingerprint-failed #fingerprintMessage{color:#ffb4a
 #whatsNewDialog.whats-new-closing{pointer-events:none}#whatsNewDialog.whats-new-closing::backdrop{opacity:0;transition:opacity 210ms ease-out}
 
 #toolPromptForm > button[type=submit]{display:flex;margin:12px 0 0 auto;align-items:center;justify-content:center;min-height:44px;line-height:1.25}
+
+/* The native Compose list stays mounted beneath the drawer; never paint a second offer. */
+body[data-android=true][data-native-drawer=true] #updateBanner{visibility:hidden;pointer-events:none}
+/* Keep the experimental group as wide as the main Settings section. */
+#settings #biometricExperiments{width:100%;min-width:0}
+#settings #biometricExperiments .switch-label{display:flex;width:100%;justify-content:space-between}
+#settings #biometricExperiments input{margin-inline-start:auto}
+#settings .theme-segments{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;padding:2px;border:1px solid var(--settings-outline);border-radius:999px;gap:0}
+#settings .theme-segments::before{content:"";position:absolute;z-index:-1;inset:2px auto 2px 2px;width:calc((100% - 4px)/3);border-radius:999px;background:var(--accent);transition:transform 260ms var(--motion-soft)}
+#settings .theme-segments[data-selected=light]::before{transform:translateX(100%)}
+#settings .theme-segments[data-selected=dark]::before{transform:translateX(200%)}
+#settings .theme-segments button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;padding:8px 4px;border-radius:999px;color:var(--ink);font-size:14px;font-weight:500;white-space:nowrap;transition:color 180ms ease}
+#settings .theme-segments button[aria-pressed=true]{color:var(--paper)}
+#settings .theme-segments svg{width:18px;height:18px;flex-shrink:0}
+@media(max-width:340px){#settings .theme-segments button{gap:3px;font-size:12px}#settings .theme-segments svg{width:15px;height:15px}}
+@media(prefers-reduced-motion:reduce){#settings .theme-segments::before,#settings .theme-segments button{transition:none}}
+.about-links{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted)}
+body[data-density=compact] #folders .folder-row{min-height:40px;padding-block:6px;gap:9px}
+body[data-density=compact] #folders .folder-group{margin-bottom:10px}
+body[data-density=compact] #folders .group-label{margin-bottom:4px}
+body[data-density=compact] #folders .pane-heading h1{margin-block:9px 11px}
+body[data-density=compact] #folderRows{padding-bottom:calc(8px + env(safe-area-inset-bottom))}

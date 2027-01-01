@@ -18,9 +18,10 @@ const server=http.createServer((req,res)=>{
   await page.clock.setFixedTime(new Date(2027,0,15,12));
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(({mobile,version})=>{
-   if(mobile){let location={id:'',label:''},pickCount=0;window.MementoNative={getBackupLocation:()=>JSON.stringify(location),chooseBackupLocation(){if(++pickCount>1)location={id:'test-folder',label:'Internal storage/Test'};queueMicrotask(()=>window.mementoBackupLocationChanged(location));},beginExport:()=> 'test-backup',appendExport:()=>true,finishBackupExport:()=>true,removeBackupCopy:()=>true,configuration:()=>JSON.stringify({version,packageName:'com.memento.notes',imeInsets:true,systemDark:false}),setAppearance(){},setSystemBarScrim(){},setDrawerSwipeMode(){},checkForUpdates(){}};return;}
-   let location={id:'',label:''},pickCount=0;let store=JSON.stringify({schema:1,device:'test-device',seq:0,records:{},prefs:{accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
+   if(mobile){let location={id:'',label:''},pickCount=0;window.bugReports=0;window.MementoNative={reportBug(){window.bugReports++;},getBackupLocation:()=>JSON.stringify(location),chooseBackupLocation(){if(++pickCount>1)location={id:'test-folder',label:'Internal storage/Test'};queueMicrotask(()=>window.mementoBackupLocationChanged(location));},beginExport:()=> 'test-backup',appendExport:()=>true,finishBackupExport:()=>true,removeBackupCopy:()=>true,configuration:()=>JSON.stringify({version,packageName:'com.memento.notes',imeInsets:true,systemDark:false}),setAppearance(){},setSystemBarScrim(){},setDrawerSwipeMode(){},checkForUpdates(){}};return;}
+   window.bugReports=0;let location={id:'',label:''},pickCount=0;let store=JSON.stringify({schema:1,device:'test-device',seq:0,records:{},prefs:{accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
    window.__TAURI__={core:{invoke:async(name,args)=>{
+    if(name==='desktop_report_bug'){window.bugReports++;return null;}
     if(name==='desktop_info')return {version,portable:false,googleClientId:null};
     if(name==='desktop_read')return store;
     if(name==='desktop_write'){store=args.notebook;return null;}
@@ -48,7 +49,11 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.locator('.palette-label-row .palette-preview-accent').textContent(),'Accent');
   assert.equal(await page.locator('#resetZoom svg use').getAttribute('href'),'#i-rotate-ccw');
   assert.equal(await page.locator('#resetZoom').isDisabled(),true);
-  await select('modeChoices','Light');await select('colorChoices','Ruby');
+  const segments=page.locator('#modeChoices');assert.equal(await segments.locator('button').count(),3);
+  const sizes=await segments.locator('button').evaluateAll(bs=>bs.map(b=>b.getBoundingClientRect().width));assert.ok(Math.max(...sizes)-Math.min(...sizes)<2,'equal theme segments');
+  await segments.getByRole('button',{name:'Dark',exact:true}).click();assert.equal(await segments.locator('[aria-pressed=true]').innerText(),'Dark');
+  await segments.getByRole('button',{name:'Light',exact:true}).click();assert.equal(await segments.locator('[aria-pressed=true]').innerText(),'Light');
+  await select('colorChoices','Ruby');
   assert.equal(await page.locator('body').getAttribute('data-color'),'ruby');
   const color=key=>page.evaluate(key=>getComputedStyle(document.body).getPropertyValue('--'+key).trim(),key);
   assert.equal(await color('tint'),'#ffc0c9');
@@ -120,6 +125,7 @@ const server=http.createServer((req,res)=>{
   await page.locator('#settings .settings-back:visible').click();
   await page.locator('#settingsMenu [data-page=about]').click();
   assert.equal(await page.locator('.about-card #aboutVersion').innerText(),'Version '+version);
+  assert.equal(await page.locator('.about-links #bugReport').getAttribute('href'),'mailto:notepad.support@gmail.com');await page.locator('#bugReport').click();assert.equal(await page.evaluate(()=>window.bugReports),1);
   assert.equal(await page.locator('.about-card #checkUpdate').count(),1);
   assert.equal(await page.locator('.about-card #whatsNewButton').count(),1);
   assert.equal(await page.locator('.about-card #updateProgress').count(),1);

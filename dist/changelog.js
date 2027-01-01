@@ -2,6 +2,17 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.34",
+  "date": "2027-01-01",
+  "notes": [
+    "Android: PIN setup and verification use themed circular keypads, masked digits and smooth confirmation. Screenshots and screen recordings are allowed in Notepad's own PIN dialogs; PIN verification and fingerprint security remain unchanged.",
+    "Android: fix the duplicate update notice when the folder pane is opened. The original native notice keeps its width, position and dismissal timer.",
+    "Appearance: full-width System, Light and Dark segmented theme selector, and Compact density now applies to folder and navigation rows.",
+    "Privacy & security: align the experimental fingerprint preparation switch with App lock.",
+    "About: Bug report opens your email app addressed to Notepad support, with the installed version and platform."
+  ]
+},
+{
   "tag": "v0.33",
   "date": "2026-12-31",
   "notes": [
@@ -447,6 +458,12 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.34.0':[
+  {icon:'lock',title:'A PIN keypad that feels like Notepad',description:'Themed circular buttons and a masked confirmation screen. Screenshots work in Notepad PIN dialogs.'},
+  {icon:'palette',title:'Theme at a glance',description:'Switch between System, Light and Dark with one tap.'},
+  {icon:'folder',title:'Compact folders',description:'Compact density now includes the folder pane.'},
+  {icon:'info',title:'Report a bug',description:'Open a support email right from About. Also fixes duplicate update notices and settings alignment.'}
+ ],
  '0.33.0':[
   {icon:'lock',title:'Notepad PIN',description:'Use your fingerprint or your own PIN to unlock the Android app.'},
   {icon:'callout',title:'More expressive callouts',description:'Distinct styles, preset switching and more reliable Markdown highlights.'},

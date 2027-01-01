@@ -599,6 +599,12 @@ public class NotesHostActivity extends ComponentActivity {
             }
         }
         @JavascriptInterface public void disconnect(){synchronized(NotesHostActivity.this){activeAuthId="";prefs.edit().remove("google-linked").remove("dropbox-encrypted").apply();}}
+        @JavascriptInterface public void reportBug(){runOnUiThread(()->{
+            String subject="Notepad – Bug report",body="Version: "+BuildConfig.VERSION_NAME+"\nPlatform: Android\n\nDescribe the issue:\n";
+            Uri mail=Uri.parse("mailto:notepad.support@gmail.com?subject="+Uri.encode(subject)+"&body="+Uri.encode(body));
+            try{startActivity(new Intent(Intent.ACTION_SENDTO,mail));}
+            catch(Exception e){Toast.makeText(NotesHostActivity.this,"No email app is available. Contact notepad.support@gmail.com.",Toast.LENGTH_LONG).show();}
+        });}
         @JavascriptInterface public void openNoteLink(String url){runOnUiThread(()->{try{Uri uri=Uri.parse(url);if("https".equals(uri.getScheme())&&uri.getHost()!=null&&uri.getUserInfo()==null)openBrowser(uri);}catch(Exception ignored){}});}
         @JavascriptInterface public void openExternal(String url){runOnUiThread(()->{try{Uri u=Uri.parse(url);if("https".equals(u.getScheme())&&("www.dropbox.com".equals(u.getHost())||"developers.dropbox.com".equals(u.getHost())||"console.cloud.google.com".equals(u.getHost())))openBrowser(u);}catch(Exception ignored){}});}
         @JavascriptInterface public synchronized String beginExport(String name,String mime){

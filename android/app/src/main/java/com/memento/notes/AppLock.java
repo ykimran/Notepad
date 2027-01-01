@@ -1,10 +1,12 @@
 package com.memento.notes;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.text.InputType;
-import android.widget.EditText;
-import android.text.InputFilter;
+import android.app.Dialog;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.view.Window;
+import android.widget.ScrollView;
 import android.transition.AutoTransition;
 import android.transition.TransitionManager;
 import java.util.Arrays;
@@ -45,9 +47,9 @@ final class AppLock {
     private final TextView pinDots;
     private final StringBuilder pinEntry=new StringBuilder();
     private boolean keypadOpen,pinChecking,setupInFlight;
-    private AlertDialog pinDialog;
+    private Dialog pinDialog;
     private boolean customPending, webPrompt;
-    private int ink=Color.rgb(32,36,33),accent=Color.rgb(101,84,158);
+    private int ink=Color.rgb(32,36,33),accent=Color.rgb(101,84,158),surface=Color.rgb(245,246,243);
     private String font="";
     private Runnable resetFailure;
     private final ImageView icon;
@@ -79,14 +81,11 @@ final class AppLock {
         devicePin.setOnClickListener(v->useDevicePin());
         keypad=new LinearLayout(host);keypad.setOrientation(LinearLayout.VERTICAL);keypad.setGravity(Gravity.CENTER);
         pinDots=new TextView(host);pinDots.setTextSize(23);pinDots.setGravity(Gravity.CENTER);keypad.addView(pinDots,new LinearLayout.LayoutParams(-1,dp(45)));
-        for(int row=0;row<4;row++){LinearLayout line=new LinearLayout(host);line.setGravity(Gravity.CENTER);
-            for(int column=0;column<3;column++){int index=row*3+column;String label=index<9?String.valueOf(index+1):index==9?"Fingerprint":index==10?"0":"⌫";
-                Button key=new Button(host);key.setAllCaps(false);key.setText(label);key.setTextSize(index==9?11:22);
-                key.setContentDescription(index==9?"Use fingerprint":index==11?"Delete digit":label);
-                LinearLayout.LayoutParams kp=new LinearLayout.LayoutParams(dp(86),dp(55));kp.setMargins(dp(3),dp(2),dp(3),dp(2));line.addView(key,kp);
-                key.setOnClickListener(v->{if(index==9){closeKeypad();requestUnlock();}else if(index==11){if(!pinChecking&&pinEntry.length()>0)pinEntry.deleteCharAt(pinEntry.length()-1);renderPinDots();}else enterPinDigit(label);});
-            }keypad.addView(line,new LinearLayout.LayoutParams(-1,-2));
-        }
+        addPinKeys(keypad,true,digit->{
+            if("fingerprint".equals(digit)){closeKeypad();requestUnlock();}
+            else if("delete".equals(digit)){if(!pinChecking&&pinEntry.length()>0)pinEntry.deleteCharAt(pinEntry.length()-1);renderPinDots();}
+            else enterPinDigit(digit);
+        });
         cover.addView(keypad,new LinearLayout.LayoutParams(-1,-2));keypad.setVisibility(View.GONE);
         setFont("google-sans");
         shell.addView(cover,new FrameLayout.LayoutParams(-1,-1));
@@ -116,16 +115,16 @@ final class AppLock {
     private KeyguardManager keyguard(){return host.getSystemService(KeyguardManager.class);}
     private boolean secure(){KeyguardManager k=keyguard();return k!=null&&k.isDeviceSecure();}
     void updateAppearance(int background,boolean dark){
-        cover.setBackgroundColor(background);ink=dark?Color.rgb(240,240,240):Color.rgb(32,36,33);
+        surface=background;cover.setBackgroundColor(background);ink=dark?Color.rgb(240,240,240):Color.rgb(32,36,33);
         icon.setColorFilter(locked&&customSupported()?accent:ink);title.setTextColor(ink);description.setTextColor(ink);
-        pinDots.setTextColor(ink);devicePin.setTextColor(ink);GradientDrawable outline=new GradientDrawable();outline.setColor(Color.TRANSPARENT);outline.setCornerRadius(dp(28));outline.setStroke(dp(1),accent);devicePin.setBackground(outline);
+        pinDots.setTextColor(ink);devicePin.setTextColor(ink);GradientDrawable outline=new GradientDrawable();outline.setColor(Color.TRANSPARENT);outline.setCornerRadius(dp(28));outline.setStroke(dp(1),accent);devicePin.setBackground(outline);stylePinKeys(keypad);
     }
-    void setStyle(int color,String selectedFont){accent=color;setFont(selectedFont);if(resetFailure==null)icon.setColorFilter(locked&&customSupported()?accent:ink);devicePin.setTextColor(ink);GradientDrawable outline=new GradientDrawable();outline.setColor(Color.TRANSPARENT);outline.setCornerRadius(dp(28));outline.setStroke(dp(1),accent);devicePin.setBackground(outline);}
+    void setStyle(int color,String selectedFont){accent=color;setFont(selectedFont);if(resetFailure==null)icon.setColorFilter(locked&&customSupported()?accent:ink);devicePin.setTextColor(ink);GradientDrawable outline=new GradientDrawable();outline.setColor(Color.TRANSPARENT);outline.setCornerRadius(dp(28));outline.setStroke(dp(1),accent);devicePin.setBackground(outline);stylePinKeys(keypad);}
     private void setFont(String id){
         if(id.equals(font))return;font=id;
         Typeface regular=Typeface.DEFAULT,bold=Typeface.DEFAULT_BOLD;
         if(id.matches("google-sans|google-sans-code|dm-mono|liberation-serif"))try{regular=Typeface.createFromAsset(host.getAssets(),"fonts/"+id+"-regular.ttf");bold=Typeface.create(regular,Typeface.BOLD);if(!id.equals("dm-mono"))bold=Typeface.createFromAsset(host.getAssets(),"fonts/"+id+"-bold.ttf");}catch(Exception ignored){}
-        title.setTypeface(bold);description.setTypeface(regular);unlock.setTypeface(regular);devicePin.setTypeface(regular);
+        title.setTypeface(bold);description.setTypeface(regular);unlock.setTypeface(regular);devicePin.setTypeface(regular);stylePinKeys(keypad);
     }
     @SuppressWarnings("deprecation")
     private boolean customSupported(){try{FingerprintManager fp=host.getSystemService(FingerprintManager.class);return host.notepadFingerprintSelected()&&fp!=null&&fp.isHardwareDetected()&&fp.hasEnrolledFingerprints();}catch(Exception e){return false;}}
@@ -155,30 +154,177 @@ final class AppLock {
             if(ok){closeKeypad();reveal();}else{long remaining=pin.waitMillis();description.setText(remaining>0?"Try again in "+((remaining+999)/1000)+" seconds":"Incorrect PIN. Try again.");}
         });},"notepad-pin-verify").start();
     }
-    private EditText pinField(String hint){EditText field=new EditText(host);field.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});field.setHint(hint);return field;}
+    private int mix(int base,int overlay,float amount){
+        return Color.rgb(Math.round(Color.red(base)*(1-amount)+Color.red(overlay)*amount),
+            Math.round(Color.green(base)*(1-amount)+Color.green(overlay)*amount),
+            Math.round(Color.blue(base)*(1-amount)+Color.blue(overlay)*amount));
+    }
+    private GradientDrawable shape(int color,int radius){
+        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;
+    }
+    private RippleDrawable keyBackground(int color,int radius){
+        return new RippleDrawable(ColorStateList.valueOf(mix(color,ink,.16f)),shape(color,radius),shape(Color.WHITE,radius));
+    }
+    private void addPinKeys(LinearLayout pad,boolean fingerprint,java.util.function.Consumer<String> onKey){
+        int size=Math.min(60,Math.max(44,(host.getResources().getConfiguration().screenWidthDp-92)/3-8));
+        for(int row=0;row<4;row++){
+            LinearLayout line=new LinearLayout(host);line.setGravity(Gravity.CENTER);
+            for(int col=0;col<3;col++){
+                int index=row*3+col;
+                String digit=index<9?String.valueOf(index+1):index==9?"fingerprint":index==10?"0":"delete";
+                View key;
+                if(index==9&&!fingerprint){key=new View(host);}
+                else if(index==9||index==11){
+                    ImageView image=new ImageView(host);image.setImageResource(index==9?R.drawable.notepad_fingerprint:R.drawable.lucide_delete);
+                    image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                    image.setPadding(dp(17),dp(17),dp(17),dp(17));key=image;
+                    key.setContentDescription(index==9?"Use fingerprint":"Delete digit");
+                }else{
+                    Button number=new Button(host);number.setAllCaps(false);number.setMinHeight(0);number.setMinimumHeight(0);number.setMinWidth(0);number.setMinimumWidth(0);number.setPadding(0,0,0,0);number.setText(digit);number.setTextSize(22);
+                    number.setGravity(Gravity.CENTER);key=number;key.setContentDescription(digit);
+                }
+                LinearLayout.LayoutParams kp=new LinearLayout.LayoutParams(dp(size),dp(size));kp.setMargins(dp(4),dp(4),dp(4),dp(4));line.addView(key,kp);
+                if(index!=9||fingerprint){key.setTag("pin-key");key.setFocusable(true);key.setOnClickListener(v->onKey.accept(digit));}
+            }
+            pad.addView(line,new LinearLayout.LayoutParams(-1,-2));
+        }
+        stylePinKeys(pad);
+    }
+    private void stylePinKeys(LinearLayout pad){
+        if(pad==null)return;
+        int tint=mix(surface,accent,.15f);
+        for(int r=0;r<pad.getChildCount();r++)if(pad.getChildAt(r) instanceof LinearLayout){
+            LinearLayout line=(LinearLayout)pad.getChildAt(r);
+            for(int c=0;c<line.getChildCount();c++){
+                View key=line.getChildAt(c);if(!"pin-key".equals(key.getTag()))continue;
+                key.setBackground(keyBackground(tint,999));
+                if(key instanceof TextView){((TextView)key).setTextColor(ink);((TextView)key).setTypeface(description.getTypeface());}
+                else if(key instanceof ImageView)((ImageView)key).setColorFilter(ink);
+            }
+        }
+    }
+    private static void wipe(StringBuilder entry){
+        for(int i=0;i<entry.length();i++)entry.setCharAt(i,'\0');entry.setLength(0);
+    }
+    private static char[] copyEntry(StringBuilder entry){
+        char[] value=new char[entry.length()];entry.getChars(0,entry.length(),value,0);return value;
+    }
+    /** Shared, masked, themed keypad for setup and verification. The PIN verifier remains unchanged. */
+    private final class PinSheet {
+        final Dialog dialog=new Dialog(host);
+        final LinearLayout panel=new LinearLayout(host),pad=new LinearLayout(host);
+        final TextView heading=new TextView(host),hint=new TextView(host),dots=new TextView(host);
+        final Button cancel=new Button(host),next=new Button(host);
+        final boolean setup;
+        final java.util.function.Consumer<Boolean> done;
+        final StringBuilder entry=new StringBuilder();
+        char[] first;
+        boolean busy,complete;
+        PinSheet(boolean setup,java.util.function.Consumer<Boolean> done){
+            this.setup=setup;this.done=done;
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            panel.setOrientation(LinearLayout.VERTICAL);panel.setGravity(Gravity.CENTER_HORIZONTAL);
+            panel.setPadding(dp(20),dp(20),dp(20),dp(12));
+            panel.setBackground(shape(surface,22));
+            heading.setTextSize(22);heading.setTypeface(title.getTypeface());heading.setTextColor(ink);heading.setGravity(Gravity.CENTER);
+            hint.setTextSize(14);hint.setTypeface(description.getTypeface());hint.setTextColor(ink);hint.setGravity(Gravity.CENTER);
+            dots.setTextSize(22);dots.setTypeface(description.getTypeface());dots.setTextColor(accent);dots.setGravity(Gravity.CENTER);
+            panel.addView(heading,new LinearLayout.LayoutParams(-1,-2));
+            LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(8);panel.addView(hint,hp);
+            panel.addView(dots,new LinearLayout.LayoutParams(-1,dp(42)));
+            pad.setOrientation(LinearLayout.VERTICAL);pad.setGravity(Gravity.CENTER);panel.addView(pad,new LinearLayout.LayoutParams(-1,-2));
+            addPinKeys(pad,false,this::press);
+            LinearLayout actions=new LinearLayout(host);actions.setGravity(Gravity.CENTER);panel.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+            cancel.setText("Cancel");next.setText("Continue");
+            for(Button button:new Button[]{cancel,next}){
+                button.setAllCaps(false);button.setTypeface(description.getTypeface());button.setTextSize(14);
+                button.setMinHeight(0);button.setMinimumHeight(0);button.setPadding(dp(10),0,dp(10),0);
+                LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(46),1f);bp.setMargins(dp(4),dp(12),dp(4),0);actions.addView(button,bp);
+            }
+            cancel.setTextColor(ink);cancel.setBackground(keyBackground(mix(surface,ink,.06f),24));
+            next.setTextColor(surface);next.setBackground(keyBackground(accent,24));
+            cancel.setOnClickListener(v->dialog.dismiss());next.setOnClickListener(v->submit());
+            ScrollView scroll=new ScrollView(host);scroll.setFillViewport(false);scroll.setClipToPadding(false);scroll.addView(panel);
+            dialog.setContentView(scroll);
+            dialog.setOnDismissListener(d->{
+                if(pinDialog==dialog)pinDialog=null;
+                if(setup&&(!busy||complete))setupInFlight=false;
+                wipe(entry);if(first!=null)Arrays.fill(first,'\0');
+                if(!complete){generation++;done.accept(false);}
+            });
+            renderStage();
+        }
+        void show(){
+            pinDialog=dialog;dialog.show();
+            Window w=dialog.getWindow();if(w!=null){
+                w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+                w.setDimAmount(.40f);
+                int available=host.getResources().getDisplayMetrics().widthPixels-dp(28);
+                w.setLayout(Math.min(dp(340),available),-2);
+            }
+        }
+        int limit(){return !setup?pin.length():first==null?6:first.length;}
+        void renderStage(){
+            heading.setText(!setup?"Enter Notepad PIN":first==null?"Set Notepad PIN":"Confirm your PIN");
+            hint.setText(!setup?"Enter your Notepad PIN to continue.":first==null?"Choose a 4 or 6 digit PIN.":"Enter the same PIN again.");
+            next.setText(!setup?"Unlock":first==null?"Continue":"Set PIN");
+            if(!setup||first!=null){
+                android.graphics.drawable.Drawable check=host.getDrawable(R.drawable.lucide_check);
+                if(check!=null){check=check.mutate();check.setTint(surface);check.setBounds(0,0,dp(18),dp(18));next.setCompoundDrawables(check,null,null,null);next.setCompoundDrawablePadding(dp(5));}
+            }else next.setCompoundDrawables(null,null,null,null);
+            drawDots();
+        }
+        void drawDots(){
+            StringBuilder masked=new StringBuilder();
+            int count=setup&&first==null&&entry.length()<=4?4:limit();
+            for(int i=0;i<count;i++)masked.append(i<entry.length()?"● ":"○ ");
+            dots.setText(masked.toString().trim());dots.setContentDescription(entry.length()+" digits entered");
+            next.setEnabled(!busy&&(setup&&first==null?(entry.length()==4||entry.length()==6):entry.length()==limit()));
+            next.setAlpha(next.isEnabled()?1f:.45f);
+        }
+        void press(String digit){
+            if(busy)return;
+            if("delete".equals(digit)){if(entry.length()>0){entry.setCharAt(entry.length()-1,'\0');entry.setLength(entry.length()-1);}}
+            else if(entry.length()<limit())entry.append(digit);
+            drawDots();
+        }
+        void submit(){
+            if(busy||!next.isEnabled())return;
+            if(setup&&first==null){
+                first=copyEntry(entry);wipe(entry);
+                if(android.animation.ValueAnimator.areAnimatorsEnabled())TransitionManager.beginDelayedTransition(panel,new AutoTransition().setDuration(220));
+                renderStage();return;
+            }
+            char[] candidate=copyEntry(entry);wipe(entry);
+            if(setup&&!Arrays.equals(first,candidate)){
+                Arrays.fill(candidate,'\0');Arrays.fill(first,'\0');first=null;renderStage();hint.setText("PINs do not match. Choose your PIN again.");return;
+            }
+            if(!setup&&pin.waitMillis()>0){
+                Arrays.fill(candidate,'\0');hint.setText("Try again in "+((pin.waitMillis()+999)/1000)+" seconds");drawDots();return;
+            }
+            if(first!=null){Arrays.fill(first,'\0');first=null;}
+            busy=true;cancel.setEnabled(false);dialog.setCancelable(false);drawDots();
+            final int request=++generation;
+            new Thread(()->{
+                boolean ok=setup?pin.set(candidate):pin.check(candidate);
+                host.runOnUiThread(()->{
+                    if(request!=generation||!resumed||!dialog.isShowing()){if(setup){if(ok)pin.clear();setupInFlight=false;}return;}
+                    if(ok){complete=true;dialog.dismiss();done.accept(true);}
+                    else{busy=false;cancel.setEnabled(true);dialog.setCancelable(true);renderStage();
+                        long remaining=setup?0:pin.waitMillis();
+                        hint.setText(setup?"Could not save PIN. Try again.":remaining>0?"Try again in "+((remaining+999)/1000)+" seconds":"Incorrect PIN. Try again.");}
+                });
+            },setup?"notepad-pin-setup":"notepad-pin-confirm").start();
+        }
+    }
     private void createPin(java.util.function.Consumer<Boolean> done){
-        if(setupInFlight||!resumed){done.accept(false);return;}setupInFlight=true;
-        LinearLayout fields=new LinearLayout(host);fields.setOrientation(LinearLayout.VERTICAL);fields.setPadding(dp(22),dp(8),dp(22),0);
-        EditText first=pinField("4 or 6 digits"),second=pinField("Confirm PIN");fields.addView(first);fields.addView(second);
-        AlertDialog dialog=new AlertDialog.Builder(host).setTitle("Set Notepad PIN").setMessage("Use this PIN or your fingerprint to unlock Notepad.").setView(fields).setNegativeButton("Cancel",null).setPositiveButton("Set PIN",null).create();
-        final boolean[] complete={false};pinDialog=dialog;
-        dialog.setOnDismissListener(d->{pinDialog=null;setupInFlight=false;first.setText("");second.setText("");if(!complete[0])done.accept(false);});
-        dialog.show();dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-            int n=first.length();if(n!=4&&n!=6){first.setError("Choose 4 or 6 digits");return;}if(!first.getText().toString().contentEquals(second.getText())){second.setError("PINs do not match");return;}
-            char[] code=new char[n];first.getText().getChars(0,n,code,0);first.setText("");second.setText("");dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
-            final int request=++generation;new Thread(()->{boolean ok=pin.set(code);host.runOnUiThread(()->{
-                if(request!=generation||!resumed||!dialog.isShowing()){if(ok)pin.clear();return;}
-                if(ok){complete[0]=true;dialog.dismiss();done.accept(true);}else{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);first.setError("Could not save PIN. Try again.");}
-            });},"notepad-pin-setup").start();
-        });
+        if(setupInFlight||!resumed){done.accept(false);return;}
+        setupInFlight=true;new PinSheet(true,done).show();
     }
     private void checkPinDialog(){
         if(!pin.exists()||!pending||!resumed){finish(false);return;}
-        EditText field=pinField("Notepad PIN");AlertDialog dialog=new AlertDialog.Builder(host).setTitle("Enter Notepad PIN").setView(field).setNegativeButton("Cancel",null).setPositiveButton("Unlock",null).create();pinDialog=dialog;
-        final boolean[] complete={false};dialog.setOnDismissListener(d->{pinDialog=null;field.setText("");if(!complete[0])finish(false);});dialog.show();dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{long wait=pin.waitMillis();if(wait>0){field.setError("Try again in "+((wait+999)/1000)+" seconds");return;}if(field.length()!=pin.length()){field.setError("Enter your full PIN");return;}char[] code=new char[field.length()];field.getText().getChars(0,code.length,code,0);field.setText("");dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);final int request=++generation;
-            new Thread(()->{boolean ok=pin.check(code);host.runOnUiThread(()->{if(request!=generation||!pending||!resumed||!dialog.isShowing())return;if(ok){complete[0]=true;dialog.dismiss();finish(true);}else{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);field.setError("Incorrect PIN. Try again.");}});},"notepad-pin-confirm").start();});
+        new PinSheet(false,this::finish).show();
     }
     boolean hasPin(){return pin.exists();}
     private void clearFailure(){if(resetFailure!=null){cover.removeCallbacks(resetFailure);resetFailure=null;}icon.setColorFilter(customSupported()?accent:ink);}
@@ -213,7 +359,7 @@ final class AppLock {
     }
     void destroy(){if(pinDialog!=null)pinDialog.dismiss();generation++;clearFailure();cover.animate().cancel();resumed=false;completion=null;pending=false;if(signal!=null){signal.cancel();signal=null;}}
     void setEnabled(boolean value){
-        if(locked||pending){host.appLockStatus(enabled(),"Unlock the app first.");return;}
+        if(locked||pending||setupInFlight){host.appLockStatus(enabled(),"Unlock the app first.");return;}
         if(value==enabled()){host.appLockStatus(enabled(),"");return;}
         if(value&&!enrolledFingerprint()){host.appLockStatus(enabled(),"Enroll a fingerprint in Android Settings first.");return;}
         if(!secure()&&(value||!pin.exists())){host.appLockStatus(enabled(),"Enable Android screen security first.");return;}

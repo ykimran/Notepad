@@ -9,6 +9,9 @@
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none"><defs>
 <!-- Lucide Icons v1.8.0 (ISC); see LUCIDE-LICENSE.txt -->
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486A9 9 0 1 1 11.514 3.015a6.5 6.5 0 0 0 9.471 9.471Z"/></symbol>
 <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M5.6 8a7 7 0 0 1 11.6-2L20 12M4 12l2.8 6A7 7 0 0 0 18.4 16"/></symbol>
@@ -121,7 +124,11 @@
 <section class="settings-section" data-settings="appearance">
 <h3><svg aria-hidden="true"><use href="#i-palette"/></svg>Appearance</h3>
 <p class="settings-field-label">Theme</p><select id="mode" hidden aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
-<div id="modeChoices" class="settings-choices" role="group" aria-label="Theme"></div>
+<div id="modeChoices" class="theme-segments" role="group" aria-label="Theme" data-selected="system">
+<button type="button" data-mode="system" aria-pressed="true"><svg aria-hidden="true"><use href="#i-monitor"/></svg><span>System</span></button>
+<button type="button" data-mode="light" aria-pressed="false"><svg aria-hidden="true"><use href="#i-sun"/></svg><span>Light</span></button>
+<button type="button" data-mode="dark" aria-pressed="false"><svg aria-hidden="true"><use href="#i-moon"/></svg><span>Dark</span></button>
+</div>
 <label class="switch-label">Expressive colors<input id="expressiveToggle" type="checkbox"></label>
 <label id="amoledOption" class="switch-label" hidden>AMOLED<input id="amoledToggle" type="checkbox"></label>
 <div class="palette-label-row"><p class="settings-field-label">Color palette</p><span class="palette-preview-accent" aria-label="Accent color preview">Accent</span></div><select id="color" hidden aria-label="Color palette"><option id="dynamicOption" value="dynamic" hidden>Dynamic</option><option value="default">Default</option><option value="monochrome">Monochrome</option><option value="paper">Paper</option><option value="sage">Sage</option><option value="ocean">Ocean</option><option value="lilac">Lilac</option><option value="ruby">Ruby</option><option value="cobalt">Cobalt</option></select>
@@ -189,10 +196,10 @@
 
 <section class="settings-section" id="aboutSettings" data-settings="about">
 <h3><svg aria-hidden="true"><use href="#i-info"/></svg>About</h3>
-<div class="settings-card about-card"><div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.33.0</p></div></div>
+<div class="settings-card about-card"><div class="settings-about"><img src="./icon-192.png" alt="" width="46" height="46"><div><strong>Notepad</strong><p id="aboutVersion" class="muted">Version 0.34.0</p></div></div>
 <p class="settings-description">Developed by <a id="developerWebsite" class="developer-link" href="https://ykimran.github.io/" rel="noopener noreferrer">Imran Yakub</a></p>
 <a id="notepadWebsite" class="settings-website" href="https://ykimran.github.io/notepad/" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-link"/></svg>ykimran.github.io/notepad/</a>
-<a id="privacyWebsite" class="settings-website" href="https://ykimran.github.io/notepad/privacy.html" rel="noopener noreferrer">Privacy policy</a>
+<div class="about-links"><a id="privacyWebsite" class="settings-website" href="https://ykimran.github.io/notepad/privacy.html" rel="noopener noreferrer">Privacy policy</a><span aria-hidden="true">·</span><a id="bugReport" class="settings-website" href="mailto:notepad.support@gmail.com">Bug report</a></div>
 <p class="settings-description">Kotlin &amp; Jetpack Compose for native lists. Java for Android integration. HTML, CSS &amp; JavaScript for the editor and settings.</p>
 <div id="appUpdates" class="about-updates"><div class="about-update-buttons"><button id="checkUpdate" class="settings-pill settings-primary" hidden><svg aria-hidden="true"><use href="#i-refresh"/></svg><span>Check for updates</span></button><button id="whatsNewButton" class="settings-pill"><svg aria-hidden="true"><use href="#i-info"/></svg><span>What’s new</span></button></div><div id="updateProgress" role="progressbar" aria-label="Update download progress" aria-valuemin="0" aria-valuemax="100" hidden>
 <svg viewBox="0 0 320 16" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="updateProgressClip"><rect id="updateProgressFill" width="0" height="16"/></clipPath><clipPath id="updateTrackClip"><rect id="updateTrackStart" x="0" width="320" height="16"/></clipPath></defs><path id="updateProgressTrack" class="update-progress-track" clip-path="url(#updateTrackClip)" d="M3 8H317"/><g clip-path="url(#updateProgressClip)"><path class="update-progress-wave" d="M-24 8 Q-18 1 -12 8 T0 8 T12 8 T24 8 T36 8 T48 8 T60 8 T72 8 T84 8 T96 8 T108 8 T120 8 T132 8 T144 8 T156 8 T168 8 T180 8 T192 8 T204 8 T216 8 T228 8 T240 8 T252 8 T264 8 T276 8 T288 8 T300 8 T312 8 T324 8 T336 8 T348 8"/></g></svg>
@@ -204,7 +211,7 @@
 <dialog id="menu" aria-labelledby="menuTitle"><div id="menuSurface"><div class="dialog-head"><h2 id="menuTitle"></h2><button data-close class="action">Close</button></div><div id="menuItems" class="menu-items"></div><div id="menuTip" role="status" aria-live="polite" hidden></div></div></dialog>
 <dialog id="whatsNewDialog" aria-labelledby="whatsNewTitle"><div class="dialog-head"><h2 id="whatsNewTitle">What’s new</h2><button type="button" data-close class="action" autofocus>Done</button></div>
 <div id="newYearGreeting" hidden></div>
-<p id="whatsNewVersion" class="muted">Version 0.33.0</p>
+<p id="whatsNewVersion" class="muted">Version 0.34.0</p>
 <ul id="whatsNewList" class="release-notes"></ul></dialog>
 <dialog id="permanentDeleteDialog" aria-labelledby="permanentDeleteTitle"><h2 id="permanentDeleteTitle">Delete permanently?</h2><p id="permanentDeleteText"></p><div class="confirm-actions"><button type="button" data-close class="action" autofocus>Cancel</button><button type="button" id="confirmPermanentDelete" class="danger-confirm">Delete permanently</button></div></dialog>
 <dialog id="photoViewer" aria-label="Photo preview"><div id="photoStage"><div id="photoFrame"><img id="previewPhoto" alt="" draggable="false"></div></div><div id="photoTint" aria-hidden="true"></div></dialog>

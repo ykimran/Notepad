@@ -134,6 +134,11 @@ fn desktop_open_url(url: String) -> Result<(),String> {
     open::that(parsed.as_str()).map_err(|_|"Could not open your browser.".into())
 }
 #[tauri::command]
+fn desktop_report_bug() -> Result<(),String> {
+    let url=format!("mailto:notepad.support@gmail.com?subject=Notepad%20%E2%80%93%20Bug%20report&body=Version%3A%20{}%0APlatform%3A%20Windows%0A%0ADescribe%20the%20issue%3A%0A",env!("CARGO_PKG_VERSION"));
+    open::that(&url).map_err(|_|"Could not open your email application. Contact notepad.support@gmail.com.".into())
+}
+#[tauri::command]
 async fn desktop_auth_present(state: State<'_, Desktop>,provider:String,client_id:String) -> Result<bool,String> {
     let auth=state.auth.clone();
     tauri::async_runtime::spawn_blocking(move ||auth.has(&provider,&client_id)).await.map_err(|_|"Credential check failed".into())
@@ -268,7 +273,7 @@ fn main() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![desktop_info,desktop_read,desktop_write,desktop_save_file,desktop_backup_location,desktop_choose_backup_location,desktop_clear_backup_location,desktop_write_backup_copy,desktop_remove_backup_copy,desktop_open_url,desktop_auth_present,desktop_clear_auth,desktop_google_auth,desktop_dropbox_auth,desktop_refresh_auth,desktop_authenticate_folder,desktop_note_has,desktop_note_auth,desktop_note_forget,desktop_note_sync_recovery,desktop_check_updates,desktop_download_update,desktop_install_update,desktop_finish_close])
+        .invoke_handler(tauri::generate_handler![desktop_info,desktop_read,desktop_write,desktop_save_file,desktop_backup_location,desktop_choose_backup_location,desktop_clear_backup_location,desktop_write_backup_copy,desktop_remove_backup_copy,desktop_open_url,desktop_report_bug,desktop_auth_present,desktop_clear_auth,desktop_google_auth,desktop_dropbox_auth,desktop_refresh_auth,desktop_authenticate_folder,desktop_note_has,desktop_note_auth,desktop_note_forget,desktop_note_sync_recovery,desktop_check_updates,desktop_download_update,desktop_install_update,desktop_finish_close])
         .run(tauri::generate_context!())
         .expect("Notepad could not start");
 }

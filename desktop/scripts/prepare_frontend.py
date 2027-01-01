@@ -124,6 +124,7 @@ s=replacement(s,"function downloadData(data,name){if(nativeAvailable()", "functi
 s=segment(s,"async function downloadBlob(blob,name){","// Export a separate plaintext snapshot",'''async function downloadBlob(blob,name){try{if(await desktop.saveBlob(blob,name))toast('File saved');}catch(e){toast('Export failed: '+e.message);}}
 ''')
 s=replacement(s,"else window.open(href,'_blank','noopener,noreferrer');","else desktop.open(href).catch(e=>toast(e.message));")
+s=replacement(s,"$('bugReport').onclick=e=>{\n if(nativeAvailable()&&window.MementoNative.reportBug){e.preventDefault();window.MementoNative.reportBug();return;}\n e.currentTarget.href='mailto:notepad.support@gmail.com?subject='+encodeURIComponent('Notepad – Bug report')+'&body='+encodeURIComponent('Version: '+installedVersion()+'\\nPlatform: Web\\n\\nDescribe the issue:\\n');\n};","$('bugReport').onclick=e=>{e.preventDefault();desktop.reportBug().catch(err=>toast(err.message));};")
 s=replacement(s,"$('developerWebsite').onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink('https://ykimran.github.io');}};","$('developerWebsite').onclick=e=>{e.preventDefault();desktop.open('https://ykimran.github.io').catch(e=>toast(e.message));};")
 # Use native Windows Hello for encrypted notes, retaining Android's shared recovery format.
 s=replacement(s,"cloudWrite,cloudWriteRecovery,","cloudWrite,cloudWriteRecovery,cloudWriteDesktopNoteRecovery,")

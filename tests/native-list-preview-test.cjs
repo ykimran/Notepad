@@ -30,11 +30,11 @@ const server=http.createServer((req,res)=>{
   await page.locator('#settingsBtn').click();
   await page.locator('#settings[open]').waitFor();
   await page.locator('#settingsMenu [data-page=appearance]').click();
-  assert.equal(await page.locator('#modeChoices .dropdown-value').innerText(),'System');
-  await page.locator('#modeChoices .settings-dropdown').click();await page.locator('#menuItems').getByRole('button',{name:'Dark',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#menu').open);
+  assert.equal(await page.locator('#modeChoices [aria-pressed=true]').innerText(),'System');
+  await page.locator('#modeChoices').getByRole('button',{name:'Dark',exact:true}).click();assert.equal(await page.locator('#modeChoices [aria-pressed=true]').innerText(),'Dark');
   await page.locator('#amoledToggle').check();
   assert.equal(await page.locator('body').evaluate(b=>b.classList.contains('amoled')),true);
-  await page.locator('#modeChoices .settings-dropdown').click();await page.locator('#menuItems').getByRole('button',{name:'Light',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#menu').open);
+  await page.locator('#modeChoices').getByRole('button',{name:'Light',exact:true}).click();assert.equal(await page.locator('#modeChoices [aria-pressed=true]').innerText(),'Light');
   assert.equal(await page.locator('body').evaluate(b=>b.classList.contains('dark')),false);
   await page.locator('#colorChoices .settings-dropdown').click();await page.locator('#menuItems').getByRole('button',{name:'Ruby',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#menu').open);
   assert.equal(await page.locator('body').getAttribute('data-color'),'ruby');
