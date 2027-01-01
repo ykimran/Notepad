@@ -73,6 +73,20 @@ public class NotesHostActivity extends ComponentActivity {
     };
     private NoteUnlockVault noteVault;
     private AppUpdater updater;
+    private boolean activityResumed, syncTransfer, updateTransfer, transferServiceStarted;
+    private long appearanceGeneration;
+    boolean canInstallUpdate(){return activityResumed&&!isFinishing()&&!isDestroyed()&&(appLock==null||!appLock.locked());}
+    void updateTransferActive(boolean active){if(isDestroyed())return;updateTransfer=active;refreshTransferService();}
+    private void refreshTransferService(){
+        boolean needed=updateTransfer||syncTransfer&&!activityResumed;
+        if(needed==transferServiceStarted)return;
+        Intent service=new Intent(this,TransferService.class);
+        if(needed){
+            // Android can reject foreground-service starts after the UI has gone.
+            // The operation still runs best-effort and is retried on return.
+            try{startForegroundService(service);transferServiceStarted=true;}catch(Exception ignored){}
+        }else{stopService(service);transferServiceStarted=false;}
+    }
     private AppLock appLock;
     private boolean awaitingDropbox=false, dropboxPaused=false;
     private volatile String activeAuthId="";
@@ -231,6 +245,7 @@ public class NotesHostActivity extends ComponentActivity {
         int bottom=Math.max(bars.bottom,keyboard.bottom);
         if(root.getPaddingLeft()!=bars.left||root.getPaddingTop()!=bars.top||root.getPaddingRight()!=bars.right||root.getPaddingBottom()!=bottom)
             root.setPadding(bars.left,bars.top,bars.right,bottom);
+        if(appLock!=null)appLock.setSystemInsets(bars.left,bars.top,bars.right,bars.bottom);
         // Ignore target insets during animation (see listener above); follow
         // actual interpolated overlap with a small hysteresis, not a timeout.
         int overlap=keyboard.bottom-bars.bottom;
@@ -359,8 +374,8 @@ public class NotesHostActivity extends ComponentActivity {
         }catch(DbxOAuthException e){boolean revoked=e.getDbxOAuthError()!=null&&DbxOAuthError.INVALID_GRANT.equals(e.getDbxOAuthError().getError());authError(id,revoked?"Reconnect Dropbox in Settings.":"Could not renew Dropbox access. Try syncing again.",revoked);}
         catch(Exception e){authError(id,"Could not renew Dropbox access. Check your connection and try again.",false);}});
     }
-    @Override protected void onPause(){super.onPause();if(appLock!=null)appLock.pause();if(web!=null){web.evaluateJavascript("window.mementoForeground?.(false)",null);web.onPause();}if(awaitingDropbox)dropboxPaused=true;}
-    @Override protected void onResume(){super.onResume();if(web!=null){web.onResume();sendSystemTheme();setNotebookForeground(appLock==null||!appLock.locked());}if(appLock!=null)appLock.resume();if(awaitingDropbox&&dropboxPaused){awaitingDropbox=false;dropboxPaused=false;String id=dropboxPendingId;dropboxPendingId="";DbxCredential d=Auth.getDbxCredential();if(d!=null)dropboxResult(id,d);else authError(id,"Dropbox authorization canceled or incomplete.",true);}}
+    @Override protected void onPause(){super.onPause();activityResumed=false;refreshTransferService();if(appLock!=null)appLock.pause();if(web!=null){web.evaluateJavascript("window.mementoForeground?.(false)",null);if(!syncTransfer)web.onPause();}if(awaitingDropbox)dropboxPaused=true;}
+    @Override protected void onResume(){super.onResume();activityResumed=true;refreshTransferService();if(updater!=null)updater.onForeground();if(web!=null){web.onResume();sendSystemTheme();setNotebookForeground(appLock==null||!appLock.locked());}if(appLock!=null)appLock.resume();if(awaitingDropbox&&dropboxPaused){awaitingDropbox=false;dropboxPaused=false;String id=dropboxPendingId;dropboxPendingId="";DbxCredential d=Auth.getDbxCredential();if(d!=null)dropboxResult(id,d);else authError(id,"Dropbox authorization canceled or incomplete.",true);}}
     private String color(String name,String fallback){if(Build.VERSION.SDK_INT<31)return fallback;int res=getResources().getIdentifier(name,"color","android");return res==0?fallback:String.format("#%06X",0xffffff&getColor(res));}
     private JSONObject palette(boolean dark)throws Exception{JSONObject p=new JSONObject();p.put("accent",color(dark?"system_accent1_200":"system_accent1_600",dark?"#b7d5a7":"#49653e"));p.put("tint",color(dark?"system_accent1_700":"system_accent1_100",dark?"#354b2d":"#dbe9d0"));p.put("on-tint",color(dark?"system_accent1_100":"system_accent1_900",dark?"#dbe9d0":"#172e12"));return p;}
     private String certificateSha1(){try{android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),Build.VERSION.SDK_INT>=28?android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES:android.content.pm.PackageManager.GET_SIGNATURES);android.content.pm.Signature[] signatures=Build.VERSION.SDK_INT>=28?info.signingInfo.getApkContentsSigners():info.signatures;byte[] digest=java.security.MessageDigest.getInstance("SHA-1").digest(signatures[0].toByteArray());StringBuilder out=new StringBuilder();for(byte b:digest){if(out.length()>0)out.append(':');out.append(String.format("%02X",b&255));}return out.toString();}catch(Exception e){return "";}}
@@ -402,7 +417,7 @@ public class NotesHostActivity extends ComponentActivity {
     protected void onNativeListHidden() {}
     protected void onNativeMenu(String payload) {}
     protected void onNativeMenuDismissed() {}
-    @Override protected void onStop(){if(appLock!=null)appLock.stop();if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();super.onStop();}
+    @Override protected void onStop(){if(appLock!=null)appLock.stop();if(noteVault!=null)noteVault.cancel();super.onStop();}
     private void noteUnlockResult(String request,String status,String secret){
         if(web==null||isDestroyed())return;
         try{JSONObject result=new JSONObject();result.put("request",request);result.put("status",status);if(secret!=null)result.put("secret",secret);
@@ -500,6 +515,9 @@ public class NotesHostActivity extends ComponentActivity {
         @JavascriptInterface public boolean appLocked(){return appLock!=null&&appLock.locked();}
         @JavascriptInterface public void setAppLock(boolean enabled){runOnUiThread(()->{if(appLock!=null)appLock.setEnabled(enabled);});}
 
+        @JavascriptInterface public void setSyncTransferActive(boolean active){
+            runOnUiThread(()->{if(isDestroyed())return;syncTransfer=active;refreshTransferService();if(!activityResumed&&web!=null){if(active)web.onResume();else web.onPause();}});
+        }
         @JavascriptInterface public void checkUpdateAvailability(){runOnUiThread(()->{if(updater!=null)updater.checkAvailability();});}
         @JavascriptInterface public void checkForUpdates(){runOnUiThread(()->{if(updater!=null)updater.check();});}
 
@@ -574,10 +592,21 @@ public class NotesHostActivity extends ComponentActivity {
             final String hex=background.length()==4?"#"+background.charAt(1)+background.charAt(1)+background.charAt(2)+background.charAt(2)+background.charAt(3)+background.charAt(3):background;
             runOnUiThread(()->{
                 if(isDestroyed())return;
-                int color=Color.parseColor(hex);systemBarBase=color;systemBarDark=dark;
-                web.setBackgroundColor(BuildConfig.NATIVE_LIST_PREVIEW?Color.TRANSPARENT:color);
-                if(appLock!=null)appLock.updateAppearance(color,dark);
-                refreshSystemBars();
+                int color=Color.parseColor(hex);final long generation=++appearanceGeneration;
+                Runnable apply=()->{
+                    if(isDestroyed()||web==null||generation!=appearanceGeneration)return;
+                    systemBarBase=color;systemBarDark=dark;
+                    web.setBackgroundColor(BuildConfig.NATIVE_LIST_PREVIEW?Color.TRANSPARENT:color);
+                    if(appLock!=null)appLock.updateAppearance(color,dark);
+                    refreshSystemBars();
+                };
+                // JS may have changed the theme but WebView has not drawn that
+                // update yet. Commit inset color and glyphs with its visual state.
+                if(web!=null&&startupRevealed&&activityResumed&&(appLock==null||!appLock.locked()))
+                    web.postVisualStateCallback(generation,new WebView.VisualStateCallback(){
+                        @Override public void onComplete(long requestId){apply.run();}
+                    });
+                else apply.run();
             });
         }
         @JavascriptInterface public void setSystemBarScrim(float opacity){
@@ -635,7 +664,7 @@ public class NotesHostActivity extends ComponentActivity {
         if(request==PICK_FILE&&fileCallback!=null){Uri[] uris=null;if(result==RESULT_OK&&data!=null){if(data.getClipData()!=null){int n=data.getClipData().getItemCount();uris=new Uri[n];for(int i=0;i<n;i++)uris[i]=data.getClipData().getItemAt(i).getUri();}else if(data.getData()!=null)uris=new Uri[]{data.getData()};}fileCallback.onReceiveValue(uris);fileCallback=null;}
         if(request==SAVE_FILE){Export export=pendingExport;pendingExport=null;if(export==null)return;if(result!=RESULT_OK||data==null||data.getData()==null){export.file.delete();return;}Uri destination=data.getData();executor.execute(()->{boolean ok=false;try(InputStream in=new FileInputStream(export.file);OutputStream out=getContentResolver().openOutputStream(destination,"w")){if(out==null)throw new IOException();byte[] buffer=new byte[64*1024];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);ok=true;}catch(Exception e){}finally{export.file.delete();}boolean success=ok;runOnUiThread(()->Toast.makeText(this,success?"File saved":"Could not save file",Toast.LENGTH_SHORT).show());});}
     }
-    @Override public void onBackPressed(){if(appLock!=null&&appLock.locked()){moveTaskToBack(true);return;}if(web!=null)web.evaluateJavascript("window.mementoBack&&window.mementoBack()",result->{if(!"true".equals(result))super.onBackPressed();});else super.onBackPressed();}
-    @Override public void onDestroy(){if(root!=null)root.removeCallbacks(startupTimeout);if(appLock!=null)appLock.destroy();if(updater!=null)updater.cancelDownload();if(noteVault!=null)noteVault.cancel();if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
+    @Override public void onBackPressed(){if(appLock!=null&&appLock.locked()){moveTaskToBack(true);return;}if(web!=null)web.evaluateJavascript("window.mementoBack&&window.mementoBack()",result->{if(!"true".equals(result)){if(updateTransfer||syncTransfer)moveTaskToBack(true);else super.onBackPressed();}});else super.onBackPressed();}
+    @Override public void onDestroy(){if(root!=null)root.removeCallbacks(startupTimeout);if(appLock!=null)appLock.destroy();if(updater!=null)updater.cancelDownload();syncTransfer=false;updateTransfer=false;refreshTransferService();if(noteVault!=null)noteVault.cancel();if(fileCallback!=null)fileCallback.onReceiveValue(null);for(Export e:exports.values())e.file.delete();exports.clear();executor.shutdownNow();if(web!=null){web.removeJavascriptInterface("MementoNative");web.destroy();web=null;}super.onDestroy();}
 }
 

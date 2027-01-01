@@ -59,7 +59,7 @@ s = replacement(s, '</main>', """  <div id="foldersDivider" class="pane-divider"
 </main>""")
 s = replacement(s, '<script type="module" src="./app.js"></script>', '<script type="module" src="./window-chrome.js"></script><script type="module" src="./app.js"></script>')
 s = replacement(s, '<div id="cloudSetup" class="muted"></div>', '<label id="desktopSecretLabel" hidden>Desktop client secret<input id="desktopGoogleSecret" type="password" autocomplete="off" spellcheck="false"></label><div id="cloudSetup" class="muted"></div>')
-s = replacement(s, 'Kotlin &amp; Jetpack Compose for native lists. Java for Android integration. HTML, CSS &amp; JavaScript for the editor and settings.', 'Rust &amp; Tauri 2 for Windows. SQLite for local notes. Shared HTML, CSS &amp; JavaScript editor.')
+# The current About text describes both platforms and includes the source link. Keep it shared.
 import json, re
 version = json.loads((desktop/'package.json').read_text())['version']
 s = re.sub(r'(id="(?:aboutVersion|whatsNewVersion)"[^>]*>Version )[^<]+', lambda m: m[1]+version, s)
@@ -126,6 +126,7 @@ s=segment(s,"async function downloadBlob(blob,name){","// Export a separate plai
 s=replacement(s,"else window.open(href,'_blank','noopener,noreferrer');","else desktop.open(href).catch(e=>toast(e.message));")
 s=replacement(s,"$('bugReport').onclick=e=>{\n if(nativeAvailable()&&window.MementoNative.reportBug){e.preventDefault();window.MementoNative.reportBug();return;}\n e.currentTarget.href='mailto:notepad.support@gmail.com?subject='+encodeURIComponent('Notepad – Bug report')+'&body='+encodeURIComponent('Version: '+installedVersion()+'\\nPlatform: Web\\n\\nDescribe the issue:\\n');\n};","$('bugReport').onclick=e=>{e.preventDefault();desktop.reportBug().catch(err=>toast(err.message));};")
 s=replacement(s,"$('developerWebsite').onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink('https://ykimran.github.io');}};","$('developerWebsite').onclick=e=>{e.preventDefault();desktop.open('https://ykimran.github.io').catch(e=>toast(e.message));};")
+s=replacement(s,"for(const id of ['notepadWebsite','privacyWebsite','sourceWebsite'])$(id).onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink(e.currentTarget.href);}};","for(const id of ['notepadWebsite','privacyWebsite','sourceWebsite'])$(id).onclick=e=>{e.preventDefault();desktop.open(e.currentTarget.href).catch(err=>toast(err.message));};")
 # Use native Windows Hello for encrypted notes, retaining Android's shared recovery format.
 s=replacement(s,"cloudWrite,cloudWriteRecovery,","cloudWrite,cloudWriteRecovery,cloudWriteDesktopNoteRecovery,")
 s=segment(s,"// Android biometrics authenticate the portable encrypted note key.","async function accountRecovery(note){",'''// Windows Hello authenticates the portable encrypted note key.

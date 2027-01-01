@@ -1,7 +1,7 @@
 {
-  "tag": "v0.35.0",
-  "title": "Notepad v0.35",
-  "version_code": 41,
+  "tag": "v0.36.0",
+  "title": "Notepad v0.36",
+  "version_code": 42,
   "attempt": 1,
-  "notes": "- Appearance: the System / Light / Dark selector keeps its accent and readable labels while pressed and while the selection slides, across all palettes.\n- Android: cleaner neutral circular PIN keys, larger optically centered digits, more spacing, flat surfaces and subtle accent ripple feedback.\n- Android: synchronized 230 ms fingerprint / PIN morph with a shared moving fingerprint icon, in both directions when the in-app fingerprint screen is available.\n- Android: dismiss the app lock immediately after successful PIN verification, avoid redundant preference writes and automatically verify a completed PIN in authentication dialogs. PIN derivation and lockout protections are unchanged.\n- Android: PIN setup and confirmation dialogs keep their action buttons visible, with a scrollable keypad area on shorter screens.\n\nInstall over the existing version. Keep a backup before updating."
+  "notes": "- Android: update downloads keep running when you switch apps, with a transfer notification. Interrupted downloads retry when Notepad is reopened; verified APKs install only when the app is visible.\n- Android: active cloud sync can finish in the background and resume an interrupted same-account sync on return. Protected-note and account checks remain in place.\n- Android: PIN lock screen respects system insets and adapts to shorter screens. PIN verification and confirmation submit automatically, without the redundant tick button. The initial 4- or 6-digit setup still has Continue.\n- Android: status bar and navigation bar appearance follow the WebView compositor rather than switching ahead of the theme.\n- Android and Windows: provide a real editable line and caret after inline images, including existing notes, pasted images and undo/redo. Tapping the blank area below the image focuses the editor.\n\nInstall over the existing version. Keep a backup before updating."
 }

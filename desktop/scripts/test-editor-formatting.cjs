@@ -274,6 +274,35 @@ async function exercise(browser,platform){
   assert.ok(await body.locator('input[type=checkbox]').count()>=2);
   // Open a real attached image, then zoom/pan without changing saved attachment dimensions.
   const photoData=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=300;c.height=220;const ctx=c.getContext('2d');ctx.fillStyle='#245';ctx.fillRect(0,0,300,220);ctx.fillStyle='#fb8';ctx.fillRect(45,35,130,100);return c.toDataURL('image/png').split(',')[1];});
+  // Inline image: test the real file picker, click below the photo (not within
+  // the narrow generated paragraph), type and save/reopen. Also cover older
+  // wrapped images ending in whitespace and a top-level BR.
+  await setBody('<div>Before image</div>');await select('Before image',12,12);
+  if(mobile)await page.evaluate(()=>window.mementoKeyboardChanged(true));
+  await press('image');
+  await page.locator('#attachment').setInputFiles({name:'inline.png',mimeType:'image/png',buffer:Buffer.from(photoData,'base64')});
+  await body.locator('img').waitFor();
+  await page.waitForFunction(()=>document.querySelector('#body img').naturalWidth===300);
+  await page.keyboard.insertText('After insertion');
+  assert.ok((await body.innerText()).includes('After insertion'),'can type immediately after inserting');
+  await page.locator('#done').click();
+  await page.locator('#notes .note-open').filter({hasText:'Formatting regression'}).click();
+  assert.ok((await body.innerText()).includes('After insertion'),'text after photo survives reload');
+  await setBody('<div><strong><img src="data:image/png;base64,'+photoData+'"></strong> </div><br>');
+  await page.locator('#done').click();
+  await page.locator('#notes .note-open').filter({hasText:'Formatting regression'}).click();
+  await page.waitForFunction(()=>document.querySelector('#body img').naturalWidth===300);
+  const imageBox=await body.locator('img').boundingBox(),contentBox=await page.locator('#noteContent').boundingBox(),scrollBox=await page.locator('#noteScroll').boundingBox();
+  const point={x:contentBox.x+8,y:Math.min(scrollBox.y+scrollBox.height-4,imageBox.y+imageBox.height+35)};
+  assert.ok(point.y>imageBox.y+imageBox.height,'space below inline image is visible');
+  if(mobile)await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
+  await page.keyboard.insertText('Below old image');
+  assert.ok((await body.innerText()).includes('Below old image'),'tap below legacy photo gives editable caret');
+  assert.equal(await body.locator('img').count(),1,'legacy image is preserved');
+  await page.locator('#done').click();
+  await page.locator('#notes .note-open').filter({hasText:'Formatting regression'}).click();
+  assert.ok((await body.innerText()).includes('Below old image'),'legacy photo text saved');
+  console.log('PASS '+platform+' inline image insertion, blank-area caret, older markup and save/reopen');
   await page.locator('#attachment').setInputFiles({name:'preview-zoom.png',mimeType:'image/png',buffer:Buffer.from(photoData,'base64')});
   await page.locator('.photo-open').click();
   await page.locator('#photoViewer').waitFor({state:'visible'});

@@ -11,5 +11,5 @@ assert.match(css,/transition:transform var\(--motion-page\) var\(--motion-soft\)
 assert.match(desktop,/transition:grid-template-columns var\(--motion-page\) var\(--motion-soft\)/);
 assert.match(html,/Developed by <a id="developerWebsite"[^>]*href="https:\/\/ykimran\.github\.io\/"[^>]*>Imran Yakub<\/a>/);
 assert.match(html,/id="notepadWebsite"[^>]*href="https:\/\/ykimran\.github\.io\/notepad\/"/);
-assert.match(app,/\['notepadWebsite','privacyWebsite'\]/);
+assert.match(app,/\['notepadWebsite','privacyWebsite','sourceWebsite'\]/);
 console.log('PASS consistent soft-stop motion, Android-only horizontal Settings stack and About links');

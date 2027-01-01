@@ -26,19 +26,26 @@ final class AppUpdater {
     private static final String DOWNLOAD="https://github.com/ykimran/Notepad/releases/download/";
     private static final long MAX_APK=100L*1024*1024;
     private static final int MAX_ATTEMPTS=3;
+    private static final Object TRANSFER_LOCK=new Object();
     private static final class PermanentDownloadError extends IOException{PermanentDownloadError(String message){super(message);}}
     private final NotesHostActivity activity;
     private volatile Thread worker;
     private volatile HttpsURLConnection connection;
     private volatile boolean cancelled;
     private File verified;
-    private boolean awaitingPermission,checkingOnly,manualRequested;
-    AppUpdater(NotesHostActivity activity){this.activity=activity;}
+    private boolean awaitingPermission,checkingOnly,manualRequested,installAfterPermission;
+    private volatile String lastStatus="";
+    private volatile boolean lastBusy,launchInstaller;
+    private final android.content.SharedPreferences pending;
+    private static final String PENDING="download-pending";
+    AppUpdater(NotesHostActivity activity){this.activity=activity;pending=activity.getSharedPreferences("notepad.updater",0);}
     private void status(String message,boolean busy){
+        lastStatus=message;lastBusy=busy;
         activity.runOnUiThread(()->activity.updateStatus(message,busy));
     }
     void checkAvailability(){
         if(worker!=null||awaitingPermission)return;
+        if(pending.getBoolean(PENDING,false)){check(false);return;}
         cancelled=false;checkingOnly=true;
         worker=new Thread(()->{
             String version=null;
@@ -55,11 +62,19 @@ final class AppUpdater {
             }
         },"notepad-update-availability");worker.start();
     }
-    void check(){
+    void onForeground(){
+        if(!lastStatus.isEmpty())activity.updateStatus(lastStatus,lastBusy);
+        if(installAfterPermission){installAfterPermission=false;if(activity.canInstallUpdate()&&verified!=null&&verified.isFile())requestInstall(verified);return;}
+        if(!lastBusy&&worker==null&&!awaitingPermission&&activity.canInstallUpdate()&&pending.getBoolean(PENDING,false)&&!lastStatus.isEmpty())check(false);
+    }
+    void check(){check(true);}
+    private void check(boolean installWhenReady){
         if(awaitingPermission)return;
         if(worker!=null){if(checkingOnly)manualRequested=true;return;}
-        cancelled=false;
-        worker=new Thread(this::run,"notepad-manual-update");
+        cancelled=false;launchInstaller=installWhenReady;
+        pending.edit().putBoolean(PENDING,true).apply();
+        activity.updateTransferActive(true);
+        worker=new Thread(()->{synchronized(TRANSFER_LOCK){run();}},"notepad-manual-update");
         status("Checking for updates…",true);worker.start();
     }
     void cancelDownload(){
@@ -157,24 +172,29 @@ final class AppUpdater {
     private void run(){
         File part=null;
         try{
+            active();
             if(verified==null)verified=new File(new File(activity.getCacheDir(),"updates"),"Notepad-update.apk");
             if(verified.isFile()){
                 try{verify(verified,null);finishDownload(verified);return;}catch(Exception e){verified.delete();verified=null;}
             }
             Release update=retry(this::latest,"Retrying update check…");active();
-            if(update==null){status("You're up to date (v"+BuildConfig.VERSION_NAME+").",false);return;}
+            if(update==null){pending.edit().remove(PENDING).apply();status("You're up to date (v"+BuildConfig.VERSION_NAME+").",false);return;}
             status("Downloading v"+update.version+"…",true);
             File dir=new File(activity.getCacheDir(),"updates");if(!dir.exists()&&!dir.mkdirs())throw new IOException("Could not create update folder");
             // Retain only one staged package, and never use a user-controlled path.
             part=new File(dir,"update-part.apk");if(part.exists())part.delete();
             final File partial=part;
             retry(()->{downloadOnce(update,partial);return null;},"Retrying download…");
-            status("Verifying APK…",true);verify(part,update);active();
+            status("Verifying APK…",true);try{verify(part,update);}catch(Exception invalid){pending.edit().remove(PENDING).apply();throw invalid;}active();
             File apk=new File(dir,"Notepad-update.apk");if(apk.exists()&&!apk.delete())throw new IOException("Could not replace old update");
             if(!part.renameTo(apk))throw new IOException("Could not prepare update");part=null;verified=apk;finishDownload(apk);
         }catch(Exception e){
-            status(cancelled?"Update canceled. Tap to retry.":"Update failed: "+(e.getMessage()==null?"Try again.":e.getMessage())+" Tap to retry.",false);
-        }finally{if(part!=null)part.delete();connection=null;worker=null;}
+            if(e instanceof PermanentDownloadError||e instanceof javax.net.ssl.SSLException)pending.edit().remove(PENDING).apply();
+            status(cancelled?"Update paused. Tap to retry.":"Update failed: "+(e.getMessage()==null?"Try again.":e.getMessage())+" Tap to retry.",false);
+        }finally{
+            if(part!=null)part.delete();connection=null;
+            activity.runOnUiThread(()->{worker=null;activity.updateTransferActive(false);});
+        }
     }
     private void downloadOnce(Release update,File part)throws Exception{
         // Reopen the original official asset URL; never reuse an expiring
@@ -196,7 +216,8 @@ final class AppUpdater {
     }
     private void finishDownload(File apk){
         activity.runOnUiThread(()->{
-            if(cancelled||activity.isFinishing()||activity.isDestroyed()){status("Update ready. Tap to install.",false);return;}
+            pending.edit().remove(PENDING).apply();
+            if(cancelled||!launchInstaller||!activity.canInstallUpdate()){status("Update ready. Tap to install.",false);return;}
             status("Update ready to install.",false);requestInstall(apk);
         });
     }
@@ -241,8 +262,10 @@ final class AppUpdater {
     }
     void permissionResult(){
         if(!awaitingPermission)return;awaitingPermission=false;
-        if(activity.getPackageManager().canRequestPackageInstalls()&&verified!=null&&verified.isFile())requestInstall(verified);
-        else status("Installation permission not granted. Tap to retry.",false);
+        if(activity.getPackageManager().canRequestPackageInstalls()&&verified!=null&&verified.isFile()){
+            if(activity.canInstallUpdate())requestInstall(verified);
+            else{installAfterPermission=true;status("Update ready. Tap to install.",false);}
+        }else status("Installation permission not granted. Tap to retry.",false);
     }
 }
 

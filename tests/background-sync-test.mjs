@@ -32,7 +32,7 @@ a=scenario();pending=a.ctx.sync();await a.ready();a.background();a.disconnect();
 assert.equal(a.writes.length,0,'account change still cancels an inflight transaction');
 assert.equal(a.ctx.syncFailed,false);assert.equal(a.status.at(-1),undefined,'no stale error on a new account');
 assert.match(app,/if\(pollTimer\|\|!state\?\.prefs\.autoSync\|\|!foreground\(\)/);
-assert.match(app,/if\(!state\?\.prefs\.autoSync\|\|!foreground\(\)/);
+assert.match(app,/if\(!state\|\|!foreground\(\)\|\|!canSync\(\)\|\|\(!state\.prefs\.autoSync&&!interruptedAndroidSync\(\)\)\)/);
 assert.doesNotMatch(app,/Sync paused while app is in background/);
 console.log('PASS active sync finishes after backgrounding; new work remains foreground-only and stale accounts cannot upload');
 

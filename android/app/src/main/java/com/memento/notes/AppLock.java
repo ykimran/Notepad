@@ -46,7 +46,8 @@ final class AppLock {
     private final NotesHostActivity host;
     private final SharedPreferences prefs;
     private final FrameLayout contents;
-    private final LinearLayout cover;
+    private final LinearLayout cover,coverContent;
+    private final ScrollView coverScroll;
     private final TextView title, description;
     private final Button unlock, devicePin;
     private final AppPin pin;
@@ -75,20 +76,24 @@ final class AppLock {
         this.host=host;this.contents=contents;
         prefs=host.getSharedPreferences("notepad.app-lock", Context.MODE_PRIVATE);pin=new AppPin(prefs);
         cover=new LinearLayout(host);cover.setOrientation(LinearLayout.VERTICAL);
-        cover.setGravity(Gravity.CENTER);cover.setPadding(dp(24),dp(24),dp(24),dp(24));
+        cover.setGravity(Gravity.CENTER);cover.setPadding(dp(16),dp(12),dp(16),dp(12));
         cover.setClickable(true);cover.setFocusable(true);
+        coverScroll=new ScrollView(host);coverScroll.setFillViewport(true);coverScroll.setClipToPadding(false);
+        coverContent=new LinearLayout(host);coverContent.setOrientation(LinearLayout.VERTICAL);coverContent.setGravity(Gravity.CENTER);
+        coverScroll.addView(coverContent,new ScrollView.LayoutParams(-1,-2));
+        cover.addView(coverScroll,new LinearLayout.LayoutParams(-1,-1));
         icon=new ImageView(host);icon.setImageResource(R.drawable.lucide_lock);
-        cover.addView(icon,new LinearLayout.LayoutParams(dp(56),dp(56)));
+        coverContent.addView(icon,new LinearLayout.LayoutParams(dp(56),dp(56)));
         icon.setContentDescription("Retry fingerprint");icon.setOnClickListener(v->requestUnlock());
         title=new TextView(host);title.setText("Notepad locked");title.setTextSize(24);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        title.setGravity(Gravity.CENTER);cover.addView(title,new LinearLayout.LayoutParams(-1,-2));
+        title.setGravity(Gravity.CENTER);coverContent.addView(title,new LinearLayout.LayoutParams(-1,-2));
         description=new TextView(host);description.setText("Unlock with your device security");description.setTextSize(15);description.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams textParams=new LinearLayout.LayoutParams(-1,-2);textParams.topMargin=dp(10);cover.addView(description,textParams);
+        LinearLayout.LayoutParams textParams=new LinearLayout.LayoutParams(-1,-2);textParams.topMargin=dp(10);coverContent.addView(description,textParams);
         unlock=new Button(host);unlock.setText("Unlock");unlock.setAllCaps(false);
-        LinearLayout.LayoutParams buttonParams=new LinearLayout.LayoutParams(dp(172),dp(48));buttonParams.topMargin=dp(24);cover.addView(unlock,buttonParams);
+        LinearLayout.LayoutParams buttonParams=new LinearLayout.LayoutParams(dp(172),dp(48));buttonParams.topMargin=dp(24);coverContent.addView(unlock,buttonParams);
         unlock.setOnClickListener(v->requestUnlock());
         devicePin=new Button(host);devicePin.setText("Use PIN");devicePin.setAllCaps(false);
-        LinearLayout.LayoutParams pinParams=new LinearLayout.LayoutParams(dp(210),dp(48));pinParams.topMargin=dp(24);cover.addView(devicePin,pinParams);
+        LinearLayout.LayoutParams pinParams=new LinearLayout.LayoutParams(dp(210),dp(48));pinParams.topMargin=dp(24);coverContent.addView(devicePin,pinParams);
         devicePin.setOnClickListener(v->useDevicePin());
         keypad=new LinearLayout(host);keypad.setOrientation(LinearLayout.VERTICAL);keypad.setGravity(Gravity.CENTER);
         pinDots=new TextView(host);pinDots.setTextSize(23);pinDots.setGravity(Gravity.CENTER);keypad.addView(pinDots,new LinearLayout.LayoutParams(-1,dp(45)));
@@ -97,12 +102,36 @@ final class AppLock {
             else if("delete".equals(digit)){if(!pinChecking&&pinEntry.length()>0){pinEntry.setCharAt(pinEntry.length()-1,'\0');pinEntry.setLength(pinEntry.length()-1);}renderPinDots();}
             else enterPinDigit(digit);
         });
-        cover.addView(keypad,new LinearLayout.LayoutParams(-1,-2));keypad.setVisibility(View.GONE);
+        coverContent.addView(keypad,new LinearLayout.LayoutParams(-1,-2));keypad.setVisibility(View.GONE);
+        coverScroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            if(r-l!=or-ol||b-t!=ob-ot)resizeCoverKeys();
+        });
         setFont("google-sans");
         shell.addView(cover,new FrameLayout.LayoutParams(-1,-1));
         updateAppearance(Color.rgb(245,246,243),false);
         cover.setVisibility(View.GONE);setRecentsPrivacy();
         if(enabled())lock();
+    }
+    void setSystemInsets(int left,int top,int right,int bottom){
+        int l=left+dp(16),t=top+dp(12),r=right+dp(16),b=bottom+dp(12);
+        if(cover.getPaddingLeft()!=l||cover.getPaddingTop()!=t||cover.getPaddingRight()!=r||cover.getPaddingBottom()!=b)
+            cover.setPadding(l,t,r,b);
+    }
+    private void resizeCoverKeys(){
+        if(coverScroll.getHeight()<=0)return;
+        int height=coverScroll.getHeight()-title.getMeasuredHeight()-description.getMeasuredHeight()-dp(10+45+40);
+        int max=Math.min(dp(60),Math.min((coverScroll.getWidth()-dp(36))/3,height/4));
+        int size=Math.max(dp(44),max);
+        for(int r=1;r<keypad.getChildCount();r++){
+            if(!(keypad.getChildAt(r) instanceof LinearLayout))continue;
+            LinearLayout line=(LinearLayout)keypad.getChildAt(r);
+            for(int c=0;c<line.getChildCount();c++){
+                View key=line.getChildAt(c);LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)key.getLayoutParams();
+                if(lp.width==size&&lp.height==size)continue;
+                lp.width=size;lp.height=size;key.setLayoutParams(lp);
+                if(key instanceof ImageView){int pad=Math.max(0,(size-dp(26))/2);key.setPadding(pad,pad,pad,pad);}
+            }
+        }
     }
     private int dp(int n){return Math.round(n*host.getResources().getDisplayMetrics().density);}
     boolean enabled(){return prefs.getBoolean("enabled",false);}
@@ -178,7 +207,7 @@ final class AppLock {
         Rect startGlyph=shared?glyphBounds(from):null;
         Rect startTitle=motion?boundsInCover(title):null,startDescription=motion?boundsInCover(description):null;
         Rect startControl=motion?boundsInCover(opening?devicePin:keypad):null;
-        keypadOpen=opening;keypad.setVisibility(opening?View.VISIBLE:View.GONE);updateLockPrompt();
+        keypadOpen=opening;keypad.setVisibility(opening?View.VISIBLE:View.GONE);updateLockPrompt();if(opening)resizeCoverKeys();else coverScroll.scrollTo(0,0);
         if(!motion)return;
         if(shared){icon.setImageAlpha(0);fingerprintKey.setImageAlpha(0);}
         pendingKeypadLayout=new ViewTreeObserver.OnPreDrawListener(){
@@ -341,7 +370,7 @@ final class AppLock {
             pad.setOrientation(LinearLayout.VERTICAL);pad.setGravity(Gravity.CENTER);body.addView(pad,new LinearLayout.LayoutParams(-1,-2));
             addPinKeys(pad,false,this::press);
             ScrollView scroll=new ScrollView(host);scroll.setFillViewport(false);scroll.setClipToPadding(false);scroll.addView(body);
-            panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2,1f));
+            panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
             LinearLayout actions=new LinearLayout(host);actions.setGravity(Gravity.CENTER);panel.addView(actions,new LinearLayout.LayoutParams(-1,-2));
             cancel.setText("Cancel");next.setText("Continue");
             for(Button button:new Button[]{cancel,next}){
@@ -371,8 +400,11 @@ final class AppLock {
                 int available=frame.width()>0?frame.width():host.getResources().getDisplayMetrics().widthPixels;
                 int maxHeight=frame.height()>0?frame.height():host.getResources().getDisplayMetrics().heightPixels;
                 int width=Math.min(dp(360),available-dp(28));
-                panel.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
-                w.setLayout(width,Math.min(panel.getMeasuredHeight(),Math.max(dp(130),maxHeight-dp(24))));
+                // A bounded window and a zero-height weighted scrolling body
+                // give the action row real space, even on short displays.
+                body.measure(View.MeasureSpec.makeMeasureSpec(Math.max(dp(100),width-dp(40)),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+                int desired=body.getMeasuredHeight()+dp(40+58);
+                w.setLayout(width,Math.min(desired,Math.max(dp(130),maxHeight-dp(24))));
             }
         }
         int limit(){return !setup?pin.length():first==null?6:first.length;}
@@ -380,10 +412,10 @@ final class AppLock {
             heading.setText(!setup?"Enter Notepad PIN":first==null?"Set Notepad PIN":"Confirm your PIN");
             hint.setText(!setup?"Enter your Notepad PIN to continue.":first==null?"Choose a 4 or 6 digit PIN.":"Enter the same PIN again.");
             next.setText(!setup?"Unlock":first==null?"Continue":"Set PIN");
-            if(!setup||first!=null){
-                android.graphics.drawable.Drawable check=host.getDrawable(R.drawable.lucide_check);
-                if(check!=null){check=check.mutate();check.setTint(onAccent());check.setBounds(0,0,dp(18),dp(18));next.setCompoundDrawables(check,null,null,null);next.setCompoundDrawablePadding(dp(5));}
-            }else next.setCompoundDrawables(null,null,null,null);
+            // Only the initial setup needs a Continue button (4 or 6 digits).
+            // A known-length PIN verifies automatically, including confirmation.
+            next.setCompoundDrawables(null,null,null,null);
+            next.setVisibility(setup&&first==null?View.VISIBLE:View.GONE);
             drawDots();
         }
         void drawDots(){
@@ -399,7 +431,7 @@ final class AppLock {
             if("delete".equals(digit)){if(entry.length()>0){entry.setCharAt(entry.length()-1,'\0');entry.setLength(entry.length()-1);}}
             else if(entry.length()<limit())entry.append(digit);
             drawDots();
-            if(!setup&&entry.length()==limit())submit();
+            if((!setup||first!=null)&&entry.length()==limit())submit();
         }
         void submit(){
             if(busy||!next.isEnabled())return;

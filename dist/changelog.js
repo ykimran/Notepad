@@ -2,6 +2,17 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.36",
+  "date": "2027-01-02",
+  "notes": [
+    "Android: update downloads keep running when you switch apps, with a transfer notification. Interrupted downloads retry when Notepad is reopened; verified APKs install only when the app is visible.",
+    "Android: active cloud sync can finish in the background and resume an interrupted same-account sync on return. Protected-note and account checks remain in place.",
+    "Android: PIN lock screen respects system insets and adapts to shorter screens. PIN verification and confirmation submit automatically, without the redundant tick button. The initial 4- or 6-digit setup still has Continue.",
+    "Android: status bar and navigation bar appearance follow the WebView compositor rather than switching ahead of the theme.",
+    "Android and Windows: provide a real editable line and caret after inline images, including existing notes, pasted images and undo/redo. Tapping the blank area below the image focuses the editor."
+  ]
+},
+{
   "tag": "v0.35",
   "date": "2027-01-01",
   "notes": [
@@ -469,6 +480,12 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.36.0':[
+  {icon:'cloud',title:'Keep transfers running',description:'Downloads and active cloud sync can finish when you switch to another app.'},
+  {icon:'lock',title:'PIN keypad fits the screen',description:'No redundant confirmation button; enter the correct PIN to unlock.'},
+  {icon:'palette',title:'Synchronized theme',description:'The status bar follows the theme frame.'},
+  {icon:'image',title:'Keep writing after photos',description:'Tap below an inline photo and continue writing in a real paragraph.'}
+ ],
  '0.35.0':[
   {icon:'lock',title:'Cleaner PIN keypad',description:'Neutral circular keys, bigger digits, more room and a faster fingerprint-to-PIN morph.'},
   {icon:'lock',title:'Faster unlock',description:'Unlock as soon as your PIN is verified, with existing security protections intact.'},

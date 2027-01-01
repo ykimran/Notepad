@@ -676,11 +676,11 @@ function insertEditableImage(data,name,insertion=null,width){
  const block=(r.startContainer.nodeType===1?r.startContainer:r.startContainer.parentElement)?.closest('p,div,h1,h2,h3');
  if(block&&block!==editor&&editor.contains(block)&&!block.closest('table,li,[data-callout]')){
   const tail=document.createRange();tail.selectNodeContents(block);tail.setStart(r.startContainer,r.startOffset);const trailing=tail.extractContents();
-  if(trailing.childNodes.length){after.replaceChildren(trailing);if(!after.childNodes.length)after.append(el('br'));}
+  if(trailing.childNodes.length){after.replaceChildren(trailing);if(!after.textContent.trim()&&!after.querySelector('br,img,input,hr,table,details'))after.append(el('br'));}
   block.after(line,after);
  }else if(r.startContainer===editor){r.insertNode(after);after.before(line);}
- else{r.insertNode(img);img.after(el('br'));const caret=document.createRange();caret.setStartAfter(img.nextSibling);caret.collapse(true);editor.focus();getSelection().removeAllRanges();getSelection().addRange(caret);range=caret.cloneRange();readDraft();return caret;}
- focusAt(after);readDraft();return getSelection().getRangeAt(0).cloneRange();
+ else{r.insertNode(img);const br=el('br');img.after(br);if(!br.nextSibling||br.nextSibling.nodeType===3&&!br.nextSibling.data)br.after(el('br'));const caret=document.createRange();caret.setStartAfter(br);caret.collapse(true);editor.onfocus=null;editor.focus();getSelection().removeAllRanges();getSelection().addRange(caret);range=caret.cloneRange();readDraft();return caret;}
+ editor.onfocus=null;focusAt(after);after.scrollIntoView({block:"nearest"});readDraft();return getSelection().getRangeAt(0).cloneRange();
 }
 function renderAttachments(){
  const out=$('attachments');out.replaceChildren();$('editing').classList.toggle('has-photos',!!draft?.attachments.some(a=>a.type.startsWith('image/')));
@@ -926,10 +926,38 @@ function openConflict(id){
  dialog.addEventListener('close',()=>{manualBody.replaceChildren();versions.replaceChildren();},{once:true});
  dialog.dataset.noteId=id;dialog.showModal();
 }
+// Keep a real editable line after a final image, including imported notes
+// with nested formatting, a bare image, or trailing whitespace.
 function ensureImageTail(){
- const last=editor.lastElementChild;if(!last||!(last.matches('img')||last.matches('p,div')&&last.lastElementChild?.matches('img')&&!last.lastChild?.textContent?.trim())||editor.lastChild!==last)return;
- const line=el('div');line.append(el('br'));editor.append(line);
+ let last=editor.lastElementChild;if(!last)return null;
+ while(last?.matches('br'))last=last.previousElementSibling;if(!last)return null;
+ if(last.matches('div,p')&&!last.textContent.trim()&&!last.querySelector('img,input,table,hr,details,blockquote')&&last.querySelector('br'))return last;
+ const trailing=Array.from(editor.childNodes).slice(Array.from(editor.childNodes).indexOf(last)+1);
+ if(trailing.some(n=>n.textContent.trim()))return null;
+ let node=last;
+ while(node&&!node.matches('img')){
+  if(node.matches('table,ul,ol,li,pre,[data-callout]'))return null;
+  node=[...node.childNodes].reverse().find(n=>n.nodeType===1&&!n.matches('br')||n.nodeType===3&&n.data.trim());
+  if(!node||node.nodeType!==1)return null;
+ }
+ if(!node?.matches('img'))return null;
+ const line=el('div');line.append(el('br'));editor.append(line);return line;
 }
+function focusImageTail(){
+ if(!draft||draft.trashed||!editor.querySelector('img'))return false;
+ const line=ensureImageTail();if(!line)return false;
+ editor.onfocus=null;focusAt(line);line.scrollIntoView({block:'nearest'});return true;
+}
+// The empty space beneath a photo used to be outside the contenteditable.
+// A tap there must place the real caret after the photo, not just dismiss it.
+$('noteContent').addEventListener('click',e=>{
+ if(!draft||draft.trashed||e.target.closest('img,button,a,input,table,#attachments,#title'))return;
+ const img=[...editor.querySelectorAll('img')].at(-1);
+ if(!img||e.clientY<img.getBoundingClientRect().bottom)return;
+ const tail=editor.lastElementChild;
+ if(e.target===$('noteContent')||e.target===editor||e.target===tail&&tail.matches('div,p')&&!tail.textContent.trim()&&!tail.querySelector('img'))
+  focusImageTail();
+});
 function showEditor(n,value,session=null){
  clearEditor();selected={id:n.id,rev:n.rev,clock:n.clock,created:n.created};draft=structuredClone(value);unlocked=session;dirty=false;
  $('editing').hidden=false;$('emptyEditor').hidden=true;$('tools').hidden=draft.trashed;$('editorMenu').disabled=false;$('done').disabled=false;
@@ -1133,7 +1161,7 @@ function applyHistory(direction){
  const titleChanged=next.title!==draft.title,bodyChanged=next.body!==draft.body;
  draft.title=next.title;draft.body=next.body;draft.attachments=[...next.attachments];
  if(titleChanged)$('title').value=next.title;
- if(bodyChanged){hideInlineResize();range=null;setActiveCell(null);editor.innerHTML=next.body;refreshTableLayout();refreshEmbeds();if(document.activeElement===editor)focusAt(editor,true);}
+ if(bodyChanged){hideInlineResize();range=null;setActiveCell(null);editor.innerHTML=next.body;ensureImageTail();refreshTableLayout();refreshEmbeds();if(document.activeElement===editor)focusAt(editor,true);}
  if(bodyChanged)updateNoteStats();if(attachmentsChanged)renderAttachments();updateHistoryButtons();updateToolbarActive();queueEdit();
 }
 function commitDraft(){
@@ -1593,6 +1621,15 @@ editor.addEventListener('blur',()=>{softEnter=false;markdownUndo=null;pendingMar
 const markdownEnterTypes=['insertParagraph','insertLineBreak'];
 editor.addEventListener('beforeinput',e=>{
  pendingMarkdownEnter=null;if(e.isComposing)return;
+ if(e.inputType?.startsWith('insert')&&e.inputType!=='insertFromPaste'){
+  const sel=getSelection(),node=sel?.anchorNode;
+  if(sel?.isCollapsed&&node?.nodeType===1&&editor.contains(node)){
+   const before=node.childNodes[sel.anchorOffset-1];
+   if(before?.nodeType===1&&before.matches('img')&&before===Array.from(editor.querySelectorAll('img')).at(-1)){
+    const tail=ensureImageTail();if(tail){editor.onfocus=null;focusAt(tail);}
+   }
+  }
+ }
  if(e.cancelable&&e.inputType==='deleteContentBackward'&&undoMarkdownShortcut()){e.preventDefault();return;}
  markdownUndo=null;
  if(softEnter||!markdownEnterTypes.includes(e.inputType))return;
@@ -2115,7 +2152,7 @@ function renderChangelog(){
  renderedChangelogVersion=version;
 }
 let startupReady=false;
-function installedVersion(){return nativeConfig().version||'0.35.0';}
+function installedVersion(){return nativeConfig().version||'0.36.0';}
 function showWhatsNew(){
  if(!state||$('whatsNewDialog').open)return;
  $('whatsNewVersion').textContent='Version '+installedVersion();renderWhatsNew(installedVersion());$('whatsNewDialog').showModal();
@@ -2298,7 +2335,7 @@ $('bugReport').onclick=e=>{
  if(nativeAvailable()&&window.MementoNative.reportBug){e.preventDefault();window.MementoNative.reportBug();return;}
  e.currentTarget.href='mailto:notepad.support@gmail.com?subject='+encodeURIComponent('Notepad – Bug report')+'&body='+encodeURIComponent('Version: '+installedVersion()+'\nPlatform: Web\n\nDescribe the issue:\n');
 };
-function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.35.0');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('fingerprintPreference').hidden=$('biometricExperiments').hidden=typeof window.MementoNative.customFingerprintEnabled!=='function';if(!$('biometricExperiments').hidden){$('customFingerprintToggle').value=window.MementoNative.customFingerprintEnabled()?'custom':'system';$('biometricPrewarmToggle').checked=window.MementoNative.biometricPrewarmEnabled();}$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('checkUpdate').hidden=false;}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('noteStatsMode').value=noteStatsMode();$('markdownToggle').checked=p.markdownShortcuts!==false;$('listContinueToggle').checked=p.continueLists!==false;$('cursorMode').value=p.cursorMode||'last';refreshBackupSettings();$('notePreview').value=p.preview==='none'?'none':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').querySelector('option[value=dropbox]').disabled=p.provider!=='dropbox';$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;settingsContent.scrollTop=0;if(settingsHome){openSettingsPage('');settingsHome.querySelector('.settings-content').scrollTop=0;settings.showModal();}else{settings.showModal();openSettingsPage('');}}}
+function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.36.0');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('fingerprintPreference').hidden=$('biometricExperiments').hidden=typeof window.MementoNative.customFingerprintEnabled!=='function';if(!$('biometricExperiments').hidden){$('customFingerprintToggle').value=window.MementoNative.customFingerprintEnabled()?'custom':'system';$('biometricPrewarmToggle').checked=window.MementoNative.biometricPrewarmEnabled();}$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('checkUpdate').hidden=false;}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('noteStatsMode').value=noteStatsMode();$('markdownToggle').checked=p.markdownShortcuts!==false;$('listContinueToggle').checked=p.continueLists!==false;$('cursorMode').value=p.cursorMode||'last';refreshBackupSettings();$('notePreview').value=p.preview==='none'?'none':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').querySelector('option[value=dropbox]').disabled=p.provider!=='dropbox';$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;settingsContent.scrollTop=0;if(settingsHome){openSettingsPage('');settingsHome.querySelector('.settings-content').scrollTop=0;settings.showModal();}else{settings.showModal();openSettingsPage('');}}}
 window.mementoAppLockStatus=(enabled,message)=>{$('appLockToggle').checked=!!enabled;$('appLockToggle').disabled=false;$('appLockTiming').hidden=!enabled;$('appLockDelay').disabled=false;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';$('appLockStatus').textContent=message||'Require device authentication when opening Notepad.';renderSettingsChoices();};
 $('customFingerprintToggle').onchange=()=>window.MementoNative?.setCustomFingerprint?.($('customFingerprintToggle').value==='custom');
 $('biometricPrewarmToggle').onchange=()=>window.MementoNative?.setBiometricPrewarm?.($('biometricPrewarmToggle').checked);
@@ -2311,7 +2348,7 @@ $('clientKey').onchange=()=>{const p=state.prefs.provider;if(p==='none')return;c
 $('autoSync').onchange=()=>{state.prefs.autoSync=$('autoSync').checked;save();};
 function updateCloudPanel(){const p=state.prefs.provider;const cfg=nativeConfig();const nativeReady=nativeAvailable()&&(p==='google'&&cfg.google!==false||p==='dropbox'&&cfg.dropboxKey);$('syncAdvanced').hidden=p==='none'||!!nativeReady;$('keyLabel').hidden=!!nativeReady;$('cloudConfig').hidden=p==='none';$('cloudAdvanced').hidden=p==='none';if(p==='none'){syncUI();return;}$('keyLabel').firstChild.textContent=p==='google'?'Google OAuth client ID':'Dropbox app key';$('clientKey').value=state.prefs[p]||'';const setup=$('cloudSetup');setup.replaceChildren();if(nativeReady){setup.append(el('p','muted',p==='google'?'Use your Android Google account. Drive permission must be granted.':'Use your Dropbox account.'));if(p==='google'){const d=el('details');d.append(el('summary','','One-time developer registration'),el('p','','In Google Cloud, enable Drive API, configure consent and publish the app, or add your email as a test user while testing. Create an Android OAuth client using:'));d.append(el('p','','Package: '+(cfg.packageName||'com.memento.notes')),el('p','','SHA-1: '+(cfg.sha1||'Read the signing certificate fingerprint from the APK.')));const a=el('a','','Google Cloud Console');a.href='https://console.cloud.google.com/apis/credentials';a.target='_blank';a.rel='noopener noreferrer';a.onclick=e=>{e.preventDefault();window.MementoNative.openExternal(a.href);};d.append(a);setup.append(d);}syncUI();return;}if(nativeAvailable()&&p==='google'){setup.append(el('p','muted','Google Drive authorization is not available in this build.'));syncUI();return;}const details=el('details');details.append(el('summary','','One-time account setup'));const p1=el('p','',p==='google'?'Create a Web application OAuth client in Google Cloud Console, enable Drive API, and add your own account as a test user if required. Add this authorized JavaScript origin:':'Create a Scoped access app with App folder access in Dropbox App Console. Enable files.content.read, files.content.write and files.metadata.read. Registration details:');const link=el('a','',p==='google'?'Google Cloud Console':'Dropbox App Console');link.href=p==='google'?'https://console.cloud.google.com/apis/credentials':'https://www.dropbox.com/developers/apps';link.target='_blank';link.rel='noopener noreferrer';if(nativeAvailable())link.onclick=e=>{e.preventDefault();window.MementoNative.openExternal(link.href);};const address=el('p','',p==='google'?location.origin:nativeAvailable()?'Native fallback: no redirect URI is needed.':redirectUri());details.append(p1,address,link,el('p','','Paste the app ID/key above (not a secret), then connect. Use the same app ID and account on your other devices.'));setup.append(details);if(p==='google'&&!nativeAvailable())loadGoogle().catch(()=>{});syncUI();}
 function resetCloudReceipts(){
- if(!state)return;cloudSessionEpoch++;recoveryDirectory=null;clearPreparedRecoveries();snapshotCache.clear();snapshotCacheEpoch=-1;clearGoogleEmailCache();state.prefs.cloudReceipts={};state.lastSync={};state.syncBases={};syncFailed=false;if(state.prefs.backups?.cloud)setBackupPrefs('cloud',{enabled:false,last:0,checked:0,digest:''});
+ if(!state)return;try{localStorage.removeItem(interruptedSyncKey);}catch{}cloudSessionEpoch++;recoveryDirectory=null;clearPreparedRecoveries();snapshotCache.clear();snapshotCacheEpoch=-1;clearGoogleEmailCache();state.prefs.cloudReceipts={};state.lastSync={};state.syncBases={};syncFailed=false;if(state.prefs.backups?.cloud)setBackupPrefs('cloud',{enabled:false,last:0,checked:0,digest:''});
 }
 // Device-local account metadata; stays out of notes, backups and cloud snapshots.
 const GOOGLE_EMAIL_CACHE='notepad.google.email.v1';
@@ -2416,8 +2453,8 @@ function schedulePoll(){
 }
 function scheduleSync(){
  clearTimeout(syncTimer);syncTimer=null;
- if(!state?.prefs.autoSync||!foreground()||!canSync()){cancelSyncTimers();return;}
- syncTimer=setTimeout(()=>{syncTimer=null;if(foreground()&&state?.prefs.autoSync)sync();},2500);schedulePoll();
+ if(!state||!foreground()||!canSync()||(!state.prefs.autoSync&&!interruptedAndroidSync())){cancelSyncTimers();return;}
+ syncTimer=setTimeout(()=>{syncTimer=null;if(foreground()&&(state?.prefs.autoSync||interruptedAndroidSync()))sync();},2500);schedulePoll();
 }
 // Start only at the top of the Android list; preserve the current folder,
  // scroll position and search query. Automatic and manual calls share busy.
@@ -2463,6 +2500,18 @@ async function runPullSync(showIndicator=true){
 pullSyncList.addEventListener('touchend',()=>{const g=pullSyncGesture;pullSyncGesture=null;if(g&&g.distance>=pullSyncThreshold&&canPullSync())void runPullSync();else if(!pullSyncRunning)showPullSync(0);},{passive:true});
 pullSyncList.addEventListener('touchcancel',()=>{pullSyncGesture=null;if(!pullSyncRunning)showPullSync(0);},{passive:true});
 let snapshotCache=new Map(),snapshotCacheEpoch=-1;
+const interruptedSyncKey='notepad.interrupted-sync.v1';
+function androidSyncTransfer(p,key,active,keep=false){
+ if(typeof window==='undefined'||!window.MementoNative?.setSyncTransferActive)return;
+ try{
+  if(active)localStorage.setItem(interruptedSyncKey,JSON.stringify([p,key]));
+  else if(!keep&&localStorage.getItem(interruptedSyncKey)===JSON.stringify([p,key]))localStorage.removeItem(interruptedSyncKey);
+ }catch{}
+ try{window.MementoNative.setSyncTransferActive(active);}catch{}
+}
+function interruptedAndroidSync(){
+ try{return typeof window!=='undefined'&&!!window.MementoNative?.setSyncTransferActive&&localStorage.getItem(interruptedSyncKey)===JSON.stringify([state.prefs.provider,state.prefs[state.prefs.provider]]);}catch{return false;}
+}
 async function snapshotDigest(value){
  const bytes=new TextEncoder().encode(JSON.stringify(value));
  const hash=await crypto.subtle.digest('SHA-256',bytes);
@@ -2500,6 +2549,7 @@ async function sync(){
  if(!state||busy||backupBusy||backupRestoring||exportBusy||!navigator.onLine||!foreground())return;
  const p=state.prefs.provider,key=state.prefs[p],accountEpoch=cloudSessionEpoch;
  if(p==='none')return;busy=true;syncFailed=false;syncUI();
+ androidSyncTransfer(p,key,true);
  try{
   if(!connected(p)&&hasStoredAuth(p))await refreshNativeAuth(p,key);
   if(!connected(p))return;
@@ -2534,7 +2584,7 @@ async function sync(){
   if(!own||own.digest!==await snapshotDigest(data.records)){verify();await cloudWrite(p,state.device,data,files);if(own)observed.next.delete(own.file.id);}
   verify();state.prefs.cloudReceipts={...state.prefs.cloudReceipts,[p]:receipt};state.lastSync[p]=Date.now();rememberSyncBases(state,data.records);await persist();verify();snapshotCache=observed.next;busy=false;syncUI('Synced successfully.');
  }catch(e){busy=false;syncFailed=accountEpoch===cloudSessionEpoch;if(syncFailed){syncUI('Sync failed: '+e.message);if(foreground())toast('Sync failed. Your local notes are safe.');}else syncUI();}
- finally{if(busy){busy=false;syncUI();}schedulePoll();scheduleBackupCheck();}
+ finally{androidSyncTransfer(p,key,false,syncFailed&&!foreground()&&accountEpoch===cloudSessionEpoch);if(busy){busy=false;syncUI();}schedulePoll();scheduleBackupCheck();}
 }
 let importingShare=false;
 async function importPendingShare(){
