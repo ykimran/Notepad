@@ -1,6 +1,6 @@
 [package]
 name = "notepad-desktop"
-version = "0.34.0"
+version = "0.35.0"
 description = "Notepad for Windows"
 edition = "2021"
 license = "MIT"

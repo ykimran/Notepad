@@ -2047,6 +2047,15 @@ function applyZoom(){
  $('resetZoom').disabled=value===100;$('zoomPreview').style.fontSize='16px';
  publishNativeList();
 }
+function updateThemeSegmentContrast(){
+ const hex=getComputedStyle(document.body).getPropertyValue('--accent').trim();
+ if(!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex))return;
+ const full=hex.length===4?hex.slice(1).split('').map(x=>x+x).join(''):hex.slice(1);
+ const rgb=[0,2,4].map(i=>parseInt(full.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+ const luminance=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+ document.body.style.setProperty('--theme-on-accent',luminance>.179?'#000':'#fff');
+ document.body.style.setProperty('--theme-press-tint',luminance>.179?'#fff':'#000');
+}
 function applyTheme(){
  if(state.prefs.mode==='amoled'){state.prefs.mode='dark';state.prefs.amoled=true;}
  document.body.dataset.font=state.prefs.font=normalizeFont(state.prefs.font);
@@ -2059,6 +2068,7 @@ function applyTheme(){
  if(nativeAvailable()&&state.prefs.color==='dynamic'){const palette=dark?native.darkPalette:native.lightPalette;for(const [k,v] of Object.entries(palette||{}))document.body.style.setProperty('--'+k,k==='accent'&&state.prefs.expressive?expressiveDynamic(v,dark):v);}
  else for(const k of ['accent','tint','on-tint'])document.body.style.removeProperty('--'+k);
  document.body.classList.toggle('dark',dark);document.body.classList.toggle('amoled',dark&&state.prefs.amoled===true);
+ updateThemeSegmentContrast();
  $('amoledOption').hidden=!dark;$('amoledToggle').checked=state.prefs.amoled===true;
  if(nativeAvailable())window.MementoNative?.cacheStartupAppearance?.(mode,state.prefs.amoled===true);
  syncNativeAppearance();publishNativeList();
@@ -2105,7 +2115,7 @@ function renderChangelog(){
  renderedChangelogVersion=version;
 }
 let startupReady=false;
-function installedVersion(){return nativeConfig().version||'0.34.0';}
+function installedVersion(){return nativeConfig().version||'0.35.0';}
 function showWhatsNew(){
  if(!state||$('whatsNewDialog').open)return;
  $('whatsNewVersion').textContent='Version '+installedVersion();renderWhatsNew(installedVersion());$('whatsNewDialog').showModal();
@@ -2288,7 +2298,7 @@ $('bugReport').onclick=e=>{
  if(nativeAvailable()&&window.MementoNative.reportBug){e.preventDefault();window.MementoNative.reportBug();return;}
  e.currentTarget.href='mailto:notepad.support@gmail.com?subject='+encodeURIComponent('Notepad – Bug report')+'&body='+encodeURIComponent('Version: '+installedVersion()+'\nPlatform: Web\n\nDescribe the issue:\n');
 };
-function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.34.0');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('fingerprintPreference').hidden=$('biometricExperiments').hidden=typeof window.MementoNative.customFingerprintEnabled!=='function';if(!$('biometricExperiments').hidden){$('customFingerprintToggle').value=window.MementoNative.customFingerprintEnabled()?'custom':'system';$('biometricPrewarmToggle').checked=window.MementoNative.biometricPrewarmEnabled();}$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('checkUpdate').hidden=false;}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('noteStatsMode').value=noteStatsMode();$('markdownToggle').checked=p.markdownShortcuts!==false;$('listContinueToggle').checked=p.continueLists!==false;$('cursorMode').value=p.cursorMode||'last';refreshBackupSettings();$('notePreview').value=p.preview==='none'?'none':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').querySelector('option[value=dropbox]').disabled=p.provider!=='dropbox';$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;settingsContent.scrollTop=0;if(settingsHome){openSettingsPage('');settingsHome.querySelector('.settings-content').scrollTop=0;settings.showModal();}else{settings.showModal();openSettingsPage('');}}}
+function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.35.0');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('fingerprintPreference').hidden=$('biometricExperiments').hidden=typeof window.MementoNative.customFingerprintEnabled!=='function';if(!$('biometricExperiments').hidden){$('customFingerprintToggle').value=window.MementoNative.customFingerprintEnabled()?'custom':'system';$('biometricPrewarmToggle').checked=window.MementoNative.biometricPrewarmEnabled();}$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('checkUpdate').hidden=false;}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('noteStatsMode').value=noteStatsMode();$('markdownToggle').checked=p.markdownShortcuts!==false;$('listContinueToggle').checked=p.continueLists!==false;$('cursorMode').value=p.cursorMode||'last';refreshBackupSettings();$('notePreview').value=p.preview==='none'?'none':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').querySelector('option[value=dropbox]').disabled=p.provider!=='dropbox';$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;settingsContent.scrollTop=0;if(settingsHome){openSettingsPage('');settingsHome.querySelector('.settings-content').scrollTop=0;settings.showModal();}else{settings.showModal();openSettingsPage('');}}}
 window.mementoAppLockStatus=(enabled,message)=>{$('appLockToggle').checked=!!enabled;$('appLockToggle').disabled=false;$('appLockTiming').hidden=!enabled;$('appLockDelay').disabled=false;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';$('appLockStatus').textContent=message||'Require device authentication when opening Notepad.';renderSettingsChoices();};
 $('customFingerprintToggle').onchange=()=>window.MementoNative?.setCustomFingerprint?.($('customFingerprintToggle').value==='custom');
 $('biometricPrewarmToggle').onchange=()=>window.MementoNative?.setBiometricPrewarm?.($('biometricPrewarmToggle').checked);

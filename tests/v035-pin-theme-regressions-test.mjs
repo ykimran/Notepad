@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const lock=read('android/app/src/main/java/com/memento/notes/AppLock.java'),pin=read('android/app/src/main/java/com/memento/notes/AppPin.java');
+const app=read('dist/app.js'),css=read('dist/style.css'),html=read('dist/index.html');
+assert.match(css,/theme-segment-ink\{[^}]*clip-path:inset/);
+assert.match(css,/theme-segments button:active:not\(:disabled\)\{[^}]*opacity:1/);
+assert.match(html,/class="theme-segment-ink" aria-hidden="true"/);
+assert.match(lock,/KEYPAD_MOTION_MS=230/);
+assert.match(lock,/motionSet.playTogether\(animations\)/);
+assert.match(lock,/cover.getOverlay\(\).add\(ghost\)/);
+assert.match(lock,/icon.setImageAlpha\(0\);fingerprintKey.setImageAlpha\(0\)/);
+assert.match(lock,/cover.getOverlay\(\).remove\(movingFingerprint\)/);
+assert.match(lock,/number.setTextSize\(25\)/);
+assert.match(lock,/number.setStateListAnimator\(null\)/);
+assert.match(lock,/neutralKeyColor\(\)/);
+assert.match(lock,/getTextBounds\("0123456789"/);
+assert.match(lock,/kp.setMargins\(dp\(6\),dp\(5\),dp\(6\),dp\(5\)\)/);
+assert.match(lock,/if\(ok\)\{closeKeypad\(false\);reveal\(true\);\}/);
+assert.match(lock,/if\(immediate\)\{cover.setVisibility\(View.GONE\)/);
+assert.match(lock,/panel.addView\(scroll,new LinearLayout.LayoutParams\(-1,-2,1f\)\)/);
+assert.match(lock,/panel.addView\(actions,new LinearLayout.LayoutParams\(-1,-2\)\)/);
+assert.match(lock,/if\(!setup&&entry.length\(\)==limit\(\)\)submit\(\)/);
+assert.match(pin,/PBEKeySpec\(pin,salt,210000,256\)/);
+assert.match(pin,/MessageDigest.isEqual\(actual,expected\)/);
+assert.match(pin,/if\(!prefs.contains\("pinFailures"\)&&!prefs.contains\("pinBlockedUntil"\)\)return true/);
+assert.match(pin,/prefs.edit\(\).putInt\("pinFailures",count\).putLong\("pinBlockedUntil",System.currentTimeMillis\(\)\+wait\).commit\(\)/);
+let current,foreground;
+const ctx=vm.createContext({getComputedStyle:()=>({getPropertyValue:()=>current}),document:{body:{style:{setProperty(k,v){if(k==='--theme-on-accent')foreground=v;}}}}});
+vm.runInContext(app.slice(app.indexOf('function updateThemeSegmentContrast(){'),app.indexOf('function applyTheme(){')),ctx);
+const luminance=hex=>{const h=hex.length===4?hex.slice(1).split('').map(x=>x+x).join(''):hex.slice(1);return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);};
+for(const hex of [...css.matchAll(/--accent:(#[0-9a-f]{3,6})(?=[;}])/gi)].map(x=>x[1]).concat('#777','#808080','#000000','#ffffff')){
+ current=hex;ctx.updateThemeSegmentContrast();const a=luminance(hex),b=luminance(foreground);assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,hex+' insufficient contrast');
+}
+console.log('PASS theme contrast across palettes, shared PIN morph, responsive dialog footer, and unchanged PIN verifier security');

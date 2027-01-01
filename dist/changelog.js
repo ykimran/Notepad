@@ -2,6 +2,17 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.35",
+  "date": "2027-01-01",
+  "notes": [
+    "Appearance: the System / Light / Dark selector keeps its accent and readable labels while pressed and while the selection slides, across all palettes.",
+    "Android: cleaner neutral circular PIN keys, larger optically centered digits, more spacing, flat surfaces and subtle accent ripple feedback.",
+    "Android: synchronized 230 ms fingerprint / PIN morph with a shared moving fingerprint icon, in both directions when the in-app fingerprint screen is available.",
+    "Android: dismiss the app lock immediately after successful PIN verification, avoid redundant preference writes and automatically verify a completed PIN in authentication dialogs. PIN derivation and lockout protections are unchanged.",
+    "Android: PIN setup and confirmation dialogs keep their action buttons visible, with a scrollable keypad area on shorter screens."
+  ]
+},
+{
   "tag": "v0.34",
   "date": "2027-01-01",
   "notes": [
@@ -458,6 +469,11 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.35.0':[
+  {icon:'lock',title:'Cleaner PIN keypad',description:'Neutral circular keys, bigger digits, more room and a faster fingerprint-to-PIN morph.'},
+  {icon:'lock',title:'Faster unlock',description:'Unlock as soon as your PIN is verified, with existing security protections intact.'},
+  {icon:'palette',title:'Better theme switching',description:'The theme selector keeps readable icons and text while you press or switch modes.'}
+ ],
  '0.34.0':[
   {icon:'lock',title:'A PIN keypad that feels like Notepad',description:'Themed circular buttons and a masked confirmation screen. Screenshots work in Notepad PIN dialogs.'},
   {icon:'palette',title:'Theme at a glance',description:'Switch between System, Light and Dark with one tap.'},

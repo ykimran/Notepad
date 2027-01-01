@@ -1,5 +1,12 @@
 package com.memento.notes;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.AnimatorSet;
+import android.animation.ObjectAnimator;
+import android.graphics.Rect;
+import android.view.ViewTreeObserver;
+import android.view.animation.PathInterpolator;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.res.ColorStateList;
@@ -45,6 +52,10 @@ final class AppLock {
     private final AppPin pin;
     private final LinearLayout keypad;
     private final TextView pinDots;
+    private ImageView fingerprintKey, movingFingerprint;
+    private AnimatorSet keypadMotion;
+    private ViewTreeObserver.OnPreDrawListener pendingKeypadLayout;
+    private static final long KEYPAD_MOTION_MS=230;
     private final StringBuilder pinEntry=new StringBuilder();
     private boolean keypadOpen,pinChecking,setupInFlight;
     private Dialog pinDialog;
@@ -82,8 +93,8 @@ final class AppLock {
         keypad=new LinearLayout(host);keypad.setOrientation(LinearLayout.VERTICAL);keypad.setGravity(Gravity.CENTER);
         pinDots=new TextView(host);pinDots.setTextSize(23);pinDots.setGravity(Gravity.CENTER);keypad.addView(pinDots,new LinearLayout.LayoutParams(-1,dp(45)));
         addPinKeys(keypad,true,digit->{
-            if("fingerprint".equals(digit)){closeKeypad();requestUnlock();}
-            else if("delete".equals(digit)){if(!pinChecking&&pinEntry.length()>0)pinEntry.deleteCharAt(pinEntry.length()-1);renderPinDots();}
+            if("fingerprint".equals(digit)){closeKeypad(true);requestUnlock();}
+            else if("delete".equals(digit)){if(!pinChecking&&pinEntry.length()>0){pinEntry.setCharAt(pinEntry.length()-1,'\0');pinEntry.setLength(pinEntry.length()-1);}renderPinDots();}
             else enterPinDigit(digit);
         });
         cover.addView(keypad,new LinearLayout.LayoutParams(-1,-2));keypad.setVisibility(View.GONE);
@@ -117,9 +128,9 @@ final class AppLock {
     void updateAppearance(int background,boolean dark){
         surface=background;cover.setBackgroundColor(background);ink=dark?Color.rgb(240,240,240):Color.rgb(32,36,33);
         icon.setColorFilter(locked&&customSupported()?accent:ink);title.setTextColor(ink);description.setTextColor(ink);
-        pinDots.setTextColor(ink);devicePin.setTextColor(ink);GradientDrawable outline=new GradientDrawable();outline.setColor(Color.TRANSPARENT);outline.setCornerRadius(dp(28));outline.setStroke(dp(1),accent);devicePin.setBackground(outline);stylePinKeys(keypad);
+        pinDots.setTextColor(accent);devicePin.setTextColor(ink);GradientDrawable outline=new GradientDrawable();outline.setColor(Color.TRANSPARENT);outline.setCornerRadius(dp(28));outline.setStroke(dp(1),accent);devicePin.setBackground(outline);stylePinKeys(keypad);
     }
-    void setStyle(int color,String selectedFont){accent=color;setFont(selectedFont);if(resetFailure==null)icon.setColorFilter(locked&&customSupported()?accent:ink);devicePin.setTextColor(ink);GradientDrawable outline=new GradientDrawable();outline.setColor(Color.TRANSPARENT);outline.setCornerRadius(dp(28));outline.setStroke(dp(1),accent);devicePin.setBackground(outline);stylePinKeys(keypad);}
+    void setStyle(int color,String selectedFont){accent=color;pinDots.setTextColor(accent);setFont(selectedFont);if(resetFailure==null)icon.setColorFilter(locked&&customSupported()?accent:ink);devicePin.setTextColor(ink);GradientDrawable outline=new GradientDrawable();outline.setColor(Color.TRANSPARENT);outline.setCornerRadius(dp(28));outline.setStroke(dp(1),accent);devicePin.setBackground(outline);stylePinKeys(keypad);}
     private void setFont(String id){
         if(id.equals(font))return;font=id;
         Typeface regular=Typeface.DEFAULT,bold=Typeface.DEFAULT_BOLD;
@@ -135,14 +146,93 @@ final class AppLock {
     }
     @SuppressWarnings("deprecation")
     private boolean enrolledFingerprint(){try{FingerprintManager f=host.getSystemService(FingerprintManager.class);return f!=null&&f.isHardwareDetected()&&f.hasEnrolledFingerprints();}catch(Exception e){return false;}}
-    private void morphKeypad(){if(android.animation.ValueAnimator.areAnimatorsEnabled())TransitionManager.beginDelayedTransition(cover,new AutoTransition().setDuration(260));}
+    private Rect boundsInCover(View view){
+        int[] from=new int[2],to=new int[2];view.getLocationInWindow(from);cover.getLocationInWindow(to);
+        int x=from[0]-to[0],y=from[1]-to[1];
+        return new Rect(x,y,x+view.getWidth(),y+view.getHeight());
+    }
+    private Rect glyphBounds(ImageView view){
+        Rect bounds=boundsInCover(view);
+        bounds.left+=view.getPaddingLeft();bounds.right-=view.getPaddingRight();
+        bounds.top+=view.getPaddingTop();bounds.bottom-=view.getPaddingBottom();
+        int size=Math.min(bounds.width(),bounds.height());
+        return new Rect(bounds.centerX()-size/2,bounds.centerY()-size/2,bounds.centerX()+(size+1)/2,bounds.centerY()+(size+1)/2);
+    }
+    private void resetKeypadVisuals(){
+        for(View view:new View[]{title,description,devicePin,keypad}){
+            view.setTranslationX(0);view.setTranslationY(0);view.setScaleX(1);view.setScaleY(1);view.setAlpha(1);
+        }
+        icon.setImageAlpha(255);if(fingerprintKey!=null)fingerprintKey.setImageAlpha(255);
+        if(movingFingerprint!=null){cover.getOverlay().remove(movingFingerprint);movingFingerprint=null;}
+    }
+    private void cancelKeypadMotion(){
+        if(pendingKeypadLayout!=null){ViewTreeObserver observer=cover.getViewTreeObserver();if(observer.isAlive())observer.removeOnPreDrawListener(pendingKeypadLayout);pendingKeypadLayout=null;}
+        if(keypadMotion!=null){AnimatorSet previous=keypadMotion;keypadMotion=null;previous.cancel();}
+        resetKeypadVisuals();
+    }
+    private void morphKeypad(boolean opening,boolean animate){
+        cancelKeypadMotion();
+        boolean motion=animate&&cover.isLaidOut()&&cover.isShown()&&android.animation.ValueAnimator.areAnimatorsEnabled();
+        boolean shared=motion&&customSupported()&&fingerprintKey!=null;
+        ImageView from=opening?icon:fingerprintKey,to=opening?fingerprintKey:icon;
+        Rect startGlyph=shared?glyphBounds(from):null;
+        Rect startTitle=motion?boundsInCover(title):null,startDescription=motion?boundsInCover(description):null;
+        Rect startControl=motion?boundsInCover(opening?devicePin:keypad):null;
+        keypadOpen=opening;keypad.setVisibility(opening?View.VISIBLE:View.GONE);updateLockPrompt();
+        if(!motion)return;
+        if(shared){icon.setImageAlpha(0);fingerprintKey.setImageAlpha(0);}
+        pendingKeypadLayout=new ViewTreeObserver.OnPreDrawListener(){
+            @Override public boolean onPreDraw(){
+                cover.getViewTreeObserver().removeOnPreDrawListener(this);pendingKeypadLayout=null;
+                if(!locked||!cover.isShown()||keypadOpen!=opening){resetKeypadVisuals();return true;}
+                java.util.ArrayList<Animator> animations=new java.util.ArrayList<>();
+                for(View view:new View[]{title,description}){
+                    Rect before=view==title?startTitle:startDescription;
+                    float dy=before.top-boundsInCover(view).top;
+                    view.setTranslationY(dy);animations.add(ObjectAnimator.ofFloat(view,View.TRANSLATION_Y,dy,0));
+                }
+                View control=opening?keypad:devicePin;Rect endControl=boundsInCover(control);
+                control.setPivotX(control.getWidth()/2f);control.setPivotY(control.getHeight()/2f);
+                float dy=startControl.centerY()-endControl.centerY();
+                float sx=Math.max(.65f,Math.min(1.20f,(float)startControl.width()/Math.max(1,endControl.width())));
+                float sy=Math.max(.45f,Math.min(1.20f,(float)startControl.height()/Math.max(1,endControl.height())));
+                control.setTranslationY(dy);control.setScaleX(sx);control.setScaleY(sy);control.setAlpha(.25f);
+                animations.add(ObjectAnimator.ofFloat(control,View.TRANSLATION_Y,dy,0));
+                animations.add(ObjectAnimator.ofFloat(control,View.SCALE_X,sx,1));
+                animations.add(ObjectAnimator.ofFloat(control,View.SCALE_Y,sy,1));
+                animations.add(ObjectAnimator.ofFloat(control,View.ALPHA,.25f,1));
+                if(shared&&startGlyph.width()>0){
+                    // The destination key's layout is final, but its parent is being
+                    // transformed. Capture the glyph's final bounds without that transform.
+                    control.setTranslationY(0);control.setScaleX(1);control.setScaleY(1);
+                    Rect end=glyphBounds(to);
+                    control.setTranslationY(dy);control.setScaleX(sx);control.setScaleY(sy);
+                    if(end.width()>0){
+                        ImageView ghost=new ImageView(host);ghost.setImageResource(R.drawable.notepad_fingerprint);ghost.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                        ghost.setColorFilter(opening?accent:ink);ghost.setPivotX(0);ghost.setPivotY(0);
+                        cover.getOverlay().add(ghost);ghost.measure(View.MeasureSpec.makeMeasureSpec(startGlyph.width(),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(startGlyph.height(),View.MeasureSpec.EXACTLY));ghost.layout(startGlyph.left,startGlyph.top,startGlyph.right,startGlyph.bottom);movingFingerprint=ghost;
+                        float scale=(float)end.width()/startGlyph.width();
+                        animations.add(ObjectAnimator.ofFloat(ghost,View.TRANSLATION_X,0,end.left-startGlyph.left));
+                        animations.add(ObjectAnimator.ofFloat(ghost,View.TRANSLATION_Y,0,end.top-startGlyph.top));
+                        animations.add(ObjectAnimator.ofFloat(ghost,View.SCALE_X,1,scale));animations.add(ObjectAnimator.ofFloat(ghost,View.SCALE_Y,1,scale));
+                        android.animation.ValueAnimator color=android.animation.ValueAnimator.ofArgb(opening?accent:ink,opening?ink:accent);color.addUpdateListener(a->ghost.setColorFilter((Integer)a.getAnimatedValue()));animations.add(color);
+                    }else{icon.setImageAlpha(255);fingerprintKey.setImageAlpha(255);}
+                }else if(shared){icon.setImageAlpha(255);fingerprintKey.setImageAlpha(255);}
+                AnimatorSet motionSet=new AnimatorSet();keypadMotion=motionSet;motionSet.playTogether(animations);
+                motionSet.setDuration(KEYPAD_MOTION_MS);motionSet.setInterpolator(new PathInterpolator(.2f,.75f,.25f,1f));
+                motionSet.addListener(new AnimatorListenerAdapter(){@Override public void onAnimationEnd(Animator animation){if(keypadMotion==motionSet){keypadMotion=null;resetKeypadVisuals();}}});
+                motionSet.start();return true;
+            }
+        };
+        cover.getViewTreeObserver().addOnPreDrawListener(pendingKeypadLayout);
+    }
     private void renderPinDots(){StringBuilder dots=new StringBuilder();for(int i=0;i<pin.length();i++)dots.append(i<pinEntry.length()?"● ":"○ ");pinDots.setText(dots.toString());}
     private void clearPinEntry(){for(int i=0;i<pinEntry.length();i++)pinEntry.setCharAt(i,'\0');pinEntry.setLength(0);renderPinDots();}
-    private void closeKeypad(){if(!keypadOpen)return;morphKeypad();generation++;pinChecking=false;keypadOpen=false;clearPinEntry();keypad.setVisibility(View.GONE);updateLockPrompt();}
+    private void closeKeypad(boolean animate){if(!keypadOpen){if(!animate)cancelKeypadMotion();return;}generation++;pinChecking=false;clearPinEntry();morphKeypad(false,animate);}
     private void showKeypad(){
-        if(!locked||!resumed||!pin.exists())return;
+        if(!locked||!resumed||!pin.exists()||keypadOpen)return;
         if(pending){CancellationSignal old=signal;generation++;pending=false;completion=null;signal=null;customPending=false;ownCredentialActivity=false;clearFailure();if(old!=null)old.cancel();}
-        morphKeypad();keypadOpen=true;clearPinEntry();keypad.setVisibility(View.VISIBLE);updateLockPrompt();cover.requestFocus();
+        clearPinEntry();morphKeypad(true,true);cover.requestFocus();
     }
     private void enterPinDigit(String digit){
         if(!keypadOpen||pinChecking||!resumed||!locked)return;
@@ -151,22 +241,35 @@ final class AppLock {
         char[] candidate=new char[pinEntry.length()];pinEntry.getChars(0,pinEntry.length(),candidate,0);pinChecking=true;final int request=++generation;
         new Thread(()->{boolean ok=pin.check(candidate);host.runOnUiThread(()->{
             if(request!=generation||!resumed||!locked||!keypadOpen)return;pinChecking=false;clearPinEntry();
-            if(ok){closeKeypad();reveal();}else{long remaining=pin.waitMillis();description.setText(remaining>0?"Try again in "+((remaining+999)/1000)+" seconds":"Incorrect PIN. Try again.");}
+            if(ok){closeKeypad(false);reveal(true);}else{long remaining=pin.waitMillis();description.setText(remaining>0?"Try again in "+((remaining+999)/1000)+" seconds":"Incorrect PIN. Try again.");}
         });},"notepad-pin-verify").start();
     }
-    private int mix(int base,int overlay,float amount){
-        return Color.rgb(Math.round(Color.red(base)*(1-amount)+Color.red(overlay)*amount),
-            Math.round(Color.green(base)*(1-amount)+Color.green(overlay)*amount),
-            Math.round(Color.blue(base)*(1-amount)+Color.blue(overlay)*amount));
-    }
+    private int onAccent(){return Color.luminance(accent)>.179?Color.BLACK:Color.WHITE;}
     private GradientDrawable shape(int color,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;
     }
     private RippleDrawable keyBackground(int color,int radius){
-        return new RippleDrawable(ColorStateList.valueOf(mix(color,ink,.16f)),shape(color,radius),shape(Color.WHITE,radius));
+        return new RippleDrawable(ColorStateList.valueOf(Color.argb(32,Color.red(ink),Color.green(ink),Color.blue(ink))),shape(color,radius),shape(Color.WHITE,radius));
+    }
+    private RippleDrawable pinKeyBackground(int color){
+        int ripple=Color.argb(42,Color.red(accent),Color.green(accent),Color.blue(accent));
+        return new RippleDrawable(ColorStateList.valueOf(ripple),shape(color,999),shape(Color.WHITE,999));
+    }
+    private int neutralKeyColor(){
+        if(Color.luminance(surface)>.45)return Color.rgb(233,233,233);
+        return Color.luminance(surface)<.012?Color.rgb(41,41,41):Color.rgb(48,48,48);
+    }
+    private void centerDigit(TextView number){
+        number.setIncludeFontPadding(false);
+        number.setGravity(Gravity.CENTER);number.setLetterSpacing(0);
+        Rect glyphs=new Rect();number.getPaint().getTextBounds("0123456789",0,10,glyphs);
+        android.graphics.Paint.FontMetricsInt fm=number.getPaint().getFontMetricsInt();
+        int shift=fm.ascent+fm.descent-glyphs.top-glyphs.bottom;
+        number.setPadding(0,Math.max(0,shift),0,Math.max(0,-shift));
+
     }
     private void addPinKeys(LinearLayout pad,boolean fingerprint,java.util.function.Consumer<String> onKey){
-        int size=Math.min(60,Math.max(44,(host.getResources().getConfiguration().screenWidthDp-92)/3-8));
+        int size=Math.min(60,Math.max(44,(host.getResources().getConfiguration().screenWidthDp-104)/3));
         for(int row=0;row<4;row++){
             LinearLayout line=new LinearLayout(host);line.setGravity(Gravity.CENTER);
             for(int col=0;col<3;col++){
@@ -177,14 +280,15 @@ final class AppLock {
                 else if(index==9||index==11){
                     ImageView image=new ImageView(host);image.setImageResource(index==9?R.drawable.notepad_fingerprint:R.drawable.lucide_delete);
                     image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-                    image.setPadding(dp(17),dp(17),dp(17),dp(17));key=image;
+                    int iconPadding=dp((size-26)/2);image.setPadding(iconPadding,iconPadding,iconPadding,iconPadding);key=image;
+                    if(index==9&&fingerprint)fingerprintKey=image;
                     key.setContentDescription(index==9?"Use fingerprint":"Delete digit");
                 }else{
-                    Button number=new Button(host);number.setAllCaps(false);number.setMinHeight(0);number.setMinimumHeight(0);number.setMinWidth(0);number.setMinimumWidth(0);number.setPadding(0,0,0,0);number.setText(digit);number.setTextSize(22);
+                    Button number=new Button(host);number.setAllCaps(false);number.setMinHeight(0);number.setMinimumHeight(0);number.setMinWidth(0);number.setMinimumWidth(0);number.setPadding(0,0,0,0);number.setText(digit);number.setTextSize(25);number.setStateListAnimator(null);number.setElevation(0);number.setTranslationZ(0);
                     number.setGravity(Gravity.CENTER);key=number;key.setContentDescription(digit);
                 }
-                LinearLayout.LayoutParams kp=new LinearLayout.LayoutParams(dp(size),dp(size));kp.setMargins(dp(4),dp(4),dp(4),dp(4));line.addView(key,kp);
-                if(index!=9||fingerprint){key.setTag("pin-key");key.setFocusable(true);key.setOnClickListener(v->onKey.accept(digit));}
+                LinearLayout.LayoutParams kp=new LinearLayout.LayoutParams(dp(size),dp(size));kp.setMargins(dp(6),dp(5),dp(6),dp(5));line.addView(key,kp);
+                if(index!=9||fingerprint){key.setTag("pin-key");key.setFocusable(true);key.setElevation(0);key.setTranslationZ(0);key.setOnClickListener(v->onKey.accept(digit));}
             }
             pad.addView(line,new LinearLayout.LayoutParams(-1,-2));
         }
@@ -192,13 +296,13 @@ final class AppLock {
     }
     private void stylePinKeys(LinearLayout pad){
         if(pad==null)return;
-        int tint=mix(surface,accent,.15f);
+        int tint=neutralKeyColor();
         for(int r=0;r<pad.getChildCount();r++)if(pad.getChildAt(r) instanceof LinearLayout){
             LinearLayout line=(LinearLayout)pad.getChildAt(r);
             for(int c=0;c<line.getChildCount();c++){
                 View key=line.getChildAt(c);if(!"pin-key".equals(key.getTag()))continue;
-                key.setBackground(keyBackground(tint,999));
-                if(key instanceof TextView){((TextView)key).setTextColor(ink);((TextView)key).setTypeface(description.getTypeface());}
+                key.setBackgroundTintList(null);key.setBackground(pinKeyBackground(tint));
+                if(key instanceof TextView){((TextView)key).setTextColor(ink);((TextView)key).setTypeface(description.getTypeface());centerDigit((TextView)key);}
                 else if(key instanceof ImageView)((ImageView)key).setColorFilter(ink);
             }
         }
@@ -212,7 +316,7 @@ final class AppLock {
     /** Shared, masked, themed keypad for setup and verification. The PIN verifier remains unchanged. */
     private final class PinSheet {
         final Dialog dialog=new Dialog(host);
-        final LinearLayout panel=new LinearLayout(host),pad=new LinearLayout(host);
+        final LinearLayout panel=new LinearLayout(host),body=new LinearLayout(host),pad=new LinearLayout(host);
         final TextView heading=new TextView(host),hint=new TextView(host),dots=new TextView(host);
         final Button cancel=new Button(host),next=new Button(host);
         final boolean setup;
@@ -224,28 +328,31 @@ final class AppLock {
             this.setup=setup;this.done=done;
             dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
             panel.setOrientation(LinearLayout.VERTICAL);panel.setGravity(Gravity.CENTER_HORIZONTAL);
-            panel.setPadding(dp(20),dp(20),dp(20),dp(12));
+            panel.setPadding(dp(20),dp(20),dp(20),dp(20));
+            panel.setClipToPadding(false);
             panel.setBackground(shape(surface,22));
             heading.setTextSize(22);heading.setTypeface(title.getTypeface());heading.setTextColor(ink);heading.setGravity(Gravity.CENTER);
             hint.setTextSize(14);hint.setTypeface(description.getTypeface());hint.setTextColor(ink);hint.setGravity(Gravity.CENTER);
             dots.setTextSize(22);dots.setTypeface(description.getTypeface());dots.setTextColor(accent);dots.setGravity(Gravity.CENTER);
-            panel.addView(heading,new LinearLayout.LayoutParams(-1,-2));
-            LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(8);panel.addView(hint,hp);
-            panel.addView(dots,new LinearLayout.LayoutParams(-1,dp(42)));
-            pad.setOrientation(LinearLayout.VERTICAL);pad.setGravity(Gravity.CENTER);panel.addView(pad,new LinearLayout.LayoutParams(-1,-2));
+            body.setOrientation(LinearLayout.VERTICAL);body.setGravity(Gravity.CENTER_HORIZONTAL);
+            body.addView(heading,new LinearLayout.LayoutParams(-1,-2));
+            LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(8);body.addView(hint,hp);
+            body.addView(dots,new LinearLayout.LayoutParams(-1,dp(42)));
+            pad.setOrientation(LinearLayout.VERTICAL);pad.setGravity(Gravity.CENTER);body.addView(pad,new LinearLayout.LayoutParams(-1,-2));
             addPinKeys(pad,false,this::press);
+            ScrollView scroll=new ScrollView(host);scroll.setFillViewport(false);scroll.setClipToPadding(false);scroll.addView(body);
+            panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2,1f));
             LinearLayout actions=new LinearLayout(host);actions.setGravity(Gravity.CENTER);panel.addView(actions,new LinearLayout.LayoutParams(-1,-2));
             cancel.setText("Cancel");next.setText("Continue");
             for(Button button:new Button[]{cancel,next}){
                 button.setAllCaps(false);button.setTypeface(description.getTypeface());button.setTextSize(14);
-                button.setMinHeight(0);button.setMinimumHeight(0);button.setPadding(dp(10),0,dp(10),0);
+                button.setStateListAnimator(null);button.setElevation(0);button.setBackgroundTintList(null);button.setMinHeight(0);button.setMinimumHeight(0);button.setPadding(dp(10),0,dp(10),0);
                 LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(46),1f);bp.setMargins(dp(4),dp(12),dp(4),0);actions.addView(button,bp);
             }
-            cancel.setTextColor(ink);cancel.setBackground(keyBackground(mix(surface,ink,.06f),24));
-            next.setTextColor(surface);next.setBackground(keyBackground(accent,24));
+            cancel.setTextColor(ink);cancel.setBackground(keyBackground(neutralKeyColor(),24));
+            next.setTextColor(onAccent());next.setBackground(keyBackground(accent,24));
             cancel.setOnClickListener(v->dialog.dismiss());next.setOnClickListener(v->submit());
-            ScrollView scroll=new ScrollView(host);scroll.setFillViewport(false);scroll.setClipToPadding(false);scroll.addView(panel);
-            dialog.setContentView(scroll);
+            dialog.setContentView(panel);
             dialog.setOnDismissListener(d->{
                 if(pinDialog==dialog)pinDialog=null;
                 if(setup&&(!busy||complete))setupInFlight=false;
@@ -260,8 +367,12 @@ final class AppLock {
                 w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
                 w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
                 w.setDimAmount(.40f);
-                int available=host.getResources().getDisplayMetrics().widthPixels-dp(28);
-                w.setLayout(Math.min(dp(340),available),-2);
+                Rect frame=new Rect();host.getWindow().getDecorView().getWindowVisibleDisplayFrame(frame);
+                int available=frame.width()>0?frame.width():host.getResources().getDisplayMetrics().widthPixels;
+                int maxHeight=frame.height()>0?frame.height():host.getResources().getDisplayMetrics().heightPixels;
+                int width=Math.min(dp(360),available-dp(28));
+                panel.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+                w.setLayout(width,Math.min(panel.getMeasuredHeight(),Math.max(dp(130),maxHeight-dp(24))));
             }
         }
         int limit(){return !setup?pin.length():first==null?6:first.length;}
@@ -271,7 +382,7 @@ final class AppLock {
             next.setText(!setup?"Unlock":first==null?"Continue":"Set PIN");
             if(!setup||first!=null){
                 android.graphics.drawable.Drawable check=host.getDrawable(R.drawable.lucide_check);
-                if(check!=null){check=check.mutate();check.setTint(surface);check.setBounds(0,0,dp(18),dp(18));next.setCompoundDrawables(check,null,null,null);next.setCompoundDrawablePadding(dp(5));}
+                if(check!=null){check=check.mutate();check.setTint(onAccent());check.setBounds(0,0,dp(18),dp(18));next.setCompoundDrawables(check,null,null,null);next.setCompoundDrawablePadding(dp(5));}
             }else next.setCompoundDrawables(null,null,null,null);
             drawDots();
         }
@@ -288,6 +399,7 @@ final class AppLock {
             if("delete".equals(digit)){if(entry.length()>0){entry.setCharAt(entry.length()-1,'\0');entry.setLength(entry.length()-1);}}
             else if(entry.length()<limit())entry.append(digit);
             drawDots();
+            if(!setup&&entry.length()==limit())submit();
         }
         void submit(){
             if(busy||!next.isEnabled())return;
@@ -334,16 +446,19 @@ final class AppLock {
         if(Build.VERSION.SDK_INT>=33)host.setRecentsScreenshotEnabled(!enabled());
     }
     private void lock(){
-        locked=true;closeKeypad();cover.animate().cancel();cover.setAlpha(1f);clearFailure();updateLockPrompt();host.refreshSystemBars();contents.setVisibility(View.INVISIBLE);
+        locked=true;closeKeypad(false);cover.animate().cancel();cover.setAlpha(1f);clearFailure();updateLockPrompt();host.refreshSystemBars();contents.setVisibility(View.INVISIBLE);
         contents.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         cover.setVisibility(View.VISIBLE);cover.bringToFront();cover.requestFocus();
         host.setNotebookForeground(false);
         InputMethodManager ime=host.getSystemService(InputMethodManager.class);
         if(ime!=null)ime.hideSoftInputFromWindow(contents.getWindowToken(),0);
     }
-    private void reveal(){
+    private void reveal(){reveal(false);}
+    private void reveal(boolean immediate){
+        cancelKeypadMotion();cover.animate().cancel();
         locked=false;host.refreshSystemBars();backgroundAt=-1;contents.setVisibility(View.VISIBLE);
-        if(cover.getVisibility()==View.VISIBLE)cover.animate().alpha(0f).setDuration(180).withEndAction(()->{if(!locked){cover.setVisibility(View.GONE);cover.setAlpha(1f);}}).start();
+        if(immediate){cover.setVisibility(View.GONE);cover.setAlpha(1f);}
+        else if(cover.getVisibility()==View.VISIBLE)cover.animate().alpha(0f).setDuration(180).withEndAction(()->{if(!locked){cover.setVisibility(View.GONE);cover.setAlpha(1f);}}).start();
         contents.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         if(resumed)host.setNotebookForeground(true);
     }
@@ -357,7 +472,7 @@ final class AppLock {
         // prompt if Android backgrounds the app, so a later callback cannot reveal content.
         if(pending&&!ownCredentialActivity&&signal!=null){CancellationSignal s=signal;finish(false);s.cancel();}
     }
-    void destroy(){if(pinDialog!=null)pinDialog.dismiss();generation++;clearFailure();cover.animate().cancel();resumed=false;completion=null;pending=false;if(signal!=null){signal.cancel();signal=null;}}
+    void destroy(){if(pinDialog!=null)pinDialog.dismiss();generation++;clearFailure();cancelKeypadMotion();cover.animate().cancel();resumed=false;completion=null;pending=false;if(signal!=null){signal.cancel();signal=null;}}
     void setEnabled(boolean value){
         if(locked||pending||setupInFlight){host.appLockStatus(enabled(),"Unlock the app first.");return;}
         if(value==enabled()){host.appLockStatus(enabled(),"");return;}

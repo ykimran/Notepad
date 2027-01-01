@@ -49,7 +49,7 @@ final class AppPin {
         try{
             if(!exists()||pin.length!=length()||waitMillis()>0)return false;
             byte[] actual=derive(pin,decode(prefs.getString("pinSalt","")),false),expected=decode(prefs.getString("pinVerifier",""));boolean ok=MessageDigest.isEqual(actual,expected);Arrays.fill(actual,(byte)0);Arrays.fill(expected,(byte)0);
-            if(ok){elapsedBlockedUntil=0;return prefs.edit().remove("pinFailures").remove("pinBlockedUntil").commit();}
+            if(ok){elapsedBlockedUntil=0;if(!prefs.contains("pinFailures")&&!prefs.contains("pinBlockedUntil"))return true;return prefs.edit().remove("pinFailures").remove("pinBlockedUntil").commit();}
             int count=Math.min(20,prefs.getInt("pinFailures",0)+1);
             long wait=count<5?0:Math.min(300000L,30000L*(1L<<Math.min(4,count-5)));
             elapsedBlockedUntil=SystemClock.elapsedRealtime()+wait;

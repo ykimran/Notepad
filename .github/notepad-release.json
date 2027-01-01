@@ -1,7 +1,7 @@
 {
-  "tag": "v0.34.0",
-  "title": "Notepad v0.34",
-  "version_code": 40,
+  "tag": "v0.35.0",
+  "title": "Notepad v0.35",
+  "version_code": 41,
   "attempt": 1,
-  "notes": "- Android: PIN setup and verification use themed circular keypads, masked digits and smooth confirmation. Screenshots and screen recordings are allowed in Notepad's own PIN dialogs; PIN verification and fingerprint security remain unchanged.\n- Android: fix the duplicate update notice when the folder pane is opened. The original native notice keeps its width, position and dismissal timer.\n- Appearance: full-width System, Light and Dark segmented theme selector, and Compact density now applies to folder and navigation rows.\n- Privacy & security: align the experimental fingerprint preparation switch with App lock.\n- About: Bug report opens your email app addressed to Notepad support, with the installed version and platform.\n\nInstall over the existing version. Keep a backup before updating."
+  "notes": "- Appearance: the System / Light / Dark selector keeps its accent and readable labels while pressed and while the selection slides, across all palettes.\n- Android: cleaner neutral circular PIN keys, larger optically centered digits, more spacing, flat surfaces and subtle accent ripple feedback.\n- Android: synchronized 230 ms fingerprint / PIN morph with a shared moving fingerprint icon, in both directions when the in-app fingerprint screen is available.\n- Android: dismiss the app lock immediately after successful PIN verification, avoid redundant preference writes and automatically verify a completed PIN in authentication dialogs. PIN derivation and lockout protections are unchanged.\n- Android: PIN setup and confirmation dialogs keep their action buttons visible, with a scrollable keypad area on shorter screens.\n\nInstall over the existing version. Keep a backup before updating."
 }
