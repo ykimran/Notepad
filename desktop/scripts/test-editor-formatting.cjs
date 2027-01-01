@@ -279,15 +279,17 @@ async function exercise(browser,platform){
   // wrapped images ending in whitespace and a top-level BR.
   await setBody('<div>Before image</div>');await select('Before image',12,12);
   if(mobile)await page.evaluate(()=>window.mementoKeyboardChanged(true));
-  await press('image');
-  await page.locator('#attachment').setInputFiles({name:'inline.png',mimeType:'image/png',buffer:Buffer.from(photoData,'base64')});
-  await body.locator('img').waitFor();
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),press('image')]);
+  assert.match(await chooser.element().getAttribute('accept'),/^image\//,'toolbar opens the inline image chooser');
+  await chooser.setFiles({name:'inline.png',mimeType:'image/png',buffer:Buffer.from(photoData,'base64')});
+  try{await body.locator('img').waitFor();}catch(error){throw Error('Inline image picker did not insert: '+JSON.stringify({errors,body:await body.innerText(),attachments:await page.locator('#attachments .photo-open').count()}),{cause:error});}
+  const followsImage=async text=>body.evaluate((e,text)=>{const image=e.querySelector('img'),walker=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let node;while(node=walker.nextNode())if(node.data.includes(text))return !!(image?.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING);return false;},text);
   await page.waitForFunction(()=>document.querySelector('#body img').naturalWidth===300);
   await page.keyboard.insertText('After insertion');
-  assert.ok((await body.innerText()).includes('After insertion'),'can type immediately after inserting');
+  assert.ok(await followsImage('After insertion'),'can type immediately after the inserted image');
   await page.locator('#done').click();
   await page.locator('#notes .note-open').filter({hasText:'Formatting regression'}).click();
-  assert.ok((await body.innerText()).includes('After insertion'),'text after photo survives reload');
+  assert.ok(await followsImage('After insertion'),'text after photo survives reload');
   await setBody('<div><strong><img src="data:image/png;base64,'+photoData+'"></strong> </div><br>');
   await page.locator('#done').click();
   await page.locator('#notes .note-open').filter({hasText:'Formatting regression'}).click();
@@ -297,11 +299,11 @@ async function exercise(browser,platform){
   assert.ok(point.y>imageBox.y+imageBox.height,'space below inline image is visible');
   if(mobile)await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
   await page.keyboard.insertText('Below old image');
-  assert.ok((await body.innerText()).includes('Below old image'),'tap below legacy photo gives editable caret');
+  assert.ok(await followsImage('Below old image'),'tap below legacy photo gives editable caret');
   assert.equal(await body.locator('img').count(),1,'legacy image is preserved');
   await page.locator('#done').click();
   await page.locator('#notes .note-open').filter({hasText:'Formatting regression'}).click();
-  assert.ok((await body.innerText()).includes('Below old image'),'legacy photo text saved');
+  assert.ok(await followsImage('Below old image'),'legacy photo text saved');
   console.log('PASS '+platform+' inline image insertion, blank-area caret, older markup and save/reopen');
   await page.locator('#attachment').setInputFiles({name:'preview-zoom.png',mimeType:'image/png',buffer:Buffer.from(photoData,'base64')});
   await page.locator('.photo-open').click();
@@ -370,7 +372,7 @@ async function exercise(browser,platform){
   assert.deepEqual(errors,[]);
 
   console.log('PASS '+platform+' real browser: clear toolbar states, combined marks, cursor changes, typing, rich paste, undo/redo, reopen, lists, indent, headings, checklists and restart');
- }finally{await context.close();}
+ }catch(error){if(errors.length)console.error('Page errors:',errors);throw error;}finally{await context.close();}
 }
 (async()=>{let browser;try{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

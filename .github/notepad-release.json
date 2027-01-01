@@ -2,6 +2,6 @@
   "tag": "v0.36.0",
   "title": "Notepad v0.36",
   "version_code": 42,
-  "attempt": 1,
+  "attempt": 2,
   "notes": "- Android: update downloads keep running when you switch apps, with a transfer notification. Interrupted downloads retry when Notepad is reopened; verified APKs install only when the app is visible.\n- Android: active cloud sync can finish in the background and resume an interrupted same-account sync on return. Protected-note and account checks remain in place.\n- Android: PIN lock screen respects system insets and adapts to shorter screens. PIN verification and confirmation submit automatically, without the redundant tick button. The initial 4- or 6-digit setup still has Continue.\n- Android: status bar and navigation bar appearance follow the WebView compositor rather than switching ahead of the theme.\n- Android and Windows: provide a real editable line and caret after inline images, including existing notes, pasted images and undo/redo. Tapping the blank area below the image focuses the editor.\n\nInstall over the existing version. Keep a backup before updating."
 }
