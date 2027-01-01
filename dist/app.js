@@ -2293,7 +2293,7 @@ $('appZoom').onchange=()=>{state.prefs.zoom=normalizeZoom(Number($('appZoom').va
 $('resetZoom').onclick=()=>{state.prefs.zoom=100;applyZoom();save();};
 $('font').onchange=()=>{state.prefs.font=normalizeFont($('font').value);applyTheme();save();};
 $('density').onchange=()=>{state.prefs.density=$('density').value;document.body.dataset.density=state.prefs.density;save();renderList();};
-for(const id of ['notepadWebsite','privacyWebsite'])$(id).onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink(e.currentTarget.href);}};
+for(const id of ['notepadWebsite','privacyWebsite','sourceWebsite'])$(id).onclick=e=>{if(nativeAvailable()&&window.MementoNative.openNoteLink){e.preventDefault();window.MementoNative.openNoteLink(e.currentTarget.href);}};
 $('bugReport').onclick=e=>{
  if(nativeAvailable()&&window.MementoNative.reportBug){e.preventDefault();window.MementoNative.reportBug();return;}
  e.currentTarget.href='mailto:notepad.support@gmail.com?subject='+encodeURIComponent('Notepad – Bug report')+'&body='+encodeURIComponent('Version: '+installedVersion()+'\nPlatform: Web\n\nDescribe the issue:\n');
