@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createNoteKey,sealNote,openSealedNote,validateLock} from '../dist/lock.js';
+import {createRecoveryCode,createNoteKey,sealNote,openSealedNote,validateLock} from '../dist/lock.js';
 import {emptyState,edit,mergeRecords,snapshot,validateSnapshot,listVersions,uid} from '../dist/model.js';
 import {createMarkdownArchive,readZip,snapshotFromZip} from '../dist/backup.js';
 
@@ -32,3 +32,28 @@ const backup=validateSnapshot(await snapshotFromZip(archive));assert.equal((awai
 const restoredPlain=edit(state,'note',id,{...original},updated.rev);
 assert.equal(snapshot(state).schema,1);assert.equal(restoredPlain.value.body,original.body);
 console.log('PASS locked notes: encryption, wrong password, tamper detection, new IV, revision replacement, encrypted ZIP restore, unlock and removal');
+
+const recovery=createRecoveryCode();
+assert.match(recovery,/^[a-f0-9]{48}$/);
+assert.notEqual(recovery,createRecoveryCode());
+const deviceLocked=await sealNote(original,await createNoteKey(recovery));
+assert.equal((await openSealedNote(deviceLocked,recovery)).value.body,original.body);
+await assert.rejects(()=>openSealedNote(deviceLocked,'1234'),/Incorrect password/);
+assert(!JSON.stringify(deviceLocked).includes(recovery));
+console.log('PASS portable recovery code, original encrypted note format, PIN cannot decrypt cloud data');
+
+const {createAccountNoteKey,openWithRecoveryKey,recoveryKeyFromPassword,isRecoveryKey}=await import('../dist/lock.js');
+const account=await createAccountNoteKey();
+assert(isRecoveryKey(account.token));
+const accountLocked=await sealNote(original,account.session);
+assert.equal(accountLocked.lock.account,true);
+assert(!JSON.stringify(accountLocked).includes(account.token));
+assert.equal((await openWithRecoveryKey(accountLocked,account.token)).value.body,original.body);
+const accountEdited=await sealNote({...original,body:'Account edit'},(await openWithRecoveryKey(accountLocked,account.token)).session);
+assert.equal(accountEdited.lock.account,true);
+assert.equal((await openWithRecoveryKey(accountEdited,account.token)).value.body,'Account edit');
+await assert.rejects(async()=>openWithRecoveryKey(accountLocked,(await createAccountNoteKey()).token));
+const oldKey=await recoveryKeyFromPassword(password,sealed.lock.salt);
+assert(isRecoveryKey(oldKey)&&!oldKey.includes(password));
+assert.equal((await openWithRecoveryKey(sealed,oldKey)).value.body,original.body);
+console.log('PASS account recovery, locked snapshots omit credentials, old password lock key migration');

@@ -9,4 +9,14 @@
   <item name="android:navigationBarColor">#f5f6f3</item>
   <item name="android:windowBackground">#f5f6f3</item>
  </style>
+ <!-- A neutral launch-only surface; Android starts this window before
+      Activity code can consult the saved appearance mirror. -->
+ <style name="AppLaunchTheme" parent="@style/AppTheme">
+  <item name="android:windowLightStatusBar">false</item>
+  <item name="android:windowLightNavigationBar">false</item>
+  <item name="android:statusBarColor">#202521</item>
+  <item name="android:navigationBarColor">#202521</item>
+  <item name="android:windowBackground">#202521</item>
+ </style>
 </resources>
+

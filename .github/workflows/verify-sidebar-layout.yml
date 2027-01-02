@@ -1,0 +1,58 @@
+name: Verify rendered sidebar layout
+on:
+  push:
+    branches: [biometric-pin-motion]
+    paths:
+      - '.github/workflows/verify-sidebar-layout.yml'
+      - 'desktop/scripts/test-sidebar-layout.cjs'
+      - 'desktop/scripts/test-android-startup.cjs'
+      - 'desktop/scripts/test-editor-formatting.cjs'
+      - 'dist/**'
+      - 'android/app/src/**'
+      - 'tests/**'
+permissions:
+  contents: read
+jobs:
+  rendered-sidebar:
+    if: github.repository == 'ykimran/Notepad'
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Generate frontend and install test-only browser harness
+        shell: pwsh
+        run: |
+          python desktop/scripts/prepare_frontend.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Set-Location desktop
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.52.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify swipe direction logic and source regressions
+        shell: pwsh
+        run: |
+          $classes = Join-Path $env:RUNNER_TEMP 'swipe-classes'
+          New-Item -ItemType Directory -Force -Path $classes | Out-Null
+          javac -d $classes android/app/src/main/java/com/memento/notes/DrawerSwipe.java tests/DrawerSwipeTest.java
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          java -cp $classes com.memento.notes.DrawerSwipeTest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem tests/*.mjs | ForEach-Object {
+            node $_.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Verify real browser layout in Microsoft Edge
+        shell: pwsh
+        env:
+          CHROMIUM_CHANNEL: msedge
+        run: |
+          node desktop/scripts/test-android-startup.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node desktop/scripts/test-editor-formatting.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node desktop/scripts/test-sidebar-layout.cjs
+
