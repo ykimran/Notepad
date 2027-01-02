@@ -15,6 +15,9 @@ import android.graphics.drawable.RippleDrawable;
 import android.view.Window;
 import android.widget.ScrollView;
 import android.transition.AutoTransition;
+import android.transition.ChangeBounds;
+import android.transition.Fade;
+import android.transition.TransitionSet;
 import android.transition.TransitionManager;
 import java.util.Arrays;
 import android.app.KeyguardManager;
@@ -60,6 +63,7 @@ final class AppLock {
     private final StringBuilder pinEntry=new StringBuilder();
     private boolean keypadOpen,pinChecking,setupInFlight;
     private Dialog pinDialog;
+    private NoteSheet noteSheet;
     private boolean customPending, webPrompt;
     private int ink=Color.rgb(32,36,33),accent=Color.rgb(101,84,158),surface=Color.rgb(245,246,243);
     private String font="";
@@ -97,7 +101,7 @@ final class AppLock {
         devicePin.setOnClickListener(v->useDevicePin());
         keypad=new LinearLayout(host);keypad.setOrientation(LinearLayout.VERTICAL);keypad.setGravity(Gravity.CENTER);
         pinDots=new TextView(host);pinDots.setTextSize(23);pinDots.setGravity(Gravity.CENTER);keypad.addView(pinDots,new LinearLayout.LayoutParams(-1,dp(45)));
-        addPinKeys(keypad,true,digit->{
+        fingerprintKey=addPinKeys(keypad,true,digit->{
             if("fingerprint".equals(digit)){closeKeypad(true);requestUnlock();}
             else if("delete".equals(digit)){if(!pinChecking&&pinEntry.length()>0){pinEntry.setCharAt(pinEntry.length()-1,'\0');pinEntry.setLength(pinEntry.length()-1);}renderPinDots();}
             else enterPinDigit(digit);
@@ -297,7 +301,8 @@ final class AppLock {
         number.setPadding(0,Math.max(0,shift),0,Math.max(0,-shift));
 
     }
-    private void addPinKeys(LinearLayout pad,boolean fingerprint,java.util.function.Consumer<String> onKey){
+    private ImageView addPinKeys(LinearLayout pad,boolean fingerprint,java.util.function.Consumer<String> onKey){
+        ImageView fingerprintButton=null;
         int size=Math.min(60,Math.max(44,(host.getResources().getConfiguration().screenWidthDp-104)/3));
         for(int row=0;row<4;row++){
             LinearLayout line=new LinearLayout(host);line.setGravity(Gravity.CENTER);
@@ -310,7 +315,7 @@ final class AppLock {
                     ImageView image=new ImageView(host);image.setImageResource(index==9?R.drawable.notepad_fingerprint:R.drawable.lucide_delete);
                     image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
                     int iconPadding=dp((size-26)/2);image.setPadding(iconPadding,iconPadding,iconPadding,iconPadding);key=image;
-                    if(index==9&&fingerprint)fingerprintKey=image;
+                    if(index==9&&fingerprint)fingerprintButton=image;
                     key.setContentDescription(index==9?"Use fingerprint":"Delete digit");
                 }else{
                     Button number=new Button(host);number.setAllCaps(false);number.setMinHeight(0);number.setMinimumHeight(0);number.setMinWidth(0);number.setMinimumWidth(0);number.setPadding(0,0,0,0);number.setText(digit);number.setTextSize(25);number.setStateListAnimator(null);number.setElevation(0);number.setTranslationZ(0);
@@ -321,7 +326,7 @@ final class AppLock {
             }
             pad.addView(line,new LinearLayout.LayoutParams(-1,-2));
         }
-        stylePinKeys(pad);
+        stylePinKeys(pad);return fingerprintButton;
     }
     private void stylePinKeys(LinearLayout pad){
         if(pad==null)return;
@@ -345,7 +350,8 @@ final class AppLock {
     /** Shared, masked, themed keypad for setup and verification. The PIN verifier remains unchanged. */
     private final class PinSheet {
         final Dialog dialog=new Dialog(host);
-        final LinearLayout panel=new LinearLayout(host),body=new LinearLayout(host),pad=new LinearLayout(host);
+        final LinearLayout panel=new LinearLayout(host),body=new LinearLayout(host),pad=new LinearLayout(host),actions=new LinearLayout(host);
+        final ScrollView scroll=new ScrollView(host);
         final TextView heading=new TextView(host),hint=new TextView(host),dots=new TextView(host);
         final Button cancel=new Button(host),next=new Button(host);
         final boolean setup;
@@ -358,7 +364,7 @@ final class AppLock {
             dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
             panel.setOrientation(LinearLayout.VERTICAL);panel.setGravity(Gravity.CENTER_HORIZONTAL);
             panel.setPadding(dp(20),dp(20),dp(20),dp(20));
-            panel.setClipToPadding(false);
+            panel.setClipToPadding(false);panel.setClipChildren(false);
             panel.setBackground(shape(surface,22));
             heading.setTextSize(22);heading.setTypeface(title.getTypeface());heading.setTextColor(ink);heading.setGravity(Gravity.CENTER);
             hint.setTextSize(14);hint.setTypeface(description.getTypeface());hint.setTextColor(ink);hint.setGravity(Gravity.CENTER);
@@ -369,9 +375,9 @@ final class AppLock {
             body.addView(dots,new LinearLayout.LayoutParams(-1,dp(42)));
             pad.setOrientation(LinearLayout.VERTICAL);pad.setGravity(Gravity.CENTER);body.addView(pad,new LinearLayout.LayoutParams(-1,-2));
             addPinKeys(pad,false,this::press);
-            ScrollView scroll=new ScrollView(host);scroll.setFillViewport(false);scroll.setClipToPadding(false);scroll.addView(body);
-            panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
-            LinearLayout actions=new LinearLayout(host);actions.setGravity(Gravity.CENTER);panel.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+            scroll.setFillViewport(false);scroll.setClipToPadding(false);scroll.addView(body);
+            panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
+            actions.setGravity(Gravity.CENTER);actions.setClipChildren(false);actions.setClipToPadding(false);panel.addView(actions,new LinearLayout.LayoutParams(-1,-2));
             cancel.setText("Cancel");next.setText("Continue");
             for(Button button:new Button[]{cancel,next}){
                 button.setAllCaps(false);button.setTypeface(description.getTypeface());button.setTextSize(14);
@@ -396,16 +402,25 @@ final class AppLock {
                 w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
                 w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
                 w.setDimAmount(.40f);
-                Rect frame=new Rect();host.getWindow().getDecorView().getWindowVisibleDisplayFrame(frame);
-                int available=frame.width()>0?frame.width():host.getResources().getDisplayMetrics().widthPixels;
-                int maxHeight=frame.height()>0?frame.height():host.getResources().getDisplayMetrics().heightPixels;
-                int width=Math.min(dp(360),available-dp(28));
-                // A bounded window and a zero-height weighted scrolling body
-                // give the action row real space, even on short displays.
-                body.measure(View.MeasureSpec.makeMeasureSpec(Math.max(dp(100),width-dp(40)),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
-                int desired=body.getMeasuredHeight()+dp(40+58);
-                w.setLayout(width,Math.min(desired,Math.max(dp(130),maxHeight-dp(24))));
+                w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+                resize();
             }
+        }
+        void resize(){
+            Window w=dialog.getWindow();if(w==null||!dialog.isShowing())return;
+            Rect frame=new Rect();host.getWindow().getDecorView().getWindowVisibleDisplayFrame(frame);
+            int available=frame.width()>0?frame.width():host.getResources().getDisplayMetrics().widthPixels;
+            int maxHeight=frame.height()>0?frame.height():host.getResources().getDisplayMetrics().heightPixels;
+            int width=Math.max(dp(180),Math.min(dp(360),available-dp(28)));
+            int innerWidth=Math.max(1,width-panel.getPaddingLeft()-panel.getPaddingRight());
+            int exact=View.MeasureSpec.makeMeasureSpec(innerWidth,View.MeasureSpec.EXACTLY);
+            int natural=View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED);
+            // Measure the *actual* footer, including button margins and density rounding.
+            // Bound only the scroll area. The window itself wraps the measured panel.
+            body.measure(exact,natural);actions.measure(exact,natural);
+            int room=maxHeight-dp(24)-panel.getPaddingTop()-panel.getPaddingBottom()-actions.getMeasuredHeight();
+            scroll.setLayoutParams(new LinearLayout.LayoutParams(-1,Math.max(dp(48),Math.min(body.getMeasuredHeight(),room))));
+            w.setLayout(width,-2);
         }
         int limit(){return !setup?pin.length():first==null?6:first.length;}
         void renderStage(){
@@ -416,7 +431,7 @@ final class AppLock {
             // A known-length PIN verifies automatically, including confirmation.
             next.setCompoundDrawables(null,null,null,null);
             next.setVisibility(setup&&first==null?View.VISIBLE:View.GONE);
-            drawDots();
+            drawDots();resize();
         }
         void drawDots(){
             StringBuilder masked=new StringBuilder();
@@ -462,6 +477,152 @@ final class AppLock {
             },setup?"notepad-pin-setup":"notepad-pin-confirm").start();
         }
     }
+    /** Modal counterpart of the app-lock keypad. PIN entry never crosses the WebView bridge. */
+    private final class NoteSheet {
+        final Dialog dialog=new Dialog(host);
+        final FrameLayout root=new FrameLayout(host);
+        final LinearLayout panel=new LinearLayout(host),pad=new LinearLayout(host),actions=new LinearLayout(host);
+        final ScrollView scroll=new ScrollView(host);
+        final TextView heading=new TextView(host),hint=new TextView(host),dots=new TextView(host);
+        final ImageView glyph=new ImageView(host),keyGlyph;
+        final Button usePin=new Button(host),cancel=new Button(host);
+        final StringBuilder entry=new StringBuilder();
+        final Runnable pinSelected,fingerprintSelected,canceled,verified;
+        final boolean allowPin;
+        boolean pinMode,checking,closed;
+        int attempt,motionGeneration;
+        ImageView ghost;
+        AnimatorSet glyphMotion;
+        ViewTreeObserver.OnPreDrawListener preDraw;
+        NoteSheet(String message,boolean allowPin,Runnable pinSelected,Runnable fingerprintSelected,Runnable canceled,Runnable verified){
+            this.allowPin=allowPin;this.pinSelected=pinSelected;this.fingerprintSelected=fingerprintSelected;this.canceled=canceled;this.verified=verified;
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            root.setPadding(dp(14),dp(12),dp(14),dp(12));root.setClipChildren(false);root.setClipToPadding(false);
+            root.setOnClickListener(v->dialog.dismiss());
+            panel.setOrientation(LinearLayout.VERTICAL);panel.setGravity(Gravity.CENTER_HORIZONTAL);panel.setPadding(dp(20),dp(20),dp(20),dp(20));
+            panel.setBackground(shape(surface,22));panel.setClickable(true);panel.setClipChildren(false);panel.setClipToPadding(false);
+            scroll.setFillViewport(false);scroll.setClipToPadding(false);scroll.addView(panel,new ScrollView.LayoutParams(-1,-2));
+            int width=Math.min(dp(360),host.getResources().getDisplayMetrics().widthPixels-dp(28));
+            root.addView(scroll,new FrameLayout.LayoutParams(Math.max(dp(160),width),-2,Gravity.CENTER));
+            glyph.setImageResource(R.drawable.notepad_fingerprint);glyph.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            glyph.setPadding(dp(14),dp(14),dp(14),dp(14));glyph.setColorFilter(accent);glyph.setBackground(shape(neutralKeyColor(),999));
+            glyph.setContentDescription("Retry fingerprint");glyph.setOnClickListener(v->{if(!pinMode)fingerprintSelected.run();});
+            panel.addView(glyph,new LinearLayout.LayoutParams(dp(70),dp(70)));
+            heading.setText("Unlock note");heading.setTextSize(22);heading.setGravity(Gravity.CENTER);heading.setTypeface(title.getTypeface());heading.setTextColor(ink);
+            panel.addView(heading,new LinearLayout.LayoutParams(-1,-2));
+            hint.setText(message);hint.setTextSize(14);hint.setGravity(Gravity.CENTER);hint.setTypeface(description.getTypeface());hint.setTextColor(ink);
+            LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(8);panel.addView(hint,hp);
+            dots.setTextSize(22);dots.setTypeface(description.getTypeface());dots.setTextColor(accent);dots.setGravity(Gravity.CENTER);
+            pad.setOrientation(LinearLayout.VERTICAL);pad.setGravity(Gravity.CENTER);
+            pad.addView(dots,new LinearLayout.LayoutParams(-1,dp(42)));
+            keyGlyph=addPinKeys(pad,true,this::press);panel.addView(pad,new LinearLayout.LayoutParams(-1,-2));pad.setVisibility(View.GONE);
+            actions.setGravity(Gravity.CENTER);actions.setClipChildren(false);panel.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+            usePin.setText("Use PIN");cancel.setText("Cancel");
+            for(Button button:new Button[]{usePin,cancel}){
+                button.setAllCaps(false);button.setTypeface(description.getTypeface());button.setTextSize(14);
+                button.setStateListAnimator(null);button.setElevation(0);button.setBackgroundTintList(null);button.setMinHeight(0);button.setMinimumHeight(0);button.setPadding(dp(8),0,dp(8),0);
+                LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(46),1f);bp.setMargins(dp(4),dp(12),dp(4),0);actions.addView(button,bp);
+            }
+            usePin.setTextColor(onAccent());usePin.setBackground(keyBackground(accent,24));usePin.setVisibility(allowPin?View.VISIBLE:View.GONE);
+            cancel.setTextColor(ink);cancel.setBackground(keyBackground(neutralKeyColor(),24));cancel.setOnClickListener(v->dialog.dismiss());
+            usePin.setOnClickListener(v->switchMode(true));
+            dialog.setContentView(root);
+            dialog.setOnDismissListener(d->{boolean notify=!closed;closed=true;attempt++;cancelMotion();wipe(entry);if(noteSheet==this)noteSheet=null;if(notify)canceled.run();});
+        }
+        void show(){
+            dialog.show();Window window=dialog.getWindow();if(window!=null){
+                window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+                window.setDimAmount(.40f);window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+                window.setLayout(-1,-1);
+            }
+        }
+        void close(){closed=true;attempt++;cancelMotion();wipe(entry);dialog.dismiss();}
+        void status(String message,boolean failed){
+            if(closed||pinMode)return;hint.setText(message);glyph.setColorFilter(failed?Color.rgb(186,26,26):accent);
+            hint.setTextColor(failed?Color.rgb(186,26,26):ink);
+        }
+        Rect glyphInRoot(ImageView view){
+            int[] a=new int[2],b=new int[2];view.getLocationInWindow(a);root.getLocationInWindow(b);
+            int l=a[0]-b[0]+view.getPaddingLeft(),t=a[1]-b[1]+view.getPaddingTop();
+            int w=view.getWidth()-view.getPaddingLeft()-view.getPaddingRight(),h=view.getHeight()-view.getPaddingTop()-view.getPaddingBottom();
+            int size=Math.min(w,h);return new Rect(l+(w-size)/2,t+(h-size)/2,l+(w-size)/2+size,t+(h-size)/2+size);
+        }
+        void cancelMotion(){
+            motionGeneration++;
+            if(preDraw!=null){ViewTreeObserver obs=root.getViewTreeObserver();if(obs.isAlive())obs.removeOnPreDrawListener(preDraw);preDraw=null;}
+            if(glyphMotion!=null){AnimatorSet old=glyphMotion;glyphMotion=null;old.cancel();}
+            if(ghost!=null){root.getOverlay().remove(ghost);ghost=null;}
+            glyph.setImageAlpha(255);keyGlyph.setImageAlpha(255);
+            TransitionManager.endTransitions(root);
+        }
+        void switchMode(boolean toPin){
+            if(closed||pinMode==toPin||(toPin&&!allowPin)||checking)return;
+            cancelMotion();attempt++;wipe(entry);
+            boolean animate=root.isLaidOut()&&android.animation.ValueAnimator.areAnimatorsEnabled();
+            ImageView from=toPin?glyph:keyGlyph,to=toPin?keyGlyph:glyph;
+            Rect before=animate?glyphInRoot(from):null;
+            if(animate&&before.width()>0){
+                final int epoch=motionGeneration;
+                // Capture the destination after layout, before ChangeBounds rewinds the panel.
+                glyph.setImageAlpha(0);keyGlyph.setImageAlpha(0);
+                preDraw=()->{
+                    root.getViewTreeObserver().removeOnPreDrawListener(preDraw);preDraw=null;
+                    if(closed||epoch!=motionGeneration)return true;
+                    Rect end=glyphInRoot(to);
+                    if(end.width()<=0){glyph.setImageAlpha(255);keyGlyph.setImageAlpha(255);return true;}
+                    ImageView moving=new ImageView(host);moving.setImageResource(R.drawable.notepad_fingerprint);moving.setColorFilter(accent);
+                    moving.setScaleType(ImageView.ScaleType.FIT_CENTER);moving.layout(before.left,before.top,before.right,before.bottom);
+                    moving.setPivotX(0);moving.setPivotY(0);root.getOverlay().add(moving);ghost=moving;
+                    float scale=(float)end.width()/before.width();
+                    AnimatorSet motion=new AnimatorSet();motion.playTogether(ObjectAnimator.ofFloat(moving,View.TRANSLATION_X,0,end.left-before.left),ObjectAnimator.ofFloat(moving,View.TRANSLATION_Y,0,end.top-before.top),ObjectAnimator.ofFloat(moving,View.SCALE_X,1,scale),ObjectAnimator.ofFloat(moving,View.SCALE_Y,1,scale));
+                    motion.setDuration(KEYPAD_MOTION_MS);motion.setInterpolator(new PathInterpolator(.2f,0f,0f,1f));
+                    motion.addListener(new AnimatorListenerAdapter(){@Override public void onAnimationEnd(Animator a){if(ghost==moving){root.getOverlay().remove(moving);ghost=null;glyph.setImageAlpha(255);keyGlyph.setImageAlpha(255);}if(glyphMotion==motion)glyphMotion=null;}});
+                    glyphMotion=motion;motion.start();return true;
+                };
+                root.getViewTreeObserver().addOnPreDrawListener(preDraw);
+            }
+            if(animate){
+                TransitionSet transition=new TransitionSet().setOrdering(TransitionSet.ORDERING_TOGETHER);
+                transition.addTransition(new ChangeBounds()).addTransition(new Fade());
+                transition.setDuration(KEYPAD_MOTION_MS);transition.setInterpolator(new PathInterpolator(.2f,0f,0f,1f));
+                TransitionManager.beginDelayedTransition(root,transition);
+            }
+            pinMode=toPin;glyph.setVisibility(toPin?View.GONE:View.VISIBLE);pad.setVisibility(toPin?View.VISIBLE:View.GONE);usePin.setVisibility(!toPin&&allowPin?View.VISIBLE:View.GONE);
+            glyph.setColorFilter(accent);hint.setTextColor(ink);hint.setText(toPin?"Enter your Notepad PIN":"Preparing fingerprint…");drawDots();
+            if(toPin)pinSelected.run();else fingerprintSelected.run();
+        }
+        void drawDots(){
+            StringBuilder masked=new StringBuilder();for(int i=0;i<pin.length();i++)masked.append(i<entry.length()?"● ":"○ ");dots.setText(masked.toString().trim());
+            dots.setContentDescription(entry.length()+" digits entered");
+        }
+        void press(String digit){
+            if(closed||!pinMode||checking)return;
+            if("fingerprint".equals(digit)){switchMode(false);return;}
+            if("delete".equals(digit)){if(entry.length()>0){entry.setCharAt(entry.length()-1,'\0');entry.setLength(entry.length()-1);}drawDots();return;}
+            long wait=pin.waitMillis();if(wait>0){hint.setText("Try again in "+((wait+999)/1000)+" seconds");return;}
+            if(entry.length()>=pin.length())return;entry.append(digit);drawDots();if(entry.length()!=pin.length())return;
+            char[] candidate=copyEntry(entry);checking=true;int request=++attempt;
+            new Thread(()->{
+                boolean ok=pin.check(candidate);host.runOnUiThread(()->{
+                    if(closed||request!=attempt||!pinMode)return;
+                    checking=false;wipe(entry);drawDots();
+                    if(!resumed||locked){dialog.dismiss();return;}
+                    if(ok)verified.run();
+                    else{long remaining=pin.waitMillis();hint.setText(remaining>0?"Try again in "+((remaining+999)/1000)+" seconds":"Incorrect PIN. Try again.");}
+                });
+            },"notepad-note-pin-verify").start();
+        }
+    }
+    boolean showNotePrompt(String message,boolean allowPin,Runnable pinSelected,Runnable fingerprintSelected,Runnable canceled,Runnable verified){
+        if(!resumed||locked||host.isFinishing()||host.isDestroyed())return false;
+        if(noteSheet==null){noteSheet=new NoteSheet(message,allowPin,pinSelected,fingerprintSelected,canceled,verified);noteSheet.show();}
+        else noteSheet.status(message,false);
+        return true;
+    }
+    void notePromptStatus(String message,boolean failed){if(noteSheet!=null)noteSheet.status(message,failed);}
+    void notePromptPin(){if(noteSheet!=null)noteSheet.switchMode(true);}
+    void closeNotePrompt(){if(noteSheet!=null){NoteSheet previous=noteSheet;noteSheet=null;previous.close();}}
     private void createPin(java.util.function.Consumer<Boolean> done){
         if(setupInFlight||!resumed){done.accept(false);return;}
         setupInFlight=true;new PinSheet(true,done).show();
@@ -471,6 +632,9 @@ final class AppLock {
         new PinSheet(false,this::finish).show();
     }
     boolean hasPin(){return pin.exists();}
+    void ensureNotePin(java.util.function.Consumer<Boolean> done){
+        if(pin.exists()){done.accept(true);return;}createPin(done);
+    }
     private void clearFailure(){if(resetFailure!=null){cover.removeCallbacks(resetFailure);resetFailure=null;}icon.setColorFilter(customSupported()?accent:ink);}
     private void setRecentsPrivacy(){
         // Do not block screenshots. Recents thumbnails are separately suppressed
@@ -504,16 +668,16 @@ final class AppLock {
         // prompt if Android backgrounds the app, so a later callback cannot reveal content.
         if(pending&&!ownCredentialActivity&&signal!=null){CancellationSignal s=signal;finish(false);s.cancel();}
     }
-    void destroy(){if(pinDialog!=null)pinDialog.dismiss();generation++;clearFailure();cancelKeypadMotion();cover.animate().cancel();resumed=false;completion=null;pending=false;if(signal!=null){signal.cancel();signal=null;}}
+    void destroy(){closeNotePrompt();if(pinDialog!=null)pinDialog.dismiss();generation++;clearFailure();cancelKeypadMotion();cover.animate().cancel();resumed=false;completion=null;pending=false;if(signal!=null){signal.cancel();signal=null;}}
     void setEnabled(boolean value){
-        if(locked||pending||setupInFlight){host.appLockStatus(enabled(),"Unlock the app first.");return;}
+        if(locked||pending||setupInFlight||noteSheet!=null){host.appLockStatus(enabled(),"Unlock the app first.");return;}
         if(value==enabled()){host.appLockStatus(enabled(),"");return;}
         if(value&&!enrolledFingerprint()){host.appLockStatus(enabled(),"Enroll a fingerprint in Android Settings first.");return;}
         if(!secure()&&(value||!pin.exists())){host.appLockStatus(enabled(),"Enable Android screen security first.");return;}
         authenticate(value?"Enable app lock":"Turn off app lock",ok->{
             if(!ok){host.appLockStatus(enabled(),"Authentication canceled");return;}
-            if(value){createPin(saved->{if(saved&&prefs.edit().putBoolean("enabled",true).commit()){setRecentsPrivacy();host.appLockStatus(true,"App lock enabled");}else{if(saved)pin.clear();host.appLockStatus(enabled(),"PIN setup canceled or could not be saved");}});}
-            else{if(!prefs.edit().putBoolean("enabled",false).commit()){host.appLockStatus(enabled(),"Could not save the setting.");return;}pin.clear();setRecentsPrivacy();reveal();host.appLockStatus(false,"App lock disabled");}
+            if(value){ensureNotePin(saved->{if(saved&&prefs.edit().putBoolean("enabled",true).commit()){setRecentsPrivacy();host.appLockStatus(true,"App lock enabled");}else{host.appLockStatus(enabled(),"PIN setup canceled or could not be saved");}});}
+            else{if(!prefs.edit().putBoolean("enabled",false).commit()){host.appLockStatus(enabled(),"Could not save the setting.");return;}setRecentsPrivacy();reveal();host.appLockStatus(false,"App lock disabled");}
         });
     }
     private void requestUnlock(){

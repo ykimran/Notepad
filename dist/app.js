@@ -984,7 +984,7 @@ function nativeUnlock(method,id,salt,secret){
   if(nativeUnlockRequest){resolve({status:'cancel'});return;}
   const request=uid();nativeUnlockRequest={id:request,resolve};
   try{
-   if(method==='unlockNote'&&window.MementoNative.canPreviewCustomFingerprint?.())window.mementoFingerprintDialog('Unlock note','Preparing fingerprint…');
+   if(method==='unlockNote'&&!window.MementoNative.hasNativeNotePrompt?.()&&window.MementoNative.canPreviewCustomFingerprint?.())window.mementoFingerprintDialog('Unlock note','Preparing fingerprint…');
    if(secret===undefined)window.MementoNative[method](request,id,salt);else window.MementoNative[method](request,id,salt,secret);
   }catch{nativeUnlockRequest=null;window.mementoFingerprintDialog(null,'');resolve({status:'error'});}
  });
@@ -1899,17 +1899,28 @@ $('toolPromptForm').onsubmit=e=>{
 };
 const linkQuickOpen=el('div','link-quick-open'),openLinkAction=el('button','','Open'),editLinkAction=el('button','','Edit');
 openLinkAction.type=editLinkAction.type='button';linkQuickOpen.append(openLinkAction,editLinkAction);linkQuickOpen.hidden=true;document.body.append(linkQuickOpen);
-let activeEditorLink=null;
-function hideLinkQuickOpen(){linkQuickOpen.hidden=true;activeEditorLink=null;}
+let activeEditorLink=null,linkPositionFrame=0;
+function hideLinkQuickOpen(){linkQuickOpen.hidden=true;linkQuickOpen.style.visibility='';activeEditorLink=null;if(linkPositionFrame){cancelAnimationFrame(linkPositionFrame);linkPositionFrame=0;}}
+function queueLinkPosition(){if(activeEditorLink&&!linkPositionFrame)linkPositionFrame=requestAnimationFrame(()=>{linkPositionFrame=0;if(activeEditorLink)positionLinkQuickOpen(activeEditorLink);});}
 function followEditorLink(a){
  if(!a||!editor.contains(a)||!draft||$('editing').hidden)return;const href=a.getAttribute('href');hideLinkQuickOpen();
  if(href.startsWith('#note-')){const n=visibleNotes().find(n=>n.id===href.slice(6)&&!n.value.trashed);if(n)openNote(n);else toast('Linked note is unavailable.');}
  else if(safeExternalUrl(href)){if(nativeAvailable()&&window.MementoNative.openNoteLink)window.MementoNative.openNoteLink(href);else window.open(href,'_blank','noopener,noreferrer');}
 }
 function positionLinkQuickOpen(a){
- const r=a.getBoundingClientRect(),w=linkQuickOpen.offsetWidth,h=linkQuickOpen.offsetHeight,z=appZoom();
- linkQuickOpen.style.left=Math.max(4,Math.min(window.innerWidth-w-4,r.left))/z+'px';
- linkQuickOpen.style.top=(r.bottom+h+6<=window.innerHeight?r.bottom+5:Math.max(4,r.top-h-5))/z+'px';
+ if(!editor.contains(a)||!draft||$('editing').hidden){hideLinkQuickOpen();return;}
+ const r=a.getBoundingClientRect(),popup=linkQuickOpen.getBoundingClientRect(),z=appZoom(),viewport=window.visualViewport;
+ const clip=$('noteScroll').getBoundingClientRect(),left=Math.max(4,(viewport?.offsetLeft||0)+4,clip.left+4);
+ const right=Math.min(window.innerWidth,(viewport?.offsetLeft||0)+(viewport?.width||window.innerWidth),clip.right)-4;
+ const top=Math.max(4,(viewport?.offsetTop||0)+4,clip.top+4);
+ const bottom=Math.min(window.innerHeight,(viewport?.offsetTop||0)+(viewport?.height||window.innerHeight),clip.bottom)-4;
+ // IME animation can temporarily move a link outside the visible editor.
+ // Keep the anchor and restore the popup as soon as the link is visible again.
+ const visible=r.bottom>top&&r.top<bottom&&r.right>left&&r.left<right&&bottom-top>=popup.height;
+ linkQuickOpen.style.visibility=visible?'':'hidden';
+ if(!visible)return;
+ linkQuickOpen.style.left=Math.max(left,Math.min(right-popup.width,r.left))/z+'px';
+ linkQuickOpen.style.top=Math.max(top,Math.min(bottom-popup.height,r.top-popup.height-5>=top?r.top-popup.height-5:r.bottom+5))/z+'px';
 }
 linkQuickOpen.addEventListener('pointerdown',e=>e.preventDefault());
 openLinkAction.onclick=()=>followEditorLink(activeEditorLink);
@@ -1924,15 +1935,24 @@ editLinkAction.onclick=()=>{
 };
 editor.addEventListener('click',e=>{
  const a=e.target.closest('a[href]');if(!a||!editor.contains(a)){hideLinkQuickOpen();return;}
- e.preventDefault();if(e.target instanceof HTMLImageElement&&!draft?.trashed)return;
+ // Capture before other editor listeners can re-render or detach the anchor.
+ // Never let a contenteditable link navigate via the WebView's default action.
+ e.preventDefault();
+ if(e.target instanceof HTMLImageElement&&!draft?.trashed)return;
+ e.stopPropagation();
  if(document.body.dataset.desktop==='true'&&e.ctrlKey){followEditorLink(a);return;}
  // Native contenteditable pointer handling normally places the cursor. On
  // engines that do not, explicitly position it inside the clicked link.
  if(!draft?.trashed&&(document.activeElement!==editor||!(a.contains(getSelection()?.anchorNode)))){editor.focus();const r=document.caretRangeFromPoint?.(e.clientX,e.clientY);if(r&&a.contains(r.startContainer)){getSelection().removeAllRanges();getSelection().addRange(r);}else focusAt(a,true);captureEditorSelection();}
- activeEditorLink=a;editLinkAction.hidden=!!draft?.trashed;linkQuickOpen.hidden=false;positionLinkQuickOpen(a);
-});
+ captureEditorSelection();queueEditorSelection();activeEditorLink=a;editLinkAction.hidden=!!draft?.trashed;linkQuickOpen.hidden=false;linkQuickOpen.style.visibility='';positionLinkQuickOpen(a);queueLinkPosition();
+},true);
+editor.addEventListener('auxclick',e=>{if(e.target.closest?.('a[href]'))e.preventDefault();},true);
 document.addEventListener('pointerdown',e=>{if(!linkQuickOpen.contains(e.target)&&!e.target.closest?.('#body a[href]'))hideLinkQuickOpen();});
-$('noteScroll').addEventListener('scroll',hideLinkQuickOpen,{passive:true});window.addEventListener('resize',hideLinkQuickOpen);
+$('noteScroll').addEventListener('scroll',queueLinkPosition,{passive:true});
+window.addEventListener('resize',queueLinkPosition);
+window.visualViewport?.addEventListener('resize',queueLinkPosition);
+window.visualViewport?.addEventListener('scroll',queueLinkPosition);
+if(typeof ResizeObserver==='function')new ResizeObserver(queueLinkPosition).observe($('noteScroll'));
 editor.addEventListener('input',hideLinkQuickOpen);
 const calloutPresetIcons={note:'pencil',info:'info',tip:'lightbulb',todo:'check',success:'circle-check',question:'circle-help',warning:'triangle-alert',danger:'flame',example:'bullets',quote:'quote'};
 function calloutPresetItems(action){return ['Note','Info','Tip','Todo','Success','Question','Warning','Danger','Example','Quote'].map(label=>[label,()=>action(label.toLowerCase(),label),false,calloutPresetIcons[label.toLowerCase()]]);}
@@ -2152,7 +2172,7 @@ function renderChangelog(){
  renderedChangelogVersion=version;
 }
 let startupReady=false;
-function installedVersion(){return nativeConfig().version||'0.36.0';}
+function installedVersion(){return nativeConfig().version||'0.37.0';}
 function showWhatsNew(){
  if(!state||$('whatsNewDialog').open)return;
  $('whatsNewVersion').textContent='Version '+installedVersion();renderWhatsNew(installedVersion());$('whatsNewDialog').showModal();
@@ -2335,7 +2355,7 @@ $('bugReport').onclick=e=>{
  if(nativeAvailable()&&window.MementoNative.reportBug){e.preventDefault();window.MementoNative.reportBug();return;}
  e.currentTarget.href='mailto:notepad.support@gmail.com?subject='+encodeURIComponent('Notepad – Bug report')+'&body='+encodeURIComponent('Version: '+installedVersion()+'\nPlatform: Web\n\nDescribe the issue:\n');
 };
-function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.36.0');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('fingerprintPreference').hidden=$('biometricExperiments').hidden=typeof window.MementoNative.customFingerprintEnabled!=='function';if(!$('biometricExperiments').hidden){$('customFingerprintToggle').value=window.MementoNative.customFingerprintEnabled()?'custom':'system';$('biometricPrewarmToggle').checked=window.MementoNative.biometricPrewarmEnabled();}$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('checkUpdate').hidden=false;}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('noteStatsMode').value=noteStatsMode();$('markdownToggle').checked=p.markdownShortcuts!==false;$('listContinueToggle').checked=p.continueLists!==false;$('cursorMode').value=p.cursorMode||'last';refreshBackupSettings();$('notePreview').value=p.preview==='none'?'none':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').querySelector('option[value=dropbox]').disabled=p.provider!=='dropbox';$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;settingsContent.scrollTop=0;if(settingsHome){openSettingsPage('');settingsHome.querySelector('.settings-content').scrollTop=0;settings.showModal();}else{settings.showModal();openSettingsPage('');}}}
+function showSettings(){$('aboutVersion').textContent='Version '+(nativeConfig().version||'0.37.0');if(nativeAvailable()&&typeof window.MementoNative.appLockEnabled==='function'){$('appLockSettings').hidden=false;$('fingerprintPreference').hidden=$('biometricExperiments').hidden=typeof window.MementoNative.customFingerprintEnabled!=='function';if(!$('biometricExperiments').hidden){$('customFingerprintToggle').value=window.MementoNative.customFingerprintEnabled()?'custom':'system';$('biometricPrewarmToggle').checked=window.MementoNative.biometricPrewarmEnabled();}$('appLockToggle').checked=window.MementoNative.appLockEnabled();$('appLockTiming').hidden=!$('appLockToggle').checked;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';}if(nativeAvailable()&&typeof window.MementoNative.checkForUpdates==='function'){$('checkUpdate').hidden=false;}if(nativeConfig().lightPalette)$('dynamicOption').hidden=false;if(nativeAvailable()){$('install').hidden=true;$('installHint').hidden=true;}const p=state.prefs;$('noteStatsMode').value=noteStatsMode();$('markdownToggle').checked=p.markdownShortcuts!==false;$('listContinueToggle').checked=p.continueLists!==false;$('cursorMode').value=p.cursorMode||'last';refreshBackupSettings();$('notePreview').value=p.preview==='none'?'none':'first-line';$('font').value=normalizeFont(p.font);$('density').value=p.density||'comfortable';$('color').value=p.color;$('mode').value=p.mode;$('provider').querySelector('option[value=dropbox]').disabled=p.provider!=='dropbox';$('provider').value=p.provider;$('autoSync').checked=p.autoSync;updateCloudPanel();renderSettingsChoices();if(!settings.open){$('syncAdvanced').open=false;settingsContent.scrollTop=0;if(settingsHome){openSettingsPage('');settingsHome.querySelector('.settings-content').scrollTop=0;settings.showModal();}else{settings.showModal();openSettingsPage('');}}}
 window.mementoAppLockStatus=(enabled,message)=>{$('appLockToggle').checked=!!enabled;$('appLockToggle').disabled=false;$('appLockTiming').hidden=!enabled;$('appLockDelay').disabled=false;$('appLockDelay').value=window.MementoNative.appLockDelay?.()||'immediate';$('appLockStatus').textContent=message||'Require device authentication when opening Notepad.';renderSettingsChoices();};
 $('customFingerprintToggle').onchange=()=>window.MementoNative?.setCustomFingerprint?.($('customFingerprintToggle').value==='custom');
 $('biometricPrewarmToggle').onchange=()=>window.MementoNative?.setBiometricPrewarm?.($('biometricPrewarmToggle').checked);

@@ -12,7 +12,7 @@ Notepad by Imran Yakub ([ykimran](https://github.com/ykimran)) is a free, open-s
 | **Rich-text editing** | Headings, bold, italics, underline, strikethrough, highlights, lists, checklists, editable tables, callouts, links, images and file attachments. |
 | **Writing tools** | Markdown shortcuts, customizable formatting toolbar, word and character count, and Windows keyboard shortcuts. |
 | **Organization** | Folders, pinned notes, search, sorting, drag-and-drop on Windows and a recycle bin. |
-| **Privacy and access** | Individually encrypted notes; folder protection on supported devices; optional app lock with fingerprint and PIN on Android; Windows Hello for supported protected notes and folders. |
+| **Privacy and access** | Individually encrypted notes; folder protection on supported devices; optional app lock and locally enrolled note unlock with fingerprint or shared Notepad PIN on Android; Windows Hello for supported protected notes and folders. |
 | **Sync** | Optional Google Drive synchronization, manual sync and automatic sync while the app is open. Dropbox is not currently available for new account connections. |
 | **Backup and transfer** | Local snapshots with configurable schedules and retention, Google Drive backups (daily when enabled and changes exist, retaining the latest seven), manual backups, restore and merge, JSON and Markdown ZIP exports. |
 | **Appearance** | System, light and dark modes, supported AMOLED and dynamic color options, accent palettes, Expressive colors, fonts, global zoom and compact layout. |
@@ -33,6 +33,7 @@ Install updates over the existing version to retain your data. On Windows, the u
 
 - Offline use does not require a cloud account. Optional sync communicates directly with your selected cloud provider, rather than a developer-hosted notebook server. Google Drive sync uses Notepad's own application-data folder, not your general Drive files.
 - Ordinary notes are not encrypted by Notepad. Individual note protection encrypts note content and attachments, but not all metadata (including titles). App and folder locks restrict access; they do not encrypt the entire notebook.
+- The Android PIN stays device-local and is shared with locally enrolled notes that have a cached recovery key. First-time protected-note enrollment and cloud recovery still require strong biometric authentication; the PIN is not a replacement for encryption.
 - Account-based protected-note recovery can use keys stored in the connected cloud account. This is not end-to-end encryption against the cloud provider or account holder. Keep device and cloud credentials secure.
 - Scheduled backup snapshots preserve individually encrypted notes; ordinary note contents remain readable. Manual full JSON and Markdown ZIP exports can contain decrypted protected notes after authentication and explicit consent. Keep exported files private.
 - Earlier backups, revision snapshots and disconnected devices may retain previous copies. Sync is not a replacement for independent backups.

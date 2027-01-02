@@ -220,7 +220,8 @@ public class NotesHostActivity extends ComponentActivity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){
                 Uri u=req.getUrl();if("https".equals(u.getScheme())&&"appassets.androidplatform.net".equals(u.getHost()))return false;
-                if(req.isForMainFrame()&&"https".equals(u.getScheme()))openBrowser(u);
+                // External note links are opened only via the explicit, validated bridge.
+                // Block any incidental WebView navigation from an editable anchor.
                 return true;
             }
             @Override public void onReceivedSslError(WebView v,SslErrorHandler handler,android.net.http.SslError e){handler.cancel();}
@@ -436,6 +437,15 @@ public class NotesHostActivity extends ComponentActivity {
     void appLockStatus(boolean enabled,String message){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoAppLockStatus?.("+enabled+","+JSONObject.quote(message)+")",null);}
     boolean notepadFingerprintSelected(){return noteVault!=null&&noteVault.customFingerprintEnabled();}
     void appLockFingerprintDialog(String title,String message,boolean failed){if(web!=null&&!isDestroyed())web.evaluateJavascript("window.mementoFingerprintDialog?.("+(title==null?"null":JSONObject.quote(title))+","+JSONObject.quote(message)+","+failed+","+(appLock!=null&&appLock.hasPin())+")",null);}
+    boolean hasSharedNotePin(){return appLock!=null&&appLock.hasPin();}
+    void ensureSharedNotePin(java.util.function.Consumer<Boolean> done){if(appLock==null){done.accept(false);return;}appLock.ensureNotePin(done);}
+    boolean showNotePrompt(String message,boolean allowPin,Runnable selected,Runnable fingerprint,Runnable cancel,Runnable verified){
+        return activityResumed&&appLock!=null&&appLock.showNotePrompt(message,allowPin,selected,fingerprint,cancel,verified);
+    }
+    void notePromptStatus(String message,boolean failed){if(appLock!=null)appLock.notePromptStatus(message,failed);}
+    void notePromptPin(){if(appLock!=null)appLock.notePromptPin();}
+    void closeNotePrompt(){if(appLock!=null)appLock.closeNotePrompt();}
+    boolean noteAuthForeground(){return activityResumed&&!isFinishing()&&!isDestroyed()&&appLock!=null&&!appLock.locked();}
     boolean canShowFingerprintDialog(){return web!=null&&!isFinishing()&&!isDestroyed()&&startupRevealed&&(appLock==null||!appLock.locked());}
     void fingerprintDialog(String title,String message){fingerprintDialog(title,message,false);}
     void fingerprintDialog(String title,String message,boolean failed){
@@ -494,6 +504,7 @@ public class NotesHostActivity extends ComponentActivity {
             }catch(Exception e){return false;}
         }
         @JavascriptInterface public void cancelFingerprintDialog(){runOnUiThread(()->{if(appLock!=null)appLock.cancelCustom();if(noteVault!=null)noteVault.cancelCustomFingerprint();});}
+        @JavascriptInterface public boolean hasNativeNotePrompt(){return true;}
         @JavascriptInterface public boolean canPreviewCustomFingerprint(){return noteVault!=null&&noteVault.canPreviewCustomFingerprint();}
         @JavascriptInterface public boolean customFingerprintEnabled(){return noteVault!=null&&noteVault.customFingerprintEnabled();}
         @JavascriptInterface public boolean biometricPrewarmEnabled(){return noteVault!=null&&noteVault.prewarmEnabled();}

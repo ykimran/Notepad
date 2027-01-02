@@ -2,6 +2,16 @@
 // Detailed release history is independent of the short What's New highlights.
 export const releaseHistory=[
 {
+  "tag": "v0.37",
+  "date": "2027-01-02",
+  "notes": [
+    "Android and Windows: a normal tap or click in a link places the cursor and shows Open and Edit without launching the browser. Ctrl+click on Windows still opens it.",
+    "Android: the link popup stays anchored through keyboard and format bar movement.",
+    "Android: PIN setup and confirmation dialogs measure the actual action row so Cancel and Continue are not clipped.",
+    "Android: locally enrolled encrypted notes can use the shared Notepad PIN or fingerprint in a themed, morphing popup. The app lock remains full-screen; first-time enrollment and account recovery still require strong biometrics. Windows Hello is unchanged."
+  ]
+},
+{
   "tag": "v0.36",
   "date": "2027-01-02",
   "notes": [
@@ -480,6 +490,11 @@ export const releaseHeading=release=>release.tag.replace(/^desktop-/,'Windows ')
 // Curated, reader-friendly highlights. Keep these separate from the full changelog.
 // Prepare the next version's highlights here; only the installed version is shown.
 export const whatsNewHighlights={
+ '0.37.0':[
+  {icon:'link',title:'Links on your terms',description:'Tap to place the cursor and choose Open or Edit, even when the keyboard appears.'},
+  {icon:'lock',title:'Fingerprint or PIN for notes',description:'Unlock locally enrolled encrypted notes with a morphing popup and your shared Notepad PIN.'},
+  {icon:'lock',title:'PIN dialog fits properly',description:'Cancel and Continue keep their full shape.'}
+ ],
  '0.36.0':[
   {icon:'cloud',title:'Keep transfers running',description:'Downloads and active cloud sync can finish when you switch to another app.'},
   {icon:'lock',title:'PIN keypad fits the screen',description:'No redundant confirmation button; enter the correct PIN to unlock.'},

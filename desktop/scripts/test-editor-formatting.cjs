@@ -20,9 +20,11 @@ async function exercise(browser,platform){
  page.setDefaultTimeout(10000);
  try{
   await page.addInitScript(({mobile,version})=>{
-   if(mobile){window.MementoNative={configuration:()=>JSON.stringify({version,packageName:'com.memento.notes',imeInsets:true}),setAppearance(){},setSystemBarScrim(){},setDrawerSwipeMode(){}};return;}
+   window.testOpenedLinks=[];
+   if(mobile){window.MementoNative={openNoteLink:url=>window.testOpenedLinks.push(url),configuration:()=>JSON.stringify({version,packageName:'com.memento.notes',imeInsets:true}),setAppearance(){},setSystemBarScrim(){},setDrawerSwipeMode(){}};return;}
    let store=localStorage.getItem('editor-test-notebook')||JSON.stringify({schema:1,device:'format-test',seq:0,records:{},prefs:{accountChosen:true,whatsNewVersion:version,autoSync:false},lastSync:{}});
    window.__TAURI__={core:{invoke:async(name,args)=>{
+    if(name==='desktop_open_url'){window.testOpenedLinks.push(args.url);return null;}
     if(name==='desktop_info')return {version,portable:false,googleClientId:null};
     if(name==='desktop_read')return store;
     if(name==='desktop_write'){store=args.notebook;localStorage.setItem('editor-test-notebook',store);return null;}
@@ -225,6 +227,27 @@ async function exercise(browser,platform){
   await setBody('<div>https://example.com/path </div>');await type(' ');
   await page.waitForSelector('#body a[href="https://example.com/path"]');
   await body.locator('a').click();assert.equal(await page.locator('.link-quick-open').isVisible(),true);
+  assert.deepEqual(await page.evaluate(()=>window.testOpenedLinks),[],'normal click never opens browser');
+  assert.equal(await body.locator('a').evaluate(a=>a.contains(getSelection().anchorNode)),true,'cursor stays in link');
+  if(mobile){
+   await page.evaluate(()=>window.mementoKeyboardChanged(true));
+   await page.setViewportSize({width:390,height:500});
+   await page.locator('.link-quick-open').waitFor({state:'visible'});
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.equal(await page.locator('.link-quick-open').isVisible(),true,'popup survives IME and resize');
+   await page.setViewportSize({width:390,height:780});
+   await page.evaluate(()=>window.mementoKeyboardChanged(false));
+  }
+  await page.locator('.link-quick-open').getByRole('button',{name:'Open',exact:true}).click();
+  await page.waitForFunction(()=>window.testOpenedLinks.length===1);
+  assert.deepEqual(await page.evaluate(()=>window.testOpenedLinks),['https://example.com/path']);
+  assert.equal(await page.locator('.link-quick-open').isVisible(),false);
+  if(!mobile){
+   await body.locator('a').click({modifiers:['Control']});
+   await page.waitForFunction(()=>window.testOpenedLinks.length===2);
+   assert.equal(await page.locator('.link-quick-open').isVisible(),false);
+  }
+  await body.locator('a').click();
   await page.locator('.link-quick-open').getByRole('button',{name:'Edit'}).click();await page.locator('#toolPrompt').waitFor({state:'visible'});
   assert.equal(await page.locator('#toolValue').inputValue(),'https://example.com/path');
   await page.locator('#toolLabel').fill('Example link');await page.locator('#toolPromptForm').getByRole('button',{name:'Save'}).click();
